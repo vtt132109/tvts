@@ -16,6 +16,28 @@ const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
 
+const { collectJsFiles } = require('../scripts/clean_code.js');
+
+const ROOT = path.resolve(__dirname, '..');
+
+/**
+ * Nối nguồn của MỌI module JS phía quản trị thành một chuỗi.
+ *
+ * Danh sách lấy từ clean_code.js chứ KHÔNG liệt kê tay. Trước đây 4 tên file
+ * được viết cứng tại chỗ, nên module tiếp theo tách ra khỏi admin.js sẽ âm
+ * thầm không còn được guard "nhật ký không ghi mật khẩu/PIN" bên dưới soi,
+ * mà bộ test vẫn xanh. Chỉ loại js/student.js vì đó là cổng CTV, không gọi
+ * auditLog.
+ *
+ * @returns {string} Nguồn của mọi module quản trị, nối bằng newline.
+ */
+function readAdminModulesSource() {
+  return collectJsFiles(ROOT)
+    .filter(ref => ref !== 'js/student.js')
+    .map(ref => fs.readFileSync(path.join(ROOT, ref), 'utf8'))
+    .join('\n');
+}
+
 // 1. Môi trường giả lập ------------------------------------------------------
 class MockStorage {
   constructor() {
@@ -325,7 +347,8 @@ runTest('Dây nối: admin.html nạp audit.js TRƯỚC admin.js', () => {
 });
 
 runTest('Dây nối: các thao tác quan trọng trong admin.js thực sự gọi auditLog', () => {
-  const src = fs.readFileSync(path.resolve(__dirname, '../js/admin.js'), 'utf8');
+  // Mọi module quản trị, kể cả module vừa tách ra (auditLog truyền qua deps).
+  const src = readAdminModulesSource();
   const requiredActions = [
     'LOGIN', 'LOGOUT', 'LOGIN_FAILED',
     'STUDENT_ADD', 'STUDENT_UPDATE', 'STUDENT_DELETE', 'STUDENT_CLEAR',
@@ -340,7 +363,8 @@ runTest('Dây nối: các thao tác quan trọng trong admin.js thực sự gọ
 });
 
 runTest('Dây nối: nhật ký KHÔNG bao giờ ghi mật khẩu/PIN của người dùng', () => {
-  const src = fs.readFileSync(path.resolve(__dirname, '../js/admin.js'), 'utf8');
+  // Mọi module quản trị, kể cả module vừa tách ra (auditLog truyền qua deps).
+  const src = readAdminModulesSource();
 
   // Cắt từng lời gọi auditLog(...) rồi soi phần tham số: nếu nội suy biến
   // chứa mật khẩu/PIN thì đó là rò rỉ bí mật vào nơi ai cũng đọc được.

@@ -35,7 +35,8 @@ const suites = [
   { name: 'Đồng Bộ Tài Khoản Cán Bộ Giữa Hai Máy (Credential Sync E2E)', script: 'credential_sync_e2e.test.js' },
   { name: 'Nhập CSV, Trùng MSSV & Cảnh Báo Vai Trò (CSV Import Validation)', script: 'csv_import.test.js' },
   { name: 'Cổng Sinh Viên: Năm Tuần 4, Lịch Tháng Trước & A11y Modal (Portal Bug Guards)', script: 'student_portal_bugs.test.js' },
-  { name: 'Hồi Quy: Chống Tái Phát Các Bug Đã Sửa (Regression Guard)', script: 'regression_guard.test.js' }
+  { name: 'Hồi Quy: Chống Tái Phát Các Bug Đã Sửa (Regression Guard)', script: 'regression_guard.test.js' },
+  { name: 'Danh Sách File Deploy Khớp Thẻ Script & Stylesheet (Deploy Manifest Guard)', script: 'deploy_manifest.test.js' }
 ];
 
 console.log('╔══════════════════════════════════════════════════════════════════╗');
@@ -88,7 +89,9 @@ suiteResults.forEach((s, i) => {
   console.log(`  ${icon} [Suite ${i + 1}] ${s.name}: ${s.passed}/${s.total} PASS (${s.status})`);
 });
 console.log('------------------------------------------------------------------');
-console.log(`🏆 TỔNG CỘNG: ${grandPassedTests}/${grandTotalTests} TESTS ĐẠT CHUẨN (${Math.round((grandPassedTests / (grandTotalTests || 1)) * 100)}%)`);
+// Math.floor, KHÔNG phải Math.round: 705/706 làm tròn thành 100% nên tiêu đề
+// đọc ra "xanh" trong khi vẫn còn test thất bại.
+console.log(`🏆 TỔNG CỘNG: ${grandPassedTests}/${grandTotalTests} TESTS ĐẠT CHUẨN (${Math.floor((grandPassedTests / (grandTotalTests || 1)) * 100)}%)`);
 console.log('==================================================================');
 
 if (allPassed) {

@@ -55,3 +55,6 @@ full-stack-preset/
 # === BỘ NHỚ & NHẬT KÝ CỦA AGENT (có thể chứa thông tin nhạy cảm) ===
 # Từng có PIN cán bộ nằm trong taskboard. Giữ ở máy cục bộ, không đưa lên kho công khai.
 .antigravity/memory/
+
+# === BẢN XEM TRƯỚC THIẾT KẾ (chỉ dùng cục bộ, không đưa lên kho) ===
+design-preview/

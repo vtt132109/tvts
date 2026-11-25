@@ -6,6 +6,12 @@ name: Deploy static content to Pages
 # data/, tests/, tasks/, scripts/ (chứa PII và chi tiết kiểm thử nội bộ).
 # Trước đây dùng `path: '.'` khiến TOÀN BỘ repo bị publish công khai.
 #
+# Danh sách file JS/CSS được copy KHÔNG hardcode trong workflow này nữa: nó
+# được suy ra từ chính các thẻ <script src="js/..."> và <link href="css/...">
+# của index.html + admin.html (xem bước "Chuẩn bị thư mục publish"). Thêm
+# module mới chỉ cần thêm thẻ vào trang. Bộ test tests/deploy_manifest.test.js
+# chạy thật bước này nên lệch danh sách bị chặn ngay ở job `test`.
+#
 # Deploy ĐÃ ĐƯỢC CHẶN BỞI TEST: job `deploy` có `needs: test`, nên
 # tests/run_all_tests.js và scripts/clean_code.js phải đạt trước khi
 # artifact được upload. Test hỏng => không có bản deploy mới.
@@ -98,36 +104,179 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          # set -f: tắt mở rộng wildcard. Danh sách bên dưới được tách theo
+          # khoảng trắng, nên nếu trang nạp một tham chiếu dạng "js/*.js" thì
+          # không được để shell tự bung nó ra thành các file có thật — phải để
+          # nó rơi vào nhánh "tên không an toàn" và làm bước này thất bại.
+          set -f
           rm -rf _site
           mkdir -p _site/js _site/css
 
-          # Trang + tài nguyên tĩnh
+          # ───────────────────────────────────────────────────────────────
+          # DANH SÁCH FILE PUBLISH ĐƯỢC SUY RA TỪ CHÍNH 2 TRANG, KHÔNG HARDCODE
+          # ───────────────────────────────────────────────────────────────
+          # Trước đây bước này liệt kê tay từng tên file. Mỗi lần tách thêm
+          # một module ra khỏi trang quản trị là deploy chết ở bước kiểm tra
+          # bên dưới: thẻ <script> đã có mà danh sách copy thì chưa — loại lỗi
+          # chỉ hiện trên CI, chạy test cục bộ không bao giờ thấy.
+          # Nay danh sách lấy trực tiếp từ các thẻ của 2 trang:
+          #   JS  : mọi <script ... src=...> trỏ vào js/  (đã bỏ phần ?v=...)
+          #   CSS : mọi <link   ... href=...> trỏ vào css/ (đã bỏ phần ?v=...)
+          # Thêm module = thêm thẻ vào trang, KHÔNG cần sửa workflow này nữa.
+          #
+          # BỐN quy tắc dưới đây khiến danh sách không thể hụt ÂM THẦM:
+          #   1. Nhận cả nháy đơn và nháy kép, cho phép khoảng trắng quanh "=".
+          #      Trước đây chỉ khớp đúng chuỗi src=" nên <script src='js/x.js'>
+          #      bị bỏ qua: publish vẫn exit 0 và trang live 404 — đúng loại lỗi
+          #      mà bước này sinh ra để chặn.
+          #   2. Cắt phần <!-- ... --> trước khi dò, nên nghỉ hưu một module
+          #      bằng cách comment thẻ lại KHÔNG làm deploy chết, và thẻ đã
+          #      comment cũng không kéo file chết theo vào bản publish.
+          #   3. Chỉ dò trong thẻ mở <script>/<link>, nên <img data-src="js/x.js">
+          #      hay một chuỗi "js/x.js" trong văn bản không lọt vào danh sách.
+          #   4. Tham chiếu NỘI BỘ không khớp mẫu an toàn (chứa "..", chữ hoa,
+          #      hoặc nằm ngoài js/ và css/) làm bước này THẤT BẠI. Tham chiếu
+          #      có scheme (https:, data:) hoặc mở đầu // là tài nguyên ngoài
+          #      (Firebase trên gstatic, font Google, favicon data URI) nên
+          #      được bỏ qua có chủ ý.
+          PAGES="index.html admin.html"
+
+          for html in $PAGES; do
+            if [ ! -f "$html" ]; then
+              echo "::error::Không tìm thấy trang $html trong bản checkout"
+              exit 1
+            fi
+          done
+
+          # Trang HTML: nguồn duy nhất quyết định cần publish những gì
           cp index.html admin.html _site/
-          cp css/style.css _site/css/
 
-          # Chỉ những file JS thực sự được nạp bởi trang.
-          # roster thay cho sample30: danh sách 58 CTV nạp từ CSV, không nhúng
-          # danh sách mẫu trong mã nguồn.
-          # common/audit/store: tiện ích dùng chung (#16), nhật ký thao tác
-          # (#10), lớp lưu trữ IndexedDB (#16) — thiếu 1 file là trang chết
-          # ngay từ dòng script đầu, nên bước kiểm tra bên dưới sẽ chặn deploy.
-          for f in cloud_sync month_calendar scheduler roster a11y_modal common audit store; do
-            cp "js/$f.js" _site/js/
-          done
-          cp js/admin.js   _site/js/
-          cp js/student.js _site/js/
+          # Cắt mọi khối <!-- ... --> (kể cả nhiều dòng). Đưa <!-- về đầu dòng
+          # và --> về cuối dòng rồi dùng awk làm máy trạng thái: dải địa chỉ
+          # của sed KHÔNG dùng được ở đây vì comment mở/đóng trên cùng một
+          # dòng sẽ không kết thúc dải, làm xoá lan sang comment kế tiếp.
+          strip_comments() {
+            sed -e 's/<!--/\n<!--/g' -e 's/-->/-->\n/g' "$1" \
+              | awk '/<!--/ { in_comment = 1 } !in_comment { print } /-->/ { in_comment = 0 }'
+          }
 
-          # Chốt danh sách file đã publish: mọi <script src="js/..."> trong
-          # index.html và admin.html phải tồn tại, nếu không trang sẽ hỏng âm
-          # thầm và deploy vẫn báo thành công.
-          for html in index.html admin.html; do
-            grep -o 'src="js/[a-z0-9_]*\.js' "_site/$html" | sed 's/src="//' | while read -r f; do
-              if [ ! -f "_site/$f" ]; then
-                echo "::error::$html tham chieu $f nhung file khong co trong _site"
-                exit 1
+          # $1 = tên thẻ (script|link), $2 = thuộc tính (src|href).
+          # In giá trị thuộc tính của mọi thẻ mở tương ứng, đã bỏ phần ?v=...
+          collect_tag_refs() {
+            local tag="$1"
+            local attr="$2"
+            local html
+            for html in $PAGES; do
+              strip_comments "$html" \
+                | grep -oE "<$tag[^>]*[[:space:]]$attr[[:space:]]*=[[:space:]]*[\"'][^\"']*[\"']" \
+                || true
+            done \
+              | sed -e "s/.*[[:space:]]$attr[[:space:]]*=[[:space:]]*[\"']//" \
+                    -e "s/[\"']\$//" \
+                    -e 's/?.*$//' \
+              | sort -u
+          }
+
+          # Tài nguyên ngoài: có scheme (https:, data:) hoặc mở đầu bằng //
+          is_external_ref() {
+            printf '%s' "$1" | grep -qE '^([A-Za-z][A-Za-z0-9+.-]*:|//)'
+          }
+
+          SCRIPT_REFS="$(collect_tag_refs script src)"
+          LINK_REFS="$(collect_tag_refs link href)"
+
+          # Gom hết lỗi rồi mới thoát để log hiện đủ nguyên nhân một lượt.
+          fail=0
+          js_count=0
+          css_count=0
+
+          # $1 = tham chiếu, $2 = nhãn thẻ (để thông báo lỗi nói đúng chỗ)
+          publish_ref() {
+            local ref="$1"
+            local origin="$2"
+            if is_external_ref "$ref"; then
+              return 0
+            fi
+            case "$ref" in
+              js/*)
+                if ! printf '%s' "$ref" | grep -qE '^js/[a-z0-9_-]+\.js$'; then
+                  echo "::error::$origin dùng tên script sai quy ước (chỉ cho phép chữ thường, chữ số, _ và - trong js/<tên>.js): $ref"
+                  fail=1
+                elif [ ! -f "$ref" ]; then
+                  echo "::error::Trang nạp $ref nhưng file không có trong bản checkout"
+                  fail=1
+                else
+                  cp "$ref" _site/js/
+                  js_count=$((js_count + 1))
+                fi
+                ;;
+              css/*)
+                if ! printf '%s' "$ref" | grep -qE '^css/[a-z0-9_-]+\.css$'; then
+                  echo "::error::$origin dùng tên stylesheet sai quy ước (chỉ cho phép chữ thường, chữ số, _ và - trong css/<tên>.css): $ref"
+                  fail=1
+                elif [ ! -f "$ref" ]; then
+                  echo "::error::Trang nạp $ref nhưng file không có trong bản checkout"
+                  fail=1
+                else
+                  cp "$ref" _site/css/
+                  css_count=$((css_count + 1))
+                fi
+                ;;
+              *)
+                echo "::error::$origin trỏ tới tài nguyên nội bộ nằm ngoài js/ và css/ nên sẽ KHÔNG được publish: $ref"
+                fail=1
+                ;;
+            esac
+          }
+
+          # Đọc theo DÒNG, không dùng tách từ: favicon là data URI có khoảng
+          # trắng bên trong, tách theo khoảng trắng sẽ băm nó thành nhiều
+          # "tham chiếu" rác rồi báo lỗi oan.
+          while IFS= read -r ref; do
+            [ -n "$ref" ] || continue
+            publish_ref "$ref" "Thẻ <script>"
+          done <<< "$SCRIPT_REFS"
+          while IFS= read -r ref; do
+            [ -n "$ref" ] || continue
+            publish_ref "$ref" "Thẻ <link>"
+          done <<< "$LINK_REFS"
+
+          if [ "$js_count" -eq 0 ]; then
+            echo "::error::Không trang nào nạp script nội bộ trong js/ — danh sách JS rỗng, chắc chắn sai"
+            fail=1
+          fi
+          if [ "$css_count" -eq 0 ]; then
+            echo "::error::Không trang nào nạp stylesheet nội bộ trong css/ — danh sách CSS rỗng, chắc chắn sai"
+            fail=1
+          fi
+          if [ "$fail" -ne 0 ]; then
+            echo "::error::Không chuẩn bị được thư mục publish (xem các lỗi phía trên)"
+            exit 1
+          fi
+
+          # ── KIỂM TRA LẦN HAI, ĐỘC LẬP VỚI BỘ DÒ THẺ Ở TRÊN ──
+          # Lần này KHÔNG dò thẻ nữa mà quét thô mọi chuỗi js/<tên>.js và
+          # css/<tên>.css trong đúng bản sẽ deploy. Nhờ vậy cách viết nào lọt
+          # khỏi bộ dò thẻ (thẻ xuống dòng, thuộc tính không nháy, hay nạp động
+          # bằng s.src = 'js/x.js' trong script nội tuyến) cũng làm bước này
+          # THẤT BẠI chứ không âm thầm sinh ra trang 404. Cần nạp động thật thì
+          # thêm thẻ <script>/<link> cho file đó để nó được copy.
+          for html in $PAGES; do
+            tokens="$(strip_comments "_site/$html" \
+                        | grep -oE '(js|css)/[A-Za-z0-9_.-]+\.(js|css)' \
+                        | sort -u || true)"
+            while IFS= read -r token; do
+              [ -n "$token" ] || continue
+              if [ ! -f "_site/$token" ]; then
+                echo "::error::$html tham chiếu $token nhưng file không có trong _site"
+                fail=1
               fi
-            done
+            done <<< "$tokens"
           done
+          if [ "$fail" -ne 0 ]; then
+            echo "::error::Bản publish thiếu file mà trang tham chiếu (xem các lỗi phía trên)"
+            exit 1
+          fi
 
           # .nojekyll: tắt Jekyll để các file/thư mục bị bỏ qua (vd .antigravity)
           # không bị GitHub Pages lọc bằng cách khác nhau giữa local và Pages

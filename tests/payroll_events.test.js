@@ -152,6 +152,7 @@ if (fs.existsSync(adminJsPath)) {
   // Tiện ích dùng chung phải nạp trước (giống thứ tự <script> trong admin.html).
   eval(fs.readFileSync(path.resolve(__dirname, '../js/common.js'), 'utf8'));
   eval(fs.readFileSync(path.resolve(__dirname, '..', 'js', 'payroll_events.js'), 'utf8'));
+  eval(fs.readFileSync(path.resolve(__dirname, '..', 'js', 'web_backup.js'), 'utf8'));
   eval(adminJsContent);
 }
 

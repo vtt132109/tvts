@@ -110,18 +110,21 @@ tvts/
 │   ├── common.js               # Tiện ích dùng chung (định dạng ngày, đếm ngược)
 │   ├── roster.js               # Danh sách CTV nạp từ CSV (không còn dữ liệu mẫu nhúng sẵn)
 │   ├── a11y_modal.js           # Focus trap, phục hồi focus, Esc đóng modal
+│   ├── csv_import.js           # Bộ phân tích CSV danh sách CTV (tách khỏi admin.js)
+│   ├── payroll_events.js       # Quản lý sự kiện & tính bảng chấm công tháng (tách khỏi admin.js)
+│   ├── web_backup.js           # Kho sao lưu web 6 tháng (tách khỏi admin.js)
 │   ├── student.js              # Logic cổng sinh viên (MSSV-first, lưu ca, tra cứu, đổi ca)
 │   └── admin.js                # Logic quản trị (đăng nhập, xếp ca, gán tay, bulk, hồ sơ tháng, xuất file)
 │
 ├── data/ds-ctv.csv             # Danh sách CTV thật — cục bộ, KHÔNG commit (chứa PII)
 │
-├── tests/                      # 21 bộ kiểm thử — 706 test cases
+├── tests/                      # 22 bộ kiểm thử — 725 test cases
 │   ├── run_all_tests.js        # Runner tổng (CI harness)
 │   ├── *.test.js               # scheduler, auth, portal, shift_history, audit, store, common,
 │   │                           # app_check, local_lockout, manual_assignment, backup, payroll_events,
 │   │                           # monthly_registration, cloud_sync, student_strict_validation,
 │   │                           # cloud_persistence, admin_month_navigation, credential_sync_e2e,
-│   │                           # csv_import, student_portal_bugs, regression_guard
+│   │                           # csv_import, student_portal_bugs, regression_guard, deploy_manifest
 │   ├── e2e/                    # Playwright: smoke.spec.js (15 test), server.js, fixtures.js
 │   └── fixtures/               # roster_sample.csv (tổng hợp, không PII), test_students.js
 │
@@ -162,7 +165,7 @@ python -m http.server 8000      # hoặc: npx serve .
 
 **Kiểm thử:**
 ```powershell
-npm test            # node tests/run_all_tests.js  — 706 test, không cần cài thêm gì
+npm test            # node tests/run_all_tests.js  — 725 test, không cần cài thêm gì
 npm run check       # node scripts/clean_code.js   — cú pháp + thẻ HTML + toàn bộ test
 npm ci ; npx playwright install chromium ; npm run test:e2e   # 15 test trình duyệt
 ```
@@ -251,7 +254,7 @@ Cộng thêm **15 test trình duyệt** (Playwright, `tests/e2e/smoke.spec.js`):
 - **CSV:** chặn trùng MSSV, thiếu cột Họ tên/MSSV, cảnh báo thiếu cột vai trò hoặc mã ca lạ.
 - **Regression Guard:** cổng sinh viên không hardcode tháng; `showToast()` escape HTML; Cloud Sync bắt `QuotaExceededError` và phát hiện xung đột hai chiều; payload lịch tháng giảm 336 KB → 108 KB; không còn selector chết/`.substr()`/định nghĩa `window.*` trùng; không có tài khoản, mật khẩu hay PII trong mã nguồn công khai.
 
-**CI/CD:** `ci.yml` chạy test (Node 20, 22) + `clean_code` + E2E trên mỗi push/PR. `static.yml` có job `test` và `e2e` với `deploy.needs`, nên test đỏ thì GitHub Pages **không** nhận bản mới; trước khi publish còn kiểm mọi `<script src="js/…">` tồn tại và quét chặn PIN/mật khẩu hardcode (`"pin":`, `'pin':`, `pin:`) trong JS được xuất bản.
+**CI/CD:** `ci.yml` chạy test (Node 20, 22) + `clean_code` + E2E trên mỗi push/PR. `static.yml` có job `test` và `e2e` với `deploy.needs`, nên test đỏ thì GitHub Pages **không** nhận bản mới. Danh sách file được publish **suy ra từ chính các thẻ `<script src="js/…">` và `<link href="css/…">` của hai trang**, không liệt kê tay nữa (thêm module = thêm thẻ); bước publish còn quét lại bản `_site` để mọi `js/…` và `css/…` mà trang tham chiếu đều phải có file, rồi quét chặn PIN/mật khẩu hardcode (`"pin":`, `'pin':`, `pin:`) trong JS được xuất bản. Bộ `tests/deploy_manifest.test.js` chạy thật khối bash này nên lệch danh sách bị chặn ngay ở job `test`.
 
 ---
 

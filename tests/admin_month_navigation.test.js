@@ -193,6 +193,7 @@ global.window.__TVTS_AUTH_TEST__ = true;
 
 const adminCode = fs.readFileSync(path.join(__dirname, '..', 'js', 'admin.js'), 'utf-8');
 eval(fs.readFileSync(path.resolve(__dirname, '..', 'js', 'payroll_events.js'), 'utf8'));
+eval(fs.readFileSync(path.resolve(__dirname, '..', 'js', 'web_backup.js'), 'utf8'));
 eval(adminCode);
 
 console.log('================================================================');

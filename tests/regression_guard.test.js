@@ -23,6 +23,8 @@ const fs = require('fs');
 const path = require('path');
 const { execSync } = require('child_process');
 
+const { collectJsFiles } = require('../scripts/clean_code.js');
+
 const ROOT = path.resolve(__dirname, '..');
 // Fixture CSV tổng hợp duy nhất được phép track: không chứa PII thật, chỉ dùng
 // cho test/CI. Mọi CSV/XLSX/XLS khác vẫn bị cấm track.
@@ -36,6 +38,8 @@ const readSrc = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8').replace(/
 const adminJs = readSrc('js/admin.js');
 // Bộ phân tích CSV đã tách khỏi admin.js (js/csv_import.js).
 const csvImportJs = readSrc('js/csv_import.js');
+// Kho sao lưu web đã tách khỏi admin.js (js/web_backup.js).
+const webBackupJs = readSrc('js/web_backup.js');
 const studentJs = readSrc('js/student.js');
 const schedulerJs = readSrc('js/scheduler.js');
 const cloudJs = readSrc('js/cloud_sync.js');
@@ -43,6 +47,23 @@ const indexHtml = readSrc('index.html');
 const adminHtml = readSrc('admin.html');
 
 const monthCalendarJs = readSrc('js/month_calendar.js');
+
+/**
+ * Mọi file js/*.js của dự án, danh sách lấy từ scripts/clean_code.js chứ
+ * KHÔNG liệt kê tay. Các guard quét "toàn bộ mã nguồn" bên dưới trước đây
+ * dùng 2-4 tên file viết cứng, nên module tiếp theo tách ra khỏi admin.js âm
+ * thầm không còn được quét mà bộ test vẫn xanh — đúng loại trôi dạt mà bước
+ * publish trong static.yml vừa bỏ được.
+ *
+ * @returns {Array<{ref: string, src: string}>} Đường dẫn + nguồn đã chuẩn hoá LF.
+ */
+const allJsSources = () => collectJsFiles(ROOT).map(ref => ({ ref, src: readSrc(ref) }));
+
+/** Nguồn của mọi module phía quản trị (loại cổng CTV js/student.js). */
+const adminSideSource = () => allJsSources()
+  .filter(entry => entry.ref !== 'js/student.js')
+  .map(entry => entry.src)
+  .join('\n');
 
 /**
  * Nạp SchedulerEngine vào sandbox.
@@ -403,13 +424,16 @@ runTest('3.12: Bảng chấm công phải LỌC sự kiện theo đúng kỳ đa
   // kiện trong tháng. Trước đây cả 3 call site đều KHÔNG truyền ->
   // công của mọi tháng cộng chung vào bảng "Tháng X/YYYY" đang xem, tổng
   // công bị thổi phồng theo thời gian.
-  const calls = [...adminJs.matchAll(/calculateMonthlyPayroll\(/g)];
-  const bareCalls = [...adminJs.matchAll(/calculateMonthlyPayroll\(\s*[A-Za-z_$][\w$]*\s*,\s*[A-Za-z_$][\w$]*\s*,\s*[A-Za-z_$][\w$]*\s*\)/g)];
+  // Quét mọi module quản trị, không chỉ admin.js + web_backup.js: call site
+  // mới nằm trong module vừa tách ra cũng phải bị guard này soi.
+  const payrollCallers = adminSideSource();
+  const calls = [...payrollCallers.matchAll(/calculateMonthlyPayroll\(/g)];
+  const bareCalls = [...payrollCallers.matchAll(/calculateMonthlyPayroll\(\s*[A-Za-z_$][\w$]*\s*,\s*[A-Za-z_$][\w$]*\s*,\s*[A-Za-z_$][\w$]*\s*\)/g)];
   assert.strictEqual(bareCalls.length, 0,
     `Còn ${bareCalls.length} chỗ gọi calculateMonthlyPayroll không truyền monthKey — sẽ cộng công mọi tháng vào kỳ đang xem`);
 
   // Bản sao lưu phải mang monthKey để xem lại được đúng kỳ
-  const exp = adminJs.match(/function createWebBackup\([\s\S]*?const backupPayload = \{[\s\S]*?\};/);
+  const exp = webBackupJs.match(/function createWebBackup\([\s\S]*?const backupPayload = \{[\s\S]*?\};/);
   assert.ok(exp, 'Không tìm thấy backupPayload trong createWebBackup');
   assert.ok(/\bmonthKey\b/.test(exp[0]),
     'Bản sao lưu phải lưu monthKey để lọc công sự kiện đúng kỳ khi xem lại');
@@ -643,9 +667,12 @@ runTest('5.1: Mọi getElementById trong JS đều có trong HTML hoặc tạo �
 });
 
 runTest('5.2: Không còn .substr() (API deprecated)', () => {
-  [adminJs, studentJs, schedulerJs, cloudJs].forEach((src, i) => {
-    const names = ['admin.js', 'student.js', 'scheduler.js', 'cloud_sync.js'];
-    assert.ok(!/\.substr\(/.test(src), `${names[i]} vẫn dùng .substr()`);
+  // Quét MỌI file js/ thay cho 4 tên viết cứng: module mới thêm vào không
+  // được lọt khỏi guard này.
+  const scanned = allJsSources();
+  assert.ok(scanned.length >= 4, 'Phải quét được danh sách module, thực tế: ' + scanned.length);
+  scanned.forEach(entry => {
+    assert.ok(!/\.substr\(/.test(entry.src), `${entry.ref} vẫn dùng .substr()`);
   });
 });
 

@@ -13,6 +13,25 @@ const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
 
+const { collectJsFiles } = require('../scripts/clean_code.js');
+
+const ROOT = path.resolve(__dirname, '..');
+
+/**
+ * Nối nguồn của MỌI module JS phía quản trị thành một chuỗi.
+ * Danh sách lấy từ clean_code.js chứ KHÔNG liệt kê tay: 4 tên file viết cứng
+ * ở đây khiến module tiếp theo tách ra khỏi admin.js âm thầm không còn được
+ * guard mirror IndexedDB bên dưới soi, mà bộ test vẫn xanh.
+ *
+ * @returns {string} Nguồn của mọi module quản trị, nối bằng newline.
+ */
+function readAdminModulesSource() {
+  return collectJsFiles(ROOT)
+    .filter(ref => ref !== 'js/student.js')
+    .map(ref => fs.readFileSync(path.join(ROOT, ref), 'utf8'))
+    .join('\n');
+}
+
 // 1. Mock localStorage -------------------------------------------------------
 class MockStorage {
   constructor() {
@@ -327,7 +346,9 @@ function resetAll() {
   });
 
   await runTest('Dây nối: admin.js mirror kho lịch tháng và bản sao lưu web', () => {
-    const src = fs.readFileSync(path.resolve(__dirname, '../js/admin.js'), 'utf8');
+    // Mọi module quản trị, kể cả module vừa tách ra khỏi admin.js
+    // (mirrorToIndexedDb được truyền qua deps).
+    const src = readAdminModulesSource();
 
     const calls = src.match(/mirrorToIndexedDb\(STORAGE_KEYS\.(ALL_MONTHS|WEB_BACKUPS)\)/g) || [];
     assert.ok(calls.some(c => c.includes('ALL_MONTHS')), 'Phải mirror kho lịch tháng');

@@ -190,9 +190,21 @@ runTest('Thứ tự nạp: common.js đứng trước student.js trong index.htm
   assert.ok(commonTag.index < studentTag.index, 'common.js phải nạp trước student.js');
 });
 
-runTest('Cache-busting: mọi script nội bộ trong 2 trang dùng cùng một token ?v=', () => {
-  const collect = html => (html.match(/<script\s+src="js\/[^"]*\.js\?v=([^"]+)"/g) || [])
-    .map(tag => (/\?v=([^"]+)"/.exec(tag) || [])[1]);
+runTest('Cache-busting: mọi script VÀ stylesheet nội bộ trong 2 trang dùng cùng một token ?v=', () => {
+  const CSS_TAG = /<link[^>]+href="css\/[^"]*\.css\?v=([^"]+)"/g;
+  const collect = html => [
+    ...(html.match(/<script\s+src="js\/[^"]*\.js\?v=([^"]+)"/g) || []),
+    // Stylesheet cũng phải vào bảng so sánh: trước đây chỉ gom token của thẻ
+    // <script>, nên css/style.css?v= có thể cũ đi hoặc lệch giữa 2 trang mà
+    // mọi test vẫn xanh — người dùng nhận CSS cache cũ ghép với JS mới.
+    ...(html.match(CSS_TAG) || [])
+  ].map(tag => (/\?v=([^"]+)"/.exec(tag) || [])[1]);
+
+  // Chốt riêng để phần stylesheet không "đạt" một cách rỗng nếu thẻ bị đổi dạng.
+  assert.ok(new RegExp(CSS_TAG.source).test(adminHtml),
+    'admin.html phải gắn token ?v= cho stylesheet nội bộ');
+  assert.ok(new RegExp(CSS_TAG.source).test(indexHtml),
+    'index.html phải gắn token ?v= cho stylesheet nội bộ');
 
   const adminTokens = new Set(collect(adminHtml));
   const indexTokens = new Set(collect(indexHtml));
