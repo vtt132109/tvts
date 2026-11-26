@@ -1421,6 +1421,262 @@ runTest('Giao diện: có nút Xóa Tuần Này', () => {
 });
 
 // ============================================================================
+// CÔNG BẰNG LIÊN THÁNG — CỬA SỔ 3 THÁNG CÓ GIẢM DẦN
+// ============================================================================
+// buildHistoricalShiftCounts đọc lịch CHỐT của 3 tháng gần nhất trong kho lịch
+// ALL_MONTHS rồi quy về "số ca trung bình mỗi tháng" để truyền cho bộ xếp ca.
+
+const ALL_SHIFT_IDS = window.SchedulerEngine.SHIFTS.map(s => s.id);
+
+/**
+ * Dựng một lịch tháng GIẢ LẬP có đúng `counts[id]` ca cho từng người
+ * (mỗi ô 1 người, rải tuần tự qua 4 tuần × 10 ca = tối đa 40 ca).
+ * `snapshotStudents` = hồ sơ tháng; bỏ trống để mô phỏng dữ liệu cũ chưa có.
+ */
+function fakeMonthSchedule(month, year, counts, snapshotStudents) {
+  const weeks = [0, 1, 2, 3].map(() => ({ scheduleTable: {} }));
+  const slots = [];
+  weeks.forEach((_, wi) => ALL_SHIFT_IDS.forEach(id => slots.push({ week: wi, id })));
+  let cursor = 0;
+  Object.keys(counts).forEach(studentId => {
+    for (let k = 0; k < counts[studentId]; k++) {
+      const slot = slots[cursor++];
+      if (!slot) throw new Error('Tháng giả lập không chứa nổi quá 40 ca');
+      weeks[slot.week].scheduleTable[slot.id] = {
+        shiftId: slot.id, capacity: 1,
+        oldMember: { id: studentId, studentId, fullName: studentId, role: 'old' },
+        newMember: null, thirdMember: null, status: 'full'
+      };
+    }
+  });
+  const schedule = { month, year, weeks };
+  if (snapshotStudents) {
+    schedule.monthSnapshot = { version: 1, capturedAt: 0, month, year, students: snapshotStudents };
+  }
+  return schedule;
+}
+
+/** Hồ sơ tháng: `registeredIds` là những người CÓ đăng ký ca rảnh tháng đó. */
+function fakeSnapshotStudents(allIds, registeredIds) {
+  return allIds.map(id => ({
+    id, studentId: id, fullName: id, role: 'old',
+    availableShifts: registeredIds.includes(id) ? ['T2_S'] : [],
+    monthlyAvailableShifts: registeredIds.includes(id)
+      ? { 1: ['T2_S'], 2: ['T2_S'], 3: [], 4: [] }
+      : { 1: [], 2: [], 3: [], 4: [] }
+  }));
+}
+
+function setArchive(map) {
+  LS.setItem('ts_scheduler_all_months_v1', JSON.stringify(map));
+}
+
+const historyRoster = (ids) => ids.map((id, i) => ({
+  id, studentId: `29000${i}`, fullName: id, role: i % 2 === 0 ? 'old' : 'new',
+  availableShifts: ALL_SHIFT_IDS,
+  monthlyAvailableShifts: { 1: ALL_SHIFT_IDS, 2: ALL_SHIFT_IDS, 3: ALL_SHIFT_IDS, 4: ALL_SHIFT_IDS }
+}));
+
+runTest('Liên tháng: trọng số 1 / 0.5 / 0.25 và chuẩn hoá về "ca mỗi tháng"', () => {
+  seed();
+  H.loadData();
+  const ids = ['h_a', 'h_b', 'h_c'];
+  const snap = fakeSnapshotStudents(ids, ['h_a', 'h_b']);
+  setArchive({
+    '2026-09': fakeMonthSchedule(9, 2026, { h_a: 8, h_b: 2 }, snap),   // M-1, trọng số 1
+    '2026-08': fakeMonthSchedule(8, 2026, { h_a: 4, h_b: 2 }, snap),   // M-2, trọng số 0.5
+    '2026-07': fakeMonthSchedule(7, 2026, { h_a: 4, h_b: 2 }, snap)    // M-3, trọng số 0.25
+  });
+  const history = H.buildHistoricalShiftCounts(10, 2026, historyRoster(ids));
+  assert.deepStrictEqual(history.monthsUsed, ['2026-09', '2026-08', '2026-07'],
+    'Phải đọc đúng 3 tháng liền trước, gần nhất xếp đầu');
+  // h_a: (8×1 + 4×0.5 + 4×0.25) / 1.75 = 11 / 1.75 = 6.286 ca/tháng
+  assert.strictEqual(history.counts.h_a, 6.286);
+  // h_b: (2×1 + 2×0.5 + 2×0.25) / 1.75 = 2 ca/tháng (mọi tháng đều 2)
+  assert.strictEqual(history.counts.h_b, 2);
+  assert.strictEqual(history.groupAverage, 4.143, 'Trung bình nhóm = (6.286 + 2) / 2');
+});
+
+runTest('Liên tháng: tháng quá 3 tháng và tháng không có lịch đều bị bỏ', () => {
+  seed();
+  H.loadData();
+  const ids = ['h_a'];
+  const snap = fakeSnapshotStudents(ids, ids);
+  setArchive({
+    '2026-09': fakeMonthSchedule(9, 2026, { h_a: 6 }, snap),
+    '2026-06': fakeMonthSchedule(6, 2026, { h_a: 30 }, snap),  // M-4: ngoài cửa sổ
+    '2026-08': { month: 8, year: 2026, weeks: [] }             // tháng chưa xếp lịch
+  });
+  const history = H.buildHistoricalShiftCounts(10, 2026, historyRoster(ids));
+  assert.deepStrictEqual(history.monthsUsed, ['2026-09'], 'Chỉ 2026-09 có lịch trong cửa sổ 3 tháng');
+  assert.strictEqual(history.counts.h_a, 6, 'Tháng M-4 (30 ca) không được tính vào trung bình');
+
+  setArchive({});
+  const none = H.buildHistoricalShiftCounts(10, 2026, historyRoster(ids));
+  assert.deepStrictEqual(none.counts, {}, 'Kho lịch rỗng -> bản đồ rỗng (như khi tắt tính năng)');
+  assert.deepStrictEqual(none.monthsUsed, []);
+});
+
+runTest('Liên tháng: tháng CTV nghỉ (0 đăng ký) không bị tính vào trung bình', () => {
+  seed();
+  H.loadData();
+  const ids = ['h_a', 'h_b'];
+  setArchive({
+    // M-1: cả hai đều đăng ký và đều trực 6 ca.
+    '2026-09': fakeMonthSchedule(9, 2026, { h_a: 6, h_b: 6 },
+      fakeSnapshotStudents(ids, ids)),
+    // M-2: h_b nghỉ hẳn (0 đăng ký, 0 ca); h_a trực 4 ca.
+    '2026-08': fakeMonthSchedule(8, 2026, { h_a: 4 },
+      fakeSnapshotStudents(ids, ['h_a']))
+  });
+  const history = H.buildHistoricalShiftCounts(10, 2026, historyRoster(ids));
+  // h_a tham gia cả hai tháng: (6×1 + 4×0.5) / 1.5 = 5.333
+  assert.strictEqual(history.counts.h_a, 5.333);
+  // h_b CHỈ tham gia M-1: 6 / 1 = 6. Nếu tính cả tháng nghỉ thành 0 ca thì sẽ
+  // ra 6 / 1.5 = 4 và tháng này h_b bị dồn ca oan.
+  assert.strictEqual(history.counts.h_b, 6,
+    'Tháng nghỉ không được kéo trung bình của h_b xuống');
+});
+
+runTest('Liên tháng: CTV mới nhận TRUNG BÌNH NHÓM, không phải 0', () => {
+  seed();
+  H.loadData();
+  const ids = ['h_a', 'h_b', 'h_new1', 'h_new2'];
+  setArchive({
+    '2026-09': fakeMonthSchedule(9, 2026, { h_a: 10, h_b: 6 },
+      fakeSnapshotStudents(['h_a', 'h_b'], ['h_a', 'h_b']))
+  });
+  const history = H.buildHistoricalShiftCounts(10, 2026, historyRoster(ids));
+  assert.strictEqual(history.groupAverage, 8, 'Trung bình nhóm = (10 + 6) / 2');
+  assert.strictEqual(history.counts.h_new1, 8, 'CTV mới nhận trung bình nhóm');
+  assert.strictEqual(history.counts.h_new2, 8);
+  assert.notStrictEqual(history.counts.h_new1, 0,
+    'Nhận 0 thì CTV mới sẽ bị dồn ca ngay tháng đầu tiên');
+  // Ca gán tay cho người KHÔNG đăng ký vẫn là ca thật -> vẫn được tính.
+  setArchive({
+    '2026-09': fakeMonthSchedule(9, 2026, { h_a: 10, h_b: 6 },
+      fakeSnapshotStudents(['h_a', 'h_b'], ['h_a']))
+  });
+  const withManual = H.buildHistoricalShiftCounts(10, 2026, historyRoster(ids));
+  assert.strictEqual(withManual.counts.h_b, 6,
+    'h_b không đăng ký nhưng được gán tay 6 ca -> vẫn tính là tham gia');
+});
+
+runTest('Liên tháng: tiền định và xử lý đúng mốc đổi năm', () => {
+  seed();
+  H.loadData();
+  const ids = ['h_a', 'h_b'];
+  const snap = fakeSnapshotStudents(ids, ids);
+  setArchive({
+    '2026-12': fakeMonthSchedule(12, 2026, { h_a: 8, h_b: 2 }, snap),
+    '2026-11': fakeMonthSchedule(11, 2026, { h_a: 8, h_b: 2 }, snap),
+    '2026-10': fakeMonthSchedule(10, 2026, { h_a: 8, h_b: 2 }, snap)
+  });
+  // Xếp tháng 01/2027 -> cửa sổ phải lùi sang năm 2026.
+  const first = H.buildHistoricalShiftCounts(1, 2027, historyRoster(ids));
+  assert.deepStrictEqual(first.monthsUsed, ['2026-12', '2026-11', '2026-10']);
+  assert.strictEqual(first.counts.h_a, 8);
+  assert.strictEqual(first.counts.h_b, 2);
+  const second = H.buildHistoricalShiftCounts(1, 2027, historyRoster(ids));
+  assert.deepStrictEqual(second, first, 'Cùng đầu vào phải cho cùng kết quả');
+});
+
+runTest('Liên tháng: công tắc mặc định BẬT, lưu riêng từng tháng, không mất khi đổi chế độ', () => {
+  seed();
+  H.loadData();
+  assert.strictEqual(H.getMonthCapacity(10, 2026).historyFairness, true,
+    'Tháng chưa cấu hình -> mặc định BẬT');
+  H.saveMonthCapacity(10, 2026, { peoplePerShift: 2, historyFairness: false });
+  assert.strictEqual(H.getMonthCapacity(10, 2026).historyFairness, false);
+  assert.strictEqual(H.getMonthCapacity(11, 2026).historyFairness, true,
+    'Cấu hình của tháng 10 không được dính sang tháng 11');
+  // Đổi chế độ xếp lịch / ưu tiên nhóm không được làm mất công tắc.
+  const cfg = H.getMonthCapacity(10, 2026);
+  H.saveMonthCapacity(10, 2026, { ...cfg, schedulingMode: 'any-role' });
+  assert.strictEqual(H.getMonthCapacity(10, 2026).historyFairness, false);
+  assert.strictEqual(H.getMonthCapacity(10, 2026).schedulingMode, 'any-role');
+  H.saveMonthCapacity(10, 2026, { ...H.getMonthCapacity(10, 2026), historyFairness: true });
+  assert.strictEqual(H.getMonthCapacity(10, 2026).historyFairness, true);
+  // Bản ghi cũ (trước khi có tính năng) đọc ra là BẬT.
+  LS.setItem('ts_scheduler_shift_capacity_v1', JSON.stringify({
+    '2026-10': { peoplePerShift: 1, schedulingMode: 'any-role' }
+  }));
+  assert.strictEqual(H.getMonthCapacity(10, 2026).historyFairness, true,
+    'Bản ghi tháng cũ thiếu trường -> coi như BẬT');
+});
+
+runTest('Liên tháng: tắt công tắc cho lịch GIỐNG HỆT khi không có kho lịch cũ', () => {
+  const ids = ['h_a', 'h_b', 'h_c', 'h_d'];
+  const roster = historyRoster(ids);
+  const snap = fakeSnapshotStudents(ids, ids);
+  const archive = {
+    '2026-09': fakeMonthSchedule(9, 2026, { h_a: 20, h_b: 10, h_c: 5, h_d: 5 }, snap)
+  };
+  const signature = () => H.getState().monthSchedule.weeks.map(week =>
+    ALL_SHIFT_IDS.map(id => {
+      const slot = week.scheduleTable[id] || {};
+      return [slot.oldMember, slot.newMember, slot.thirdMember]
+        .map(m => (m && m.id) || '-').join(',');
+    }).join('|')).join('#');
+  const monthCounts = () => {
+    const counts = {};
+    H.getState().monthSchedule.weeks.forEach(week => {
+      Object.values(week.scheduleTable).forEach(slot => {
+        [slot.oldMember, slot.newMember, slot.thirdMember].filter(Boolean)
+          .forEach(m => { counts[m.id] = (counts[m.id] || 0) + 1; });
+      });
+    });
+    return counts;
+  };
+  const run = (withArchive, historyFairness) => {
+    seed();
+    LS.setItem('ts_scheduler_students', JSON.stringify(roster));
+    LS.setItem('ts_scheduler_availability_month_v1', '2026-10');
+    LS.setItem('ts_scheduler_shift_capacity_v1', JSON.stringify({
+      '2026-10': { peoplePerShift: 1, schedulingMode: 'any-role', groupPriority: 'balance', historyFairness }
+    }));
+    if (withArchive) setArchive(archive);
+    H.loadData();
+    H.runFullSchedule();
+    return { signature: signature(), counts: monthCounts() };
+  };
+
+  const noArchive = run(false, true);
+  const toggleOff = run(true, false);
+  const toggleOn = run(true, true);
+
+  assert.strictEqual(toggleOff.signature, noArchive.signature,
+    'Tắt công tắc phải cho đúng lịch của bản không xét lịch sử');
+  assert.deepStrictEqual(noArchive.counts, { h_a: 10, h_b: 10, h_c: 10, h_d: 10 },
+    '4 CTV rảnh mọi ca, 1 người/ca -> chia đều 10 ca/người');
+  assert.notStrictEqual(toggleOn.signature, noArchive.signature,
+    'Bật công tắc phải thật sự đổi lịch khi có lịch sử lệch');
+  assert.strictEqual(Object.values(toggleOn.counts).reduce((a, b) => a + b, 0), 40,
+    'Vẫn lấp đủ 40 ca');
+  assert.ok(toggleOn.counts.h_a < 10,
+    `h_a trực 20 ca tháng trước nên tháng này phải nhận ít hơn 10: ${JSON.stringify(toggleOn.counts)}`);
+  assert.ok(toggleOn.counts.h_c > toggleOn.counts.h_a && toggleOn.counts.h_d > toggleOn.counts.h_a,
+    `h_c / h_d trực ít tháng trước nên phải nhận nhiều hơn h_a: ${JSON.stringify(toggleOn.counts)}`);
+  ids.forEach(id => assert.ok((toggleOn.counts[id] || 0) >= 1, `${id} vẫn phải có ít nhất 1 ca`));
+});
+
+runTest('Giao diện: admin.html có công tắc công bằng 3 tháng và dòng giải thích', () => {
+  const html = fs.readFileSync(path.join(ROOT, 'admin.html'), 'utf8');
+  assert.ok(html.includes('id="admin-history-fairness"'), 'Phải có ô tích công bằng liên tháng');
+  assert.ok(html.includes('id="admin-history-fairness-group"'), 'Phải có khối bọc để ẩn/hiện');
+  assert.ok(html.includes('Tính công bằng theo 3 tháng gần nhất'),
+    'Nhãn tiếng Việt của ô tích phải đúng');
+  const hint = html.match(/id="scheduling-mode-hint"[^>]*>([\s\S]*?)<\/p>/);
+  assert.ok(hint, 'Phải còn dòng giải thích dưới ô chọn chế độ');
+  assert.ok(/3 tháng gần nhất/.test(hint[1]),
+    'Dòng giải thích phải nói rõ công bằng xét 3 tháng gần nhất');
+  const js = fs.readFileSync(path.join(ROOT, 'js', 'admin.js'), 'utf8');
+  assert.ok(js.includes('buildHistoricalShiftCounts'), 'admin.js phải dựng bản đồ lịch sử');
+  assert.ok(js.includes('historicalCounts: history.counts'),
+    'admin.js phải truyền bản đồ lịch sử xuống bộ xếp ca');
+});
+
+// ============================================================================
 console.log('\n================================================================');
 console.log(`📊 TỔNG KẾT KIỂM THỬ: ${passed}/${total} TESTS ĐẠT CHUẨN (${Math.round((passed / (total || 1)) * 100)}%)`);
 console.log('================================================================\n');
