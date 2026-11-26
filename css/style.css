@@ -8640,9 +8640,283 @@ p.hero-cluster-hint--danger {
 
 
 /* === 04e CHIPS & BADGES (2.7e) === */
-/* Chip, badge, pill trạng thái (luôn có chữ, 12px/700 theo D18),
-   nhãn vai trò chỉ ở trang quản trị.
-   Chưa có quy tắc nào: chờ lô 2.7e. */
+/* Chip, badge, pill trạng thái (LUÔN có chữ, 12px/700 theo D18) và nhãn vai
+   trò — nhãn vai trò chỉ xuất hiện ở trang quản trị (H24); hình dạng chấm
+   vuông / vòng rỗng của B3 để dành cho bước A6, lô này chỉ đổi màu và dáng.
+
+   Quy ước của lô (§3.1, §3.4):
+     • Chỉ đọc vai trò --m3-* nên KHÔNG cần bản vá [data-theme="dark"]: mọi
+       cặp *-container / on-*-container đều ≥ 7:1 ở CẢ hai bảng màu.
+     • Không thêm !important. Những biến thể cũ đã khoá bằng !important
+       (.btn-chip-copy, .btn-chip-clear, [data-theme="dark"] .badge-office-shifts,
+       .badge-event-shifts) vì vậy vẫn giữ màu cũ — dọn ở bước gom bản vá tối.
+     • Trạng thái mang thông tin luôn có chữ kèm theo, và luôn có hook class do
+       JS đặt bên cạnh aria-* (D19): pill ca đọc .full/.warning/.empty do
+       js/admin.js:4721-4778 và js/student.js:2003 đặt.
+
+   -------------------------------------------------------------------------
+   1. CHIP (input / assist chip M3): cao 44, viền outline, bo sm, nhấn thì
+      morph về pill. .sv-quick-btns .btn-chip phải viết đủ hai lớp để thắng
+      quy tắc cùng độ ưu tiên ở trên (style.css:6102). .preset-chip vào đây để
+      hết 4 điểm chạm 24px của bảng cấu hình cổng (KC5).
+   ------------------------------------------------------------------------- */
+.btn-chip,
+.btn-quick-fill,
+.preset-chip,
+.sv-quick-btns .btn-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-2);
+  min-height: var(--touch-sm);
+  padding: 0 var(--sp-4);
+  border: 1px solid var(--m3-outline);
+  border-radius: var(--m3-shape-sm);
+  background: var(--m3-surface-c-lowest);
+  color: var(--m3-on-surface);
+  font-size: var(--m3-label-l);
+  font-weight: 600;
+  line-height: 1.3;
+  text-align: center;
+  transition: background-color var(--m3-ease-standard),
+              color var(--m3-ease-standard),
+              border-color var(--m3-ease-standard),
+              border-radius var(--m3-spring-fast);
+}
+
+/* Lớp trạng thái M3. Khai báo đầu là fallback cho trình duyệt chưa có
+   color-mix() (D19). Nền sáng nhất (surface-c-lowest) cũng là thứ cứu tương
+   phản cho .btn-chip-clear: chữ #dc2626 bị !important khoá cứng, trên giấy
+   trắng đạt 4,83:1 thay vì 4,41:1 như nền hồng cũ. */
+.btn-chip:hover,
+.btn-quick-fill:hover {
+  background: var(--m3-surface-c);
+  background: color-mix(in srgb, var(--m3-on-surface) var(--m3-state-hover), var(--m3-surface-c-lowest));
+  color: var(--m3-on-surface);
+  border-color: var(--m3-outline);
+}
+
+/* Nhấn: bo về pill. Spring chỉ dùng cho border-radius (D20). */
+.btn-chip:active,
+.btn-quick-fill:active,
+.preset-chip:active {
+  border-radius: var(--m3-shape-full);
+}
+
+/* Chip đã chọn: pill đầy secondary-container. Hai hook song song vì markup có
+   nơi dùng .active, nơi dùng aria-pressed. */
+.btn-chip.active,
+.btn-chip[aria-pressed="true"],
+.btn-quick-fill.active,
+.btn-quick-fill[aria-pressed="true"] {
+  background: var(--m3-secondary-container);
+  color: var(--m3-on-secondary-container);
+  border-color: transparent;
+  border-radius: var(--m3-shape-full);
+}
+
+/* Chip chỉ để đọc (nhãn tuần trong thẻ ca cá nhân). Chữ phải là
+   on-primary-container, KHÔNG phải --primary: trên nền primary-container chữ
+   primary chỉ được 5,02:1 (sáng) / 5,50:1 (tối), còn cặp đúng cho 7,25:1
+   ở cả hai bảng màu (§3.3). */
+.shift-week-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1);
+  padding: 0.2rem 0.6rem;
+  border-radius: var(--m3-shape-sm);
+  background: var(--m3-primary-container);
+  color: var(--m3-on-primary-container);
+  font-size: var(--m3-label-m);
+  font-weight: 700;
+}
+
+/* -------------------------------------------------------------------------
+   2. BADGE: pill 12px/700, mặc định trung tính (surface-c-highest), luôn có
+      chữ. Badge rỗng bị ẩn để nền tonal mới không để lại cục xám trống —
+      #modal-role-badge rỗng trong HTML, js/admin.js:4983 mới điền.
+   ------------------------------------------------------------------------- */
+.badge,
+.badge-count,
+.tab-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-1);
+  padding: 0 9px;
+  border: 1px solid transparent;
+  border-radius: var(--m3-shape-full);
+  background: var(--m3-surface-c-highest);
+  color: var(--m3-on-surface-variant);
+  font-size: var(--m3-label-s);
+  font-weight: 700;
+  line-height: 20px;
+  white-space: nowrap;
+}
+
+.badge:empty {
+  display: none;
+}
+
+/* Badge đếm yêu cầu đổi ca: tô đặc error để nhìn thấy ngay. Quy tắc này cũng
+   dọn khai báo `color: var(--text-muted)` lạc chỗ ở style.css:3496, thứ đang
+   biến chữ trắng thành chữ xám trên nền đỏ. */
+.swap-badge-count {
+  background: var(--m3-error);
+  color: var(--m3-on-error);
+}
+
+/* Badge tổng công: bỏ gradient xanh lá + chữ trắng (3,77:1) sang cặp tonal. */
+.badge-total-work {
+  background: var(--m3-success-container);
+  color: var(--m3-on-success-container);
+}
+
+.badge-office-shifts {
+  background: var(--m3-primary-container);
+  color: var(--m3-on-primary-container);
+  border: 1px solid transparent;
+}
+
+.badge-event-shifts {
+  background: var(--m3-tertiary-container);
+  color: var(--m3-on-tertiary-container);
+  border: 1px solid transparent;
+}
+
+/* -------------------------------------------------------------------------
+   3. NHÃN VAI TRÒ (CHỈ trang quản trị). Cũ = tertiary-container, Mới =
+      primary-container — xanh lá từ nay chỉ còn nghĩa "ca đã đủ người" (§3.3).
+      KHÔNG khai báo `display` ở đây: quy tắc đầu tiên của file
+      (@media print { .student-role-badge { display: none !important } }) phải
+      tiếp tục ẩn nhãn khi in (H19, smoke.spec.js:441-454, ui.spec.js (a)).
+   ------------------------------------------------------------------------- */
+.badge.badge-old {
+  background: var(--m3-tertiary-container);
+  color: var(--m3-on-tertiary-container);
+  border-color: transparent;
+}
+
+.badge.badge-new {
+  background: var(--m3-primary-container);
+  color: var(--m3-on-primary-container);
+  border-color: transparent;
+}
+
+/* -------------------------------------------------------------------------
+   4. PILL TRẠNG THÁI: đủ / thiếu / trống.
+      KHÔNG đặt white-space: nowrap — nhãn "✓ Đủ 2 bạn · +2 thêm" nằm trong ô
+      lịch rất hẹp, chặn ngắt dòng là mở đường cho cuộn ngang ở 390px (H18).
+      Viết đủ hai lớp cho .swap-status-* để thắng bản vá tối cũ cùng độ ưu
+      tiên ở style.css:3559-3585 mà không cần thêm !important.
+   ------------------------------------------------------------------------- */
+.shift-status-pill,
+.swap-status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1);
+  min-width: 0;
+  max-width: 100%;
+  padding: 0.1rem 0.6rem;
+  border: 1px solid transparent;
+  border-radius: var(--m3-shape-full);
+  background: var(--m3-surface-c-highest);
+  color: var(--m3-on-surface-variant);
+  font-size: var(--m3-label-m);
+  font-weight: 700;
+  line-height: 1.55;
+}
+
+.shift-status-pill.full {
+  background: var(--m3-success-container);
+  color: var(--m3-on-success-container);
+}
+
+.shift-status-pill.warning {
+  background: var(--m3-warning-container);
+  color: var(--m3-on-warning-container);
+}
+
+.shift-status-pill.empty {
+  background: var(--m3-error-container);
+  color: var(--m3-on-error-container);
+}
+
+.swap-status-pill.swap-status-approved {
+  background: var(--m3-success-container);
+  color: var(--m3-on-success-container);
+  border-color: transparent;
+}
+
+.swap-status-pill.swap-status-pending {
+  background: var(--m3-warning-container);
+  color: var(--m3-on-warning-container);
+  border-color: transparent;
+}
+
+.swap-status-pill.swap-status-rejected {
+  background: var(--m3-error-container);
+  color: var(--m3-on-error-container);
+  border-color: transparent;
+}
+
+/* Pill trạng thái cổng đăng ký. Không đặt line-height/nowrap: badge này có
+   dòng phụ .admin-config-status-sub được phép xuống dòng ở màn hẹp
+   (style.css:2243). */
+.admin-config-status-badge {
+  border: 1px solid transparent;
+  border-radius: var(--m3-shape-full);
+  background: var(--m3-surface-c-highest);
+  color: var(--m3-on-surface-variant);
+}
+
+.admin-config-status-badge.open {
+  background: var(--m3-success-container);
+  color: var(--m3-on-success-container);
+  border-color: transparent;
+}
+
+.admin-config-status-badge.closed {
+  background: var(--m3-error-container);
+  color: var(--m3-on-error-container);
+  border-color: transparent;
+}
+
+.admin-config-status-badge.scheduled {
+  background: var(--m3-tertiary-container);
+  color: var(--m3-on-tertiary-container);
+  border-color: transparent;
+}
+
+/* Pill số liệu trên thanh hero dính của admin. Nền surface-c-lowest nổi lên
+   khỏi thanh surface-c-low; con số dùng on-surface, và ở biến thể cảnh báo
+   thì theo luôn chữ on-warning-container (chữ --primary tím trên nền hổ phách
+   là cặp sai). */
+.sticky-stat-pill {
+  gap: var(--sp-2);
+  padding: var(--sp-1) var(--sp-3);
+  border: 1px solid transparent;
+  border-radius: var(--m3-shape-full);
+  background: var(--m3-surface-c-lowest);
+  color: var(--m3-on-surface-variant);
+  font-size: var(--m3-label-m);
+  font-weight: 700;
+}
+
+.sticky-stat-pill strong {
+  color: var(--m3-on-surface);
+}
+
+.sticky-stat-pill.pill-warning {
+  background: var(--m3-warning-container);
+  color: var(--m3-on-warning-container);
+  border-color: transparent;
+}
+
+.sticky-stat-pill.pill-warning strong {
+  color: var(--m3-on-warning-container);
+}
+
 /* === end 04e === */
 
 
