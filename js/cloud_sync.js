@@ -2576,6 +2576,375 @@
   }
 
   /**
+   * ==========================================================================
+   * ĐĂNG KÝ SỰ KIỆN: ĐỌC CHỖ, GHI BA KHOÁ TRONG MỘT PATCH, THỬ LẠI KHI TRANH GHẾ
+   * ==========================================================================
+   */
+
+  /** Mã lỗi → thông điệp cho người dùng. KHÔNG được nhắc tới nhóm/phân loại. */
+  const EVENT_REASON_TEXT = {
+    full: 'Sự kiện vừa đủ người.',
+    nofit: 'Không còn chỗ phù hợp cho bạn. Liên hệ Ban Tuyển Sinh nếu cần.',
+    closed: 'Đăng ký đã đóng hoặc hết hạn.',
+    duplicate: 'Bạn đã đăng ký sự kiện này rồi.',
+    denied: 'Chưa mở đăng ký trực tuyến.',
+    network: 'Không kết nối được Đám mây. Hãy thử lại.'
+  };
+
+  function eventReasonText(reason) {
+    return EVENT_REASON_TEXT[reason] || EVENT_REASON_TEXT.denied;
+  }
+
+  const EVENT_ID_PATTERN = /^[A-Za-z0-9_-]{1,64}$/;
+
+  /** GET một nhánh bất kỳ bằng phiên sinh viên (ẩn danh) hoặc phiên cán bộ. */
+  async function getNodeAsStudent(fullPath, customCfg, identityOverride) {
+    const cfg = customCfg || getConfig();
+    if (!cfg.databaseUrl) {
+      return { success: false, error: 'Chưa cấu hình URL Cơ sở dữ liệu Firebase!' };
+    }
+    let identity = identityOverride;
+    if (!identity || !identity.token) {
+      identity = await resolveStudentIdentity(cfg);
+      if (!identity.success) return { success: false, error: identity.error };
+    }
+    const url = formatFirebaseUrl(cfg.databaseUrl, fullPath, identity.token);
+    if (!url) return { success: false, error: 'URL Firebase không hợp lệ!' };
+    try {
+      const response = await fbFetch(url, { method: 'GET', headers: { 'Accept': 'application/json' } });
+      let data = null;
+      try { data = await response.json(); } catch (e) { data = null; }
+      if (!response.ok) {
+        const denied = response.status === 401 || response.status === 403;
+        return {
+          success: false,
+          denied: denied,
+          status: response.status,
+          error: denied ? eventReasonText('denied') : `Firebase HTTP ${response.status}: ${response.statusText}`
+        };
+      }
+      if (data && typeof data === 'object' && !Array.isArray(data) && data.error) {
+        return { success: false, denied: true, error: eventReasonText('denied') };
+      }
+      return { success: true, data: data, uid: identity.uid || '' };
+    } catch (err) {
+      return { success: false, error: err.message || EVENT_REASON_TEXT.network };
+    }
+  }
+
+  /**
+   * PATCH NHIỀU ĐƯỜNG DẪN vào `tvts_requests.json` trong MỘT lần ghi.
+   *
+   * Firebase coi cả PATCH là một giao dịch: trong `newData` của mỗi nhánh,
+   * cây đã là cây SAU cập nhật, nên Rules kiểm chéo được ba khoá ghế ↔ MSSV ↔
+   * đăng ký. Thiếu một khoá thì cả lần ghi bị từ chối, không bao giờ còn ghế
+   * "mồ côi" chiếm chỗ của người khác.
+   */
+  async function patchRequestNodes(patch, customCfg, identityOverride) {
+    const cfg = customCfg || getConfig();
+    if (!cfg.databaseUrl) {
+      return { success: false, error: 'Chưa cấu hình URL Cơ sở dữ liệu Firebase!' };
+    }
+    if (!patch || typeof patch !== 'object' || Object.keys(patch).length === 0) {
+      return { success: false, error: 'Thiếu nội dung cần ghi.' };
+    }
+    let identity = identityOverride;
+    if (!identity || !identity.token) {
+      identity = await resolveStudentIdentity(cfg);
+      if (!identity.success) return { success: false, error: identity.error };
+    }
+    const url = formatFirebaseUrl(
+      cfg.databaseUrl, cfg.requestsPath || 'tvts_requests', identity.token);
+    if (!url) return { success: false, error: 'URL Firebase không hợp lệ!' };
+
+    try {
+      const response = await fbFetch(url, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(patch)
+      });
+      let data = null;
+      try { data = await response.json(); } catch (e) { data = null; }
+      if (!response.ok) {
+        const denied = response.status === 401 || response.status === 403;
+        return {
+          success: false,
+          denied: denied,
+          status: response.status,
+          error: denied ? eventReasonText('denied') : `Firebase HTTP ${response.status}: ${response.statusText}`
+        };
+      }
+      // Rules từ chối cũng có thể trả 200 kèm {"error": …}.
+      if (data && typeof data === 'object' && !Array.isArray(data) && data.error) {
+        return { success: false, denied: true, error: eventReasonText('denied') };
+      }
+      return { success: true, uid: identity.uid || '' };
+    } catch (err) {
+      return { success: false, error: err.message || EVENT_REASON_TEXT.network };
+    }
+  }
+
+  /** Ghế đã có người của MỌI sự kiện: một GET cho cả bảng. */
+  async function readEventSeats(customCfg, identityOverride) {
+    const cfg = customCfg || getConfig();
+    const res = await getNodeAsStudent(
+      (cfg.requestsPath || 'tvts_requests') + '/event_seats', cfg, identityOverride);
+    if (!res.success) return res;
+    const data = (res.data && typeof res.data === 'object' && !Array.isArray(res.data))
+      ? res.data : {};
+    return { success: true, seats: data, uid: res.uid };
+  }
+
+  /** Bản ghi đăng ký của CHÍNH MÌNH (đọc được nhờ `mssv_owner`, kể cả đổi máy). */
+  async function readMyEventReg(eventId, mssv, customCfg, identityOverride) {
+    const id = String(eventId || '').trim();
+    const studentId = String(mssv || '').trim();
+    if (!EVENT_ID_PATTERN.test(id) || !/^[A-Za-z0-9_-]{2,32}$/.test(studentId)) {
+      return { success: false, error: 'Mã sự kiện hoặc MSSV không hợp lệ.' };
+    }
+    const cfg = customCfg || getConfig();
+    const res = await getNodeAsStudent(
+      (cfg.requestsPath || 'tvts_requests') + '/event_regs/'
+      + encodeURIComponent(id) + '/' + encodeURIComponent(studentId),
+      cfg, identityOverride);
+    if (!res.success) return res;
+    return { success: true, reg: (res.data && typeof res.data === 'object') ? res.data : null };
+  }
+
+  /**
+   * Mã nhóm ghế của CHÍNH MÌNH trong một sự kiện ('p' | 'q' | '').
+   *
+   * Đọc đúng MỘT dòng `eventPools/{E}/{MSSV}` — Rules chỉ cho chủ `mssv_owner`
+   * đọc dòng của mình. Mã là mã MỜ, xáo trộn theo từng sự kiện, nên nó chỉ
+   * dùng để hiện "còn N chỗ cho bạn" chứ không nói lên phân loại của ai.
+   * Sự kiện "ai cũng đăng ký được" không có dòng nào ⇒ trả về ''.
+   */
+  async function readMyEventSeatGroup(eventId, mssv, customCfg, identityOverride) {
+    const id = String(eventId || '').trim();
+    const studentId = String(mssv || '').trim();
+    if (!EVENT_ID_PATTERN.test(id) || !/^[A-Za-z0-9_-]{2,32}$/.test(studentId)) {
+      return { success: false, error: 'Mã sự kiện hoặc MSSV không hợp lệ.' };
+    }
+    const cfg = customCfg || getConfig();
+    const res = await getNodeAsStudent(
+      (cfg.syncPath || 'tvts_production_data') + '/eventPools/'
+      + encodeURIComponent(id) + '/' + encodeURIComponent(studentId),
+      cfg, identityOverride);
+    if (!res.success) return res;
+    const code = (res.data === 'p' || res.data === 'q') ? res.data : '';
+    return { success: true, group: code };
+  }
+
+  function boardOf(eventId, options) {
+    const opts = options && typeof options === 'object' ? options : {};
+    if (opts.board && typeof opts.board === 'object') return opts.board;
+    const stored = readStorageJson(STORAGE_KEYS.EVENT_BOARD, {});
+    const map = (stored && typeof stored === 'object' && !Array.isArray(stored)) ? stored : {};
+    return (map[eventId] && typeof map[eventId] === 'object') ? map[eventId] : null;
+  }
+
+  /**
+   * Sinh viên đăng ký một sự kiện.
+   *
+   * 1. Giữ chỗ MSSV (`claimMssv`) — Rules bắt buộc có `mssv_owner`.
+   * 2. Đọc ghế đã có người, xếp ghế TRỐNG theo thứ tự xáo trộn.
+   * 3. PATCH ba khoá; bị từ chối (ai đó vừa lấy ghế) thì thử ghế khác, hết
+   *    lượt thì đọc lại bảng ghế và thử vòng mới. Tối đa 3 vòng.
+   *
+   * Không bao giờ gửi mã nhóm do client tự suy ra từ phân loại — client không
+   * biết phân loại; mã nhóm (nếu có) đọc từ `eventPools` dòng của chính mình.
+   */
+  async function registerEvent(eventId, mssv, fullName, options) {
+    const id = String(eventId || '').trim();
+    const studentId = String(mssv || '').trim();
+    if (!EVENT_ID_PATTERN.test(id)) return { success: false, reason: 'denied', error: 'Mã sự kiện không hợp lệ.' };
+    if (!/^[A-Za-z0-9_-]{2,32}$/.test(studentId)) {
+      return { success: false, reason: 'denied', error: 'MSSV không hợp lệ để gửi lên Đám mây.' };
+    }
+
+    const opts = options && typeof options === 'object' ? options : {};
+    const cfg = opts.cfg || getConfig();
+    const planner = (typeof window !== 'undefined' && window.EventBoard) ? window.EventBoard : null;
+    if (!planner) {
+      return { success: false, reason: 'denied', error: eventReasonText('denied') };
+    }
+
+    const board = boardOf(id, opts);
+    if (!board) return { success: false, reason: 'denied', error: eventReasonText('denied') };
+    if (board.open !== true) return { success: false, reason: 'closed', error: eventReasonText('closed') };
+    const deadline = Number(board.deadline) || 0;
+    if (deadline > 0 && Date.now() >= deadline) {
+      return { success: false, reason: 'closed', error: eventReasonText('closed') };
+    }
+
+    const identity = await resolveStudentIdentity(cfg);
+    if (!identity.success) return { success: false, reason: 'denied', error: identity.error };
+
+    const claim = await claimMssv(studentId, cfg, identity);
+    if (!claim.success) {
+      return { success: false, reason: 'denied', forbidden: claim.forbidden === true, error: claim.error };
+    }
+
+    // Mã nhóm của chính mình (rỗng với sự kiện không chia hạn mức).
+    let group = typeof opts.group === 'string' ? opts.group : '';
+    if (!group) {
+      const needsGroup = Object.keys(board.seats || {}).some(key => key[0] === 'p' || key[0] === 'q');
+      if (needsGroup) {
+        const probe = await readMyEventSeatGroup(id, studentId, cfg, identity);
+        group = probe.success ? probe.group : '';
+      }
+    }
+
+    const rng = typeof opts.rng === 'function' ? opts.rng : Math.random;
+    const maxRounds = Number(opts.maxRounds) > 0 ? Number(opts.maxRounds) : 3;
+    let attempts = 0;
+    let sawSeat = false;
+
+    for (let round = 0; round < maxRounds; round++) {
+      const seatsRes = await readEventSeats(cfg, identity);
+      if (!seatsRes.success) {
+        return { success: false, reason: 'denied', error: seatsRes.error };
+      }
+      const seatMap = (seatsRes.seats && seatsRes.seats[id] && typeof seatsRes.seats[id] === 'object')
+        ? seatsRes.seats[id] : {};
+
+      // Đã có ghế mang uid này ⇒ không đăng ký lại (một sự kiện một ghế).
+      const existing = planner.mySeat(seatMap, identity.uid, null);
+      if (existing) {
+        return { success: false, reason: 'duplicate', seat: existing, error: eventReasonText('duplicate') };
+      }
+
+      const order = planner.seatAttemptOrder(board.seats, seatMap, rng, group);
+      if (order.length === 0) {
+        const anyFree = planner.countFree(board.seats, seatMap);
+        return {
+          success: false,
+          reason: anyFree > 0 ? 'nofit' : 'full',
+          error: eventReasonText(anyFree > 0 ? 'nofit' : 'full')
+        };
+      }
+      sawSeat = true;
+
+      for (let i = 0; i < order.length && attempts < planner.MAX_SEAT_ATTEMPTS; i++) {
+        attempts += 1;
+        const seat = order[i];
+        const patch = planner.buildRegisterPatch(id, seat, studentId, identity.uid, fullName);
+        const res = await patchRequestNodes(patch, cfg, identity);
+        if (res.success) {
+          return { success: true, seat: seat, attempts: attempts, uid: identity.uid };
+        }
+        // Bị từ chối: ai đó vừa lấy ghế, hoặc ghế không đúng nhóm của mình.
+        // Thử ghế trống khác; hết lượt thì vòng ngoài đọc lại bảng ghế.
+        if (!res.denied) {
+          return { success: false, reason: 'network', error: res.error };
+        }
+      }
+      if (attempts >= planner.MAX_SEAT_ATTEMPTS) break;
+    }
+
+    return {
+      success: false,
+      reason: sawSeat ? 'nofit' : 'full',
+      attempts: attempts,
+      error: eventReasonText(sawSeat ? 'nofit' : 'full')
+    };
+  }
+
+  /**
+   * Sinh viên huỷ / đổi ý. Được bất cứ lúc nào TRƯỚC khi đăng ký đóng; sự kiện
+   * đã đủ người KHÔNG chặn huỷ — ghế trống lại và sự kiện tự mở lại.
+   */
+  async function cancelEventReg(eventId, mssv, options) {
+    const id = String(eventId || '').trim();
+    const studentId = String(mssv || '').trim();
+    if (!EVENT_ID_PATTERN.test(id) || !/^[A-Za-z0-9_-]{2,32}$/.test(studentId)) {
+      return { success: false, reason: 'denied', error: 'Mã sự kiện hoặc MSSV không hợp lệ.' };
+    }
+    const opts = options && typeof options === 'object' ? options : {};
+    const cfg = opts.cfg || getConfig();
+    const planner = (typeof window !== 'undefined' && window.EventBoard) ? window.EventBoard : null;
+    if (!planner) return { success: false, reason: 'denied', error: eventReasonText('denied') };
+
+    const identity = await resolveStudentIdentity(cfg);
+    if (!identity.success) return { success: false, reason: 'denied', error: identity.error };
+
+    let seat = String(opts.seat || '').trim();
+    if (!planner.isSeatKey(seat)) {
+      const mine = await readMyEventReg(id, studentId, cfg, identity);
+      if (mine.success && mine.reg && planner.isSeatKey(mine.reg.seat)) {
+        seat = String(mine.reg.seat);
+      }
+    }
+    if (!planner.isSeatKey(seat)) {
+      const seatsRes = await readEventSeats(cfg, identity);
+      if (seatsRes.success) {
+        const seatMap = (seatsRes.seats && seatsRes.seats[id]) || {};
+        seat = planner.mySeat(seatMap, identity.uid, null);
+      }
+    }
+    if (!planner.isSeatKey(seat)) {
+      return { success: false, reason: 'denied', error: 'Không tìm thấy đăng ký của bạn cho sự kiện này.' };
+    }
+
+    const res = await patchRequestNodes(
+      planner.buildCancelPatch(id, seat, studentId), cfg, identity);
+    if (res.success) return { success: true, seat: seat };
+    return {
+      success: false,
+      reason: res.denied ? 'closed' : 'network',
+      error: res.denied ? eventReasonText('closed') : res.error
+    };
+  }
+
+  /** Cán bộ thêm hộ một người vào ghế trống (uid ghi nhận là uid cán bộ). */
+  async function staffAddEventReg(eventId, mssv, seat, fullName, customCfg) {
+    const cfg = customCfg || getConfig();
+    const planner = (typeof window !== 'undefined' && window.EventBoard) ? window.EventBoard : null;
+    if (!planner) return { success: false, error: 'Chưa nạp được module sơ đồ ghế.' };
+    const id = String(eventId || '').trim();
+    const studentId = String(mssv || '').trim();
+    const seatKey = String(seat || '').trim();
+    if (!EVENT_ID_PATTERN.test(id) || !/^[A-Za-z0-9_-]{2,32}$/.test(studentId)
+      || !planner.isSeatKey(seatKey)) {
+      return { success: false, error: 'Thiếu mã sự kiện, MSSV hoặc mã chỗ hợp lệ.' };
+    }
+    const staff = await getStaffGoogleIdentity(cfg);
+    if (!staff || !staff.token) {
+      return { success: false, error: 'Cần đăng nhập Google (cán bộ) để sửa danh sách đăng ký.' };
+    }
+    const res = await patchRequestNodes(
+      planner.buildRegisterPatch(id, seatKey, studentId, staff.uid, fullName), cfg, staff);
+    if (res.success) return { success: true, seat: seatKey };
+    return { success: false, error: res.error };
+  }
+
+  /**
+   * Cán bộ gỡ một người khỏi danh sách đăng ký — bất kể còn hạn hay không.
+   * Đây cũng là cách đánh dấu vắng mặt: MSSV rời `registeredMssvs` ở lần đồng
+   * bộ kế tiếp nên mất công sự kiện.
+   */
+  async function staffRemoveEventReg(eventId, mssv, seat, customCfg) {
+    const cfg = customCfg || getConfig();
+    const planner = (typeof window !== 'undefined' && window.EventBoard) ? window.EventBoard : null;
+    if (!planner) return { success: false, error: 'Chưa nạp được module sơ đồ ghế.' };
+    const id = String(eventId || '').trim();
+    const studentId = String(mssv || '').trim();
+    const seatKey = String(seat || '').trim();
+    if (!EVENT_ID_PATTERN.test(id) || !/^[A-Za-z0-9_-]{2,32}$/.test(studentId)
+      || !planner.isSeatKey(seatKey)) {
+      return { success: false, error: 'Thiếu mã sự kiện, MSSV hoặc mã chỗ hợp lệ.' };
+    }
+    const staff = await getStaffGoogleIdentity(cfg);
+    if (!staff || !staff.token) {
+      return { success: false, error: 'Cần đăng nhập Google (cán bộ) để sửa danh sách đăng ký.' };
+    }
+    const res = await patchRequestNodes(
+      planner.buildCancelPatch(id, seatKey, studentId), cfg, staff);
+    if (res.success) return { success: true, seat: seatKey };
+    return { success: false, error: res.error };
+  }
+
+  /**
    * Cán bộ xoá ràng buộc `mssv_owner/<MSSV>` để sinh viên đổi máy/trình duyệt
    * có thể giữ chỗ lại. Cần đăng nhập Google cán bộ và Rules cho phép staff
    * ghi nhánh mssv_owner.
@@ -3773,6 +4142,16 @@
     applyRequestsPayload,
     pullPublicSwaps,
     updateSwapRequest,
+    // ---- Đăng ký sự kiện trực tuyến (ghế) ----
+    patchRequestNodes,
+    readEventSeats,
+    readMyEventReg,
+    readMyEventSeatGroup,
+    registerEvent,
+    cancelEventReg,
+    staffAddEventReg,
+    staffRemoveEventReg,
+    eventReasonText,
     mergeRegistrationRequests,
     mergeSwapRequests,
     sanitizeSwapRequestRecord,

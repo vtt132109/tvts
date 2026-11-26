@@ -3513,6 +3513,270 @@ console.log('\n▶ [GROUP 24] Bảng Sự Kiện Công Khai & Hạn Mức Riêng
   '24.23: EVENT_REGS không có trong buildPayload lẫn buildPublicPayload (nguồn sự thật là tvts_requests)');
 }
 
+// ----------------------------------------------------------------------------
+// GROUP 25: API ĐĂNG KÝ SỰ KIỆN PHÍA CLIENT (fetch giả)
+// (tasks/event-registration-plan.md bước E5)
+// ----------------------------------------------------------------------------
+console.log('\n▶ [GROUP 25] API Đăng Ký Sự Kiện (Client):');
+
+{
+  /**
+   * Dựng một môi trường có phiên ẩn danh sẵn sàng + fetch giả.
+   * `handlers` nhận {url, method, body} và trả {ok, status, json}.
+   */
+  function createEventEnv(handler) {
+    const env = createMockEnvironment();
+    const csm = env.CloudSyncManager;
+    csm.saveConfig({
+      enabled: true,
+      databaseUrl: 'https://evt-db.firebaseio.com',
+      syncPath: 'tvts_production_data',
+      publicPath: 'tvts_public',
+      requestsPath: 'tvts_requests',
+      apiKey: 'AIza_key'
+    });
+    const anonToken = fakeJwt({
+      user_id: 'uid-sinhvien', sub: 'uid-sinhvien',
+      firebase: { sign_in_provider: 'anonymous' }
+    });
+    const calls = [];
+    env.window.fetch = async (url, options = {}) => {
+      const call = { url, method: options.method || 'GET', body: options.body };
+      calls.push(call);
+      if (url.indexOf('securetoken') !== -1 || url.indexOf('identitytoolkit') !== -1) {
+        return {
+          ok: true, status: 200,
+          json: async () => ({
+            id_token: anonToken, idToken: anonToken, localId: 'uid-sinhvien',
+            user_id: 'uid-sinhvien', refresh_token: 'REFRESH_X',
+            refreshToken: 'REFRESH_X', expires_in: '3600', expiresIn: '3600'
+          })
+        };
+      }
+      const res = handler(call, calls);
+      return res || { ok: true, status: 200, json: async () => null };
+    };
+    env.sandbox.fetch = env.window.fetch;
+    return { env, csm, calls };
+  }
+
+  const board = {
+    title: 'Ngày hội tư vấn Gia Định',
+    date: '2026-12-05',
+    open: true,
+    deadline: Date.now() + 86400000,
+    seats: { a0: true, a1: true, a2: true }
+  };
+
+  // --- 25.1-25.4: đăng ký thành công, có giữ chỗ MSSV trước khi ghi ba khoá.
+  {
+    const { env, csm, calls } = createEventEnv((call) => {
+      if (call.url.indexOf('/mssv_owner/') !== -1) return { ok: true, status: 200, json: async () => 'uid-sinhvien' };
+      if (call.url.indexOf('/event_seats.json') !== -1) return { ok: true, status: 200, json: async () => ({}) };
+      if (call.url.indexOf('/tvts_requests.json') !== -1) return { ok: true, status: 200, json: async () => null };
+      return { ok: true, status: 200, json: async () => null };
+    });
+    env.localStorage.setItem(csm.STORAGE_KEYS.EVENT_BOARD, JSON.stringify({ evt_1: board }));
+
+    const res = await csm.registerEvent('evt_1', '2299001', 'Nguyễn Văn A', { rng: () => 0 });
+    assert(res.success === true && /^a[0-2]$/.test(res.seat),
+      `25.1: registerEvent đăng ký được khi còn chỗ (kết quả: ${JSON.stringify(res)})`);
+
+    const ownerCall = calls.find(c => c.url.indexOf('/mssv_owner/2299001.json') !== -1);
+    const patchCall = calls.find(c => c.method === 'PATCH' && c.url.indexOf('/tvts_requests.json') !== -1);
+    assert(ownerCall && ownerCall.method === 'PUT',
+      '25.2: Phải giữ chỗ MSSV (mssv_owner) TRƯỚC khi ghi đăng ký');
+    assert(patchCall && calls.indexOf(ownerCall) < calls.indexOf(patchCall),
+      '25.3: Thứ tự đúng: giữ chỗ MSSV rồi mới PATCH tvts_requests');
+
+    const body = JSON.parse(patchCall.body);
+    const keys = Object.keys(body).sort();
+    assert(keys.length === 3
+      && keys.some(k => k.indexOf('event_seats/evt_1/') === 0)
+      && keys.some(k => k.indexOf('event_seat_mssv/evt_1/') === 0)
+      && keys.some(k => k === 'event_regs/evt_1/2299001'),
+    `25.4: Một PATCH gồm ĐÚNG ba khoá ghế/MSSV/đăng ký (đang có: ${keys.join(', ')})`);
+    assert(body['event_regs/evt_1/2299001'].at && body['event_regs/evt_1/2299001'].at['.sv'] === 'timestamp',
+      '25.5: Mốc đăng ký dùng giờ MÁY CHỦ (.sv timestamp)');
+    assert(JSON.stringify(body).indexOf('"role"') === -1
+      && JSON.stringify(body).indexOf('poolOf') === -1,
+    '25.6: Nội dung gửi lên không mang phân loại cộng tác viên');
+  }
+
+  // --- 25.7-25.8: tranh ghế cuối — ghế đầu bị từ chối thì thử ghế khác.
+  {
+    let patchCount = 0;
+    const { env, csm } = createEventEnv((call) => {
+      if (call.url.indexOf('/mssv_owner/') !== -1) return { ok: true, status: 200, json: async () => 'uid-sinhvien' };
+      if (call.url.indexOf('/event_seats.json') !== -1) {
+        return { ok: true, status: 200, json: async () => ({ evt_1: { a0: 'uid-khac' } }) };
+      }
+      if (call.method === 'PATCH') {
+        patchCount += 1;
+        // Lần đầu: ai đó vừa lấy ghế ⇒ Rules từ chối.
+        if (patchCount === 1) return { ok: false, status: 401, json: async () => ({ error: 'Permission denied' }) };
+        return { ok: true, status: 200, json: async () => null };
+      }
+      return { ok: true, status: 200, json: async () => null };
+    });
+    env.localStorage.setItem(csm.STORAGE_KEYS.EVENT_BOARD, JSON.stringify({ evt_1: board }));
+
+    const res = await csm.registerEvent('evt_1', '2299002', 'Trần Thị B', { rng: () => 0 });
+    assert(res.success === true && patchCount === 2,
+      `25.7: Bị từ chối ghế đầu thì thử ghế trống khác (số lần PATCH: ${patchCount})`);
+    assert(res.seat !== 'a0', '25.8: Không bao giờ thử lại ghế đã có người');
+  }
+
+  // --- 25.9-25.10: đủ người.
+  {
+    const { env, csm } = createEventEnv((call) => {
+      if (call.url.indexOf('/mssv_owner/') !== -1) return { ok: true, status: 200, json: async () => 'uid-sinhvien' };
+      if (call.url.indexOf('/event_seats.json') !== -1) {
+        return {
+          ok: true, status: 200,
+          json: async () => ({ evt_1: { a0: 'u1', a1: 'u2', a2: 'u3' } })
+        };
+      }
+      return { ok: true, status: 200, json: async () => null };
+    });
+    env.localStorage.setItem(csm.STORAGE_KEYS.EVENT_BOARD, JSON.stringify({ evt_1: board }));
+    const res = await csm.registerEvent('evt_1', '2299003', 'Lê Văn C', { rng: () => 0 });
+    assert(res.success === false && res.reason === 'full',
+      `25.9: Hết ghế trả về reason 'full' (đang là ${res.reason})`);
+    assert(res.error === 'Sự kiện vừa đủ người.',
+      '25.10: Thông điệp lỗi không nhắc nhóm/phân loại');
+  }
+
+  // --- 25.11: hết hạn / cán bộ tắt đăng ký thì không gọi mạng.
+  {
+    const { env, csm, calls } = createEventEnv(() => ({ ok: true, status: 200, json: async () => null }));
+    env.localStorage.setItem(csm.STORAGE_KEYS.EVENT_BOARD, JSON.stringify({
+      evt_closed: Object.assign({}, board, { open: false }),
+      evt_expired: Object.assign({}, board, { deadline: Date.now() - 1000 })
+    }));
+    const closed = await csm.registerEvent('evt_closed', '2299004', 'A');
+    const expired = await csm.registerEvent('evt_expired', '2299004', 'A');
+    assert(closed.reason === 'closed' && expired.reason === 'closed'
+      && closed.error === 'Đăng ký đã đóng hoặc hết hạn.',
+    '25.11: Đã đóng/hết hạn thì từ chối ngay tại máy, không gọi Firebase');
+    assert(calls.filter(c => c.method === 'PATCH').length === 0,
+      '25.12: Không PATCH gì khi đăng ký đã đóng');
+  }
+
+  // --- 25.13-25.15: sự kiện có chia hạn mức — client đọc mã nhóm CỦA MÌNH.
+  {
+    const splitBoard = {
+      title: 'Có hạn mức', date: '2026-12-06', open: true,
+      deadline: Date.now() + 86400000,
+      seats: { p0: true, p1: true, q0: true, q1: true }
+    };
+    const { env, csm, calls } = createEventEnv((call) => {
+      if (call.url.indexOf('/mssv_owner/') !== -1) return { ok: true, status: 200, json: async () => 'uid-sinhvien' };
+      if (call.url.indexOf('/eventPools/') !== -1) return { ok: true, status: 200, json: async () => 'q' };
+      if (call.url.indexOf('/event_seats.json') !== -1) return { ok: true, status: 200, json: async () => ({}) };
+      return { ok: true, status: 200, json: async () => null };
+    });
+    env.localStorage.setItem(csm.STORAGE_KEYS.EVENT_BOARD, JSON.stringify({ evt_split: splitBoard }));
+    const res = await csm.registerEvent('evt_split', '2299005', 'Phạm Thị D', { rng: () => 0 });
+    assert(res.success === true && res.seat[0] === 'q',
+      `25.13: Chỉ ngồi ghế thuộc nhóm của mình (được ghế ${res.seat})`);
+    const poolCall = calls.find(c => c.url.indexOf('/eventPools/evt_split/2299005.json') !== -1);
+    assert(poolCall && poolCall.method === 'GET',
+      '25.14: Mã nhóm đọc từ ĐÚNG một dòng eventPools của chính mình');
+    assert(calls.filter(c => c.url.indexOf('/eventPools') !== -1).length === 1,
+      '25.15: Không bao giờ đọc cả nhánh eventPools (của người khác)');
+  }
+
+  // --- 25.16-25.18: huỷ đăng ký, kể cả khi sự kiện đã đủ người.
+  {
+    const fullBoard = Object.assign({}, board, { seats: { a0: true, a1: true } });
+    const { env, csm, calls } = createEventEnv((call) => {
+      if (call.url.indexOf('/event_regs/evt_1/2299006.json') !== -1) {
+        return { ok: true, status: 200, json: async () => ({ seat: 'a1', uid: 'uid-sinhvien', at: 1 }) };
+      }
+      if (call.url.indexOf('/event_seats.json') !== -1) {
+        return { ok: true, status: 200, json: async () => ({ evt_1: { a0: 'u1', a1: 'uid-sinhvien' } }) };
+      }
+      return { ok: true, status: 200, json: async () => null };
+    });
+    env.localStorage.setItem(csm.STORAGE_KEYS.EVENT_BOARD, JSON.stringify({ evt_1: fullBoard }));
+
+    const res = await csm.cancelEventReg('evt_1', '2299006');
+    assert(res.success === true && res.seat === 'a1',
+      `25.16: Huỷ được dù sự kiện ĐÃ ĐỦ người (D2) — ${JSON.stringify(res)}`);
+    const patchCall = calls.find(c => c.method === 'PATCH');
+    const body = JSON.parse(patchCall.body);
+    assert(Object.keys(body).length === 3 && Object.values(body).every(v => v === null),
+      '25.17: Huỷ đặt null cho đúng ba khoá trong một PATCH');
+    assert(Object.keys(body).sort().join(',')
+      === 'event_regs/evt_1/2299006,event_seat_mssv/evt_1/a1,event_seats/evt_1/a1',
+    '25.18: Ba khoá huỷ đúng ghế đang ngồi');
+  }
+
+  // --- 25.19: Rules chưa publish ⇒ thông điệp "chưa mở đăng ký trực tuyến".
+  {
+    const { env, csm } = createEventEnv((call) => {
+      if (call.url.indexOf('/mssv_owner/') !== -1) return { ok: true, status: 200, json: async () => 'uid-sinhvien' };
+      if (call.url.indexOf('/event_seats.json') !== -1) {
+        return { ok: false, status: 401, json: async () => ({ error: 'Permission denied' }) };
+      }
+      return { ok: true, status: 200, json: async () => null };
+    });
+    env.localStorage.setItem(csm.STORAGE_KEYS.EVENT_BOARD, JSON.stringify({ evt_1: board }));
+    const res = await csm.registerEvent('evt_1', '2299007', 'A');
+    assert(res.success === false && res.error === 'Chưa mở đăng ký trực tuyến.',
+      `25.19: Chưa publish Rules thì thất bại AN TOÀN kèm thông điệp rõ (${res.error})`);
+  }
+
+  // --- 25.20-25.21: MSSV đang gắn phiên khác ⇒ giữ nguyên thông điệp "Giải phóng MSSV".
+  {
+    const { env, csm } = createEventEnv((call) => {
+      if (call.url.indexOf('/mssv_owner/') !== -1) {
+        return { ok: false, status: 403, json: async () => ({ error: 'Permission denied' }) };
+      }
+      return { ok: true, status: 200, json: async () => null };
+    });
+    env.localStorage.setItem(csm.STORAGE_KEYS.EVENT_BOARD, JSON.stringify({ evt_1: board }));
+    const res = await csm.registerEvent('evt_1', '2299008', 'A');
+    assert(res.success === false && res.forbidden === true,
+      '25.20: MSSV gắn phiên khác thì trả cờ forbidden');
+    assert(res.error.indexOf('Giải phóng MSSV') !== -1,
+      '25.21: Thông điệp hướng dẫn "Giải phóng MSSV" được giữ nguyên');
+  }
+
+  // --- 25.22: đã có ghế mang uid của mình ⇒ không đăng ký lần hai.
+  {
+    const { env, csm } = createEventEnv((call) => {
+      if (call.url.indexOf('/mssv_owner/') !== -1) return { ok: true, status: 200, json: async () => 'uid-sinhvien' };
+      if (call.url.indexOf('/event_seats.json') !== -1) {
+        return { ok: true, status: 200, json: async () => ({ evt_1: { a1: 'uid-sinhvien' } }) };
+      }
+      return { ok: true, status: 200, json: async () => null };
+    });
+    env.localStorage.setItem(csm.STORAGE_KEYS.EVENT_BOARD, JSON.stringify({ evt_1: board }));
+    const res = await csm.registerEvent('evt_1', '2299009', 'A');
+    assert(res.success === false && res.reason === 'duplicate'
+      && res.error === 'Bạn đã đăng ký sự kiện này rồi.',
+    '25.22: Một sự kiện một ghế — không đăng ký lần hai từ cùng phiên');
+  }
+
+  // --- 25.23: readEventSeats gọi ĐÚNG một GET cho cả bảng.
+  {
+    const { env, csm, calls } = createEventEnv((call) => {
+      if (call.url.indexOf('/event_seats.json') !== -1) {
+        return { ok: true, status: 200, json: async () => ({ evt_1: { a0: 'u1' }, evt_2: { p0: 'u2' } }) };
+      }
+      return { ok: true, status: 200, json: async () => null };
+    });
+    void env;
+    const res = await csm.readEventSeats();
+    assert(res.success === true && res.seats.evt_1.a0 === 'u1' && res.seats.evt_2.p0 === 'u2',
+      '25.23: readEventSeats đọc ghế của MỌI sự kiện trong một lần gọi');
+    assert(calls.filter(c => c.url.indexOf('/event_seats.json') !== -1).length === 1,
+      '25.24: Chỉ một GET cho cả bảng ghế (không gọi theo từng sự kiện)');
+  }
+}
+
 console.log(`📊 TỔNG KẾT KIỂM THỬ: ${passedTests}/${totalTests} TESTS ĐẠT CHUẨN (${Math.round((passedTests / totalTests) * 100)}%)`);
 console.log('================================================================\n');
 
