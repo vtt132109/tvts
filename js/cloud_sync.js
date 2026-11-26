@@ -1559,17 +1559,21 @@
    * DỮ LIỆU CÔNG KHAI CHO TRANG SINH VIÊN (KHÔNG PII)
    * ==========================================================================
    * Chỉ các trường cần cho việc tra cứu MSSV, xem lịch và đăng ký ca:
-   *   - id, studentId, fullName, role
+   *   - id, studentId, fullName
    *   - registrationMonth, monthlyAvailableShifts, availableShifts
    * Tuyệt đối KHÔNG đưa phone/email/bank/passwordHash/pinHash lên nhánh này.
+   *
+   * H24: KHÔNG công bố `role`. Nhánh `tvts_public` ai đã đăng nhập (kể cả phiên
+   * ẩn danh của sinh viên) cũng đọc được, nên một trường `role` ở đây là lộ
+   * phân loại Cũ/Mới của toàn bộ CTV. Vai trò chỉ nằm ở `tvts_production_data`
+   * và localStorage của máy cán bộ.
    */
   function publicStudentRecord(student) {
     if (!student || typeof student !== 'object') return null;
     const record = {
       id: student.id,
       studentId: student.studentId,
-      fullName: student.fullName,
-      role: student.role
+      fullName: student.fullName
     };
     ['registrationMonth', 'monthlyAvailableShifts', 'availableShifts', 'faculty', 'className']
       .forEach(field => {
@@ -1658,6 +1662,146 @@
   }
 
   /**
+   * ==========================================================================
+   * H24 — NHÁNH CÔNG KHAI KHÔNG ĐƯỢC CHỨA VAI TRÒ (Cũ/Mới, Chính thức/Tập sự)
+   * ==========================================================================
+   * Ba nguồn lộ vai trò trong `tvts_public` trước đợt này:
+   *   1. `directory[].role` (đã bỏ ở publicStudentRecord).
+   *   2. Lịch trực giữ nguyên ba khoá theo vị trí vai trò
+   *      `oldMember` / `newMember` / `thirdMember` — ở chế độ ghép cặp, VỊ TRÍ
+   *      chính là vai trò, nên chỉ xoá trường `role` bên trong là chưa đủ.
+   *   3. `studentStats[].role`, `summary.oldStudentsCount/newStudentsCount`,
+   *      `warnings` ("Thiếu nhóm Người Cũ…", "Tập sự…") trong kết quả xếp ca.
+   *
+   * `publicBranchData()` xử lý cả ba: xoá khoá vai trò ở MỌI cấp, gộp ba khoá
+   * vị trí thành một mảng `members` xếp theo họ tên rồi id (thứ tự KHÔNG phụ
+   * thuộc vai trò), và tính lại `status` theo SỐ người so với mức nền.
+   */
+  const PUBLIC_ROLE_POSITION_KEYS = ['oldMember', 'newMember', 'thirdMember'];
+
+  /** Khoá mang nghĩa vai trò / thống kê theo vai trò — cấm ở nhánh công khai. */
+  const PUBLIC_ROLE_KEYS = new Set([
+    'role', 'roles', 'rolelabel', 'roletag', 'rolekey', 'roletype', 'rolename',
+    'isnew', 'isold', 'isnewmember', 'isoldmember',
+    'oldmember', 'newmember', 'thirdmember',
+    'oldstudentscount', 'newstudentscount', 'oldcount', 'newcount',
+    'oldmembers', 'newmembers', 'oldmembercount', 'newmembercount',
+    // Chẩn đoán xếp ca của cán bộ: văn bản có chữ "Người Cũ" / "Tập sự".
+    'warnings'
+  ]);
+
+  function isPublicRoleKey(key) {
+    const k = String(key || '').toLowerCase();
+    if (!k) return false;
+    if (PUBLIC_ROLE_KEYS.has(k)) return true;
+    return k.endsWith('role') || k.endsWith('rolelabel') || k.endsWith('rolekey');
+  }
+
+  /** Bản ghi người trực TRUNG TÍNH: chỉ đủ để sinh viên tra cứu ca. */
+  function neutralMemberRecord(member) {
+    if (!member || typeof member !== 'object') return null;
+    const text = (v) => (v === undefined || v === null ? '' : String(v));
+    const record = {
+      id: text(member.id),
+      studentId: text(member.studentId),
+      fullName: text(member.fullName)
+    };
+    if (!record.id && !record.studentId && !record.fullName) return null;
+    return record;
+  }
+
+  /**
+   * Thứ tự công bố: họ tên rồi id, so sánh chuỗi thuần (không phụ thuộc locale
+   * để máy cán bộ và máy sinh viên luôn xếp giống nhau).
+   */
+  function compareNeutralMembers(a, b) {
+    if (a.fullName !== b.fullName) return a.fullName < b.fullName ? -1 : 1;
+    if (a.id !== b.id) return a.id < b.id ? -1 : 1;
+    if (a.studentId !== b.studentId) return a.studentId < b.studentId ? -1 : 1;
+    return 0;
+  }
+
+  function isScheduleSlotObject(value) {
+    if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+    return PUBLIC_ROLE_POSITION_KEYS.some(
+      key => Object.prototype.hasOwnProperty.call(value, key)
+    ) || Array.isArray(value.members);
+  }
+
+  const PUBLIC_SLOT_STATUSES = new Set(['full', 'partial', 'empty']);
+
+  function publicBranchData(value, depth) {
+    const level = depth || 0;
+    if (level > 20) return null;
+    if (Array.isArray(value)) {
+      return value.map(item => publicBranchData(item, level + 1));
+    }
+    if (!value || typeof value !== 'object') return value;
+
+    const slot = isScheduleSlotObject(value);
+    const clean = {};
+    Object.keys(value).forEach(key => {
+      if (isSensitivePublicKey(key)) return;
+      if (isPublicRoleKey(key)) return;
+      if (slot && key === 'members') return;
+      clean[key] = publicBranchData(value[key], level + 1);
+    });
+
+    if (!slot) return clean;
+
+    const members = [];
+    const seen = new Set();
+    const collect = (raw) => {
+      const rec = neutralMemberRecord(raw);
+      if (!rec) return;
+      const fingerprint = `${rec.id}|${rec.studentId}|${rec.fullName}`;
+      if (seen.has(fingerprint)) return;
+      seen.add(fingerprint);
+      members.push(rec);
+    };
+    (Array.isArray(value.members) ? value.members : []).forEach(collect);
+    PUBLIC_ROLE_POSITION_KEYS.forEach(key => collect(value[key]));
+    members.sort(compareNeutralMembers);
+    clean.members = members;
+
+    // `status` cũ suy ra từ VỊ TRÍ: ca nền 1 người chỉ 'full' khi người đó nằm
+    // ở ô oldMember, nên một ca "full" có 1 người là lộ vai trò. Tính lại theo
+    // số người để trạng thái không còn mang thông tin vai trò.
+    if (typeof value.status === 'string' && PUBLIC_SLOT_STATUSES.has(value.status)) {
+      const baseCapacity = Number(value.capacity) === 1 ? 1 : 2;
+      clean.status = members.length >= baseCapacity
+        ? 'full'
+        : (members.length > 0 ? 'partial' : 'empty');
+    }
+    return clean;
+  }
+
+  /**
+   * Sự kiện công bố: CHỈ phần mô tả, không kèm danh sách người tham gia.
+   *
+   * Trang sinh viên hiện KHÔNG đọc khoá `events` (sẽ dùng `eventBoard` riêng
+   * theo tasks/event-registration-plan.md bước E3), nên `assignedStudentIds`
+   * — tức danh sách MSSV của những người được phân công — là dữ liệu cá nhân
+   * bị công bố mà không ai dùng. Bỏ hẳn khỏi nhánh công khai.
+   */
+  const PUBLIC_EVENT_PARTICIPANT_KEYS = new Set([
+    'assignedstudentids', 'assignedstudents', 'participants', 'participantids',
+    'attendees', 'attendeeids', 'registrations', 'registeredmssv', 'members'
+  ]);
+
+  function publicEventList(input) {
+    const list = Array.isArray(input) ? input : [];
+    return list.map(item => {
+      const clean = publicBranchData(item);
+      if (!clean || typeof clean !== 'object') return clean;
+      Object.keys(clean).forEach(key => {
+        if (PUBLIC_EVENT_PARTICIPANT_KEYS.has(String(key).toLowerCase())) delete clean[key];
+      });
+      return clean;
+    });
+  }
+
+  /**
    * Đóng gói bản CÔNG KHAI từ LocalStorage của cán bộ.
    * Dùng PATCH để không xoá nhánh khác nếu máy này chưa có dữ liệu.
    */
@@ -1685,15 +1829,15 @@
         authDomain: cfg.authDomain || 'vtt123-76e07.firebaseapp.com',
         projectId: cfg.projectId || 'vtt123-76e07'
       },
-      scheduleResult: sanitizePublicData(readStorageJson(STORAGE_KEYS.SCHEDULE, null)),
-      twoWeekSchedule: sanitizePublicData(readStorageJson(STORAGE_KEYS.TWO_WEEK_SCHEDULE, null)),
-      monthSchedule: sanitizePublicData(readStorageJson(STORAGE_KEYS.MONTH_SCHEDULE, null)),
-      regConfig: sanitizePublicData(readStorageJson(STORAGE_KEYS.REG_CONFIG, null)),
-      events: sanitizePublicData(readStorageJson(STORAGE_KEYS.EVENTS, [])),
+      scheduleResult: publicBranchData(readStorageJson(STORAGE_KEYS.SCHEDULE, null)),
+      twoWeekSchedule: publicBranchData(readStorageJson(STORAGE_KEYS.TWO_WEEK_SCHEDULE, null)),
+      monthSchedule: publicBranchData(readStorageJson(STORAGE_KEYS.MONTH_SCHEDULE, null)),
+      regConfig: publicBranchData(readStorageJson(STORAGE_KEYS.REG_CONFIG, null)),
+      events: publicEventList(readStorageJson(STORAGE_KEYS.EVENTS, [])),
       // Nhánh công khai ai cũng đọc được -> KHÔNG được chứa định danh thiết bị.
       // `allMonths` là bản trùng y hệt của `allMonthSchedules` (cùng đọc một
       // khoá), nên chỉ công bố một bản để giảm một nửa dung lượng.
-      allMonthSchedules: sanitizePublicData(readStorageJson(STORAGE_KEYS.ALL_MONTHS, {})),
+      allMonthSchedules: publicBranchData(readStorageJson(STORAGE_KEYS.ALL_MONTHS, {})),
       activeMonth: normalizeActiveMonth(readStorageJson(STORAGE_KEYS.ACTIVE_MONTH, null)),
       availabilityMonth: normalizeAvailabilityMonthKey(
         readStorageJson(STORAGE_KEYS.AVAILABILITY_MONTH, null)
@@ -1824,12 +1968,16 @@
         writeKey(STORAGE_KEYS.STUDENTS, sanitized);
       }
 
-      if (payload.monthSchedule) writeKey(STORAGE_KEYS.MONTH_SCHEDULE, sanitizePublicData(payload.monthSchedule));
-      if (payload.scheduleResult) writeKey(STORAGE_KEYS.SCHEDULE, sanitizePublicData(payload.scheduleResult));
-      if (payload.twoWeekSchedule) writeKey(STORAGE_KEYS.TWO_WEEK_SCHEDULE, sanitizePublicData(payload.twoWeekSchedule));
+      // Dùng publicBranchData (không phải sanitizePublicData) để payload CŨ còn
+      // trên Cloud — bản còn giữ oldMember/newMember/role — cũng được chuyển về
+      // dạng trung tính NGAY khi ghi vào máy sinh viên: vai trò không bao giờ
+      // nằm trong localStorage của cổng sinh viên.
+      if (payload.monthSchedule) writeKey(STORAGE_KEYS.MONTH_SCHEDULE, publicBranchData(payload.monthSchedule));
+      if (payload.scheduleResult) writeKey(STORAGE_KEYS.SCHEDULE, publicBranchData(payload.scheduleResult));
+      if (payload.twoWeekSchedule) writeKey(STORAGE_KEYS.TWO_WEEK_SCHEDULE, publicBranchData(payload.twoWeekSchedule));
 
       if (payload.regConfig && typeof payload.regConfig === 'object') {
-        writeKey(STORAGE_KEYS.REG_CONFIG, sanitizePublicData(payload.regConfig));
+        writeKey(STORAGE_KEYS.REG_CONFIG, publicBranchData(payload.regConfig));
       }
 
       // Khoá tháng ca rảnh chỉ ghi khi máy chưa có — tránh xoá ca rảnh thật.
@@ -1838,7 +1986,7 @@
         if (!currentLocal) writeAvailabilityMonthRaw(payload.availabilityMonth);
       }
 
-      if (Array.isArray(payload.events)) writeKey(STORAGE_KEYS.EVENTS, sanitizePublicData(payload.events));
+      if (Array.isArray(payload.events)) writeKey(STORAGE_KEYS.EVENTS, publicEventList(payload.events));
 
       // Trạng thái đổi ca: chỉ cập nhật yêu cầu đã có, không tạo mới và không
       // bao giờ ghi đè lý do/tên người gửi.
@@ -1852,7 +2000,7 @@
 
       const allMonthsData = payload.allMonthSchedules || payload.allMonths;
       if (allMonthsData && typeof allMonthsData === 'object') {
-        writeKey(STORAGE_KEYS.ALL_MONTHS, sanitizePublicData(allMonthsData));
+        writeKey(STORAGE_KEYS.ALL_MONTHS, publicBranchData(allMonthsData));
       }
 
       if (payload.activeMonth !== undefined && payload.activeMonth !== null) {
@@ -3398,6 +3546,8 @@
     // ---- Dữ liệu công khai cho trang sinh viên ----
     publicStudentRecord,
     publicSwapStatus,
+    publicBranchData,
+    publicEventList,
     buildPublicPayload,
     applyPublicPayload,
     pushPublicToCloud,

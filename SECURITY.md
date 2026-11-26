@@ -390,3 +390,80 @@ Checklist bắt buộc trước khi coi là đã xử lý:
 - **Đăng nhập admin:** chỉ Google (đối chiếu `renderAuthMode`). Các mô tả "Thiết lập lần đầu"/đăng nhập
   PIN ở các mục cũ là lịch sử; không còn hiển thị.
 - **Đăng ký 0 ca:** client gửi `shiftCount`; Rules chấp nhận `shiftCount` thay cho `shifts` (Firebase bỏ mảng rỗng).
+
+### CHANGELOG mục 12 — 2026-11-26: H24-public (bỏ vai trò khỏi `tvts_public`)
+
+> Việc riêng được nêu ở `tasks/event-registration-plan.md` (bảng rủi ro, mục Q9).
+> Người thực thi: phiên "H24-public". Phạm vi: `js/cloud_sync.js`, `js/student.js` + test.
+
+**Đã lộ đúng những gì (trước đợt này):** nhánh `tvts_public` ai đã đăng nhập — kể cả
+phiên **ẩn danh của sinh viên** — cũng đọc được, và nó chứa:
+
+1. `tvts_public/directory[].role` — phân loại Cũ/Mới của **toàn bộ** CTV
+   (`publicStudentRecord`, dòng ~1572 bản cũ).
+2. Lịch công khai (`scheduleResult`, `twoWeekSchedule`, `monthSchedule`,
+   `allMonthSchedules`) giữ nguyên ba khoá theo **vị trí vai trò**
+   `oldMember` / `newMember` / `thirdMember`, kèm `role` bên trong từng người.
+   Ở chế độ ghép cặp, **vị trí chính là vai trò** — xoá `role` bên trong vẫn chưa đủ.
+3. `slot.status` của ca nền **1 người** chỉ là `full` khi người đó nằm ở ô `oldMember`,
+   nên "1 người + full" đã đủ để suy ra vai trò.
+4. Kết quả xếp ca còn `studentStats[].role`, `summary.oldStudentsCount` /
+   `newStudentsCount`, và `warnings` dạng văn bản ("Thiếu nhóm Người Cũ…", "Tập sự…").
+5. `tvts_public/events[].assignedStudentIds` — danh sách MSSV được phân công sự kiện
+   (không phải lộ vai trò, nhưng là dữ liệu cá nhân mà **trang sinh viên không hề đọc**).
+
+**Hình dạng công khai MỚI:**
+
+- `directory[]` = `{ id, studentId, fullName, faculty?, className?, registrationMonth?,
+  monthlyAvailableShifts?, availableShifts?, updatedAt? }` — **không còn `role`**.
+- Mỗi ô ca = `{ shiftId, shiftInfo, capacity, status, members: [ {id, studentId, fullName} … ] }`.
+  `members` xếp theo **họ tên rồi id** (so sánh chuỗi thuần, không theo locale) nên thứ tự
+  **không phụ thuộc vai trò**; `oldMember`/`newMember`/`thirdMember` bị bỏ hẳn.
+- `status` được **tính lại** theo *số người* so với mức nền: `members.length >= capacity`
+  → `full`, có người nhưng chưa đủ → `partial`, rỗng → `empty`.
+- Mọi khoá mang nghĩa vai trò bị xoá ở **mọi cấp** (`role`, `roleLabel`, `isNew`, `isOld`,
+  `oldStudentsCount`, `newStudentsCount`, `warnings`, …) — xem `publicBranchData()`.
+- `events[]` giữ phần mô tả, bỏ `assignedStudentIds`/`participants`/… (`publicEventList()`).
+- Dữ liệu riêng của cán bộ (`tvts_production_data`, localStorage máy admin) **không đổi**:
+  vai trò vẫn là dữ liệu nghiệp vụ để xếp ca. Test `23.15`–`23.17` canh điều này.
+
+**Chiều ngược lại:** `applyPublicPayload()` cũng chạy `publicBranchData()`, nên một payload
+**cũ** còn trên Cloud được chuyển về dạng trung tính **ngay khi ghi vào máy sinh viên** —
+vai trò không bao giờ nằm trong localStorage của cổng sinh viên. `js/student.js` đọc được cả
+hai hình dạng (`slotMemberList()`), và luôn xếp lại theo họ tên nên bản cũ cũng không lộ
+thứ tự gốc.
+
+**Test canh:** `tests/cloud_sync.test.js` nhóm **23.1–23.20** (quét **đệ quy** toàn bộ
+`buildPublicPayload()`, đỏ ngay khi xuất hiện bất kỳ khoá/giá trị vai trò nào — không có
+whitelist), `9.28`–`9.28c`, `9.31`–`9.31c`, `20.3`–`20.4`;
+`tests/student_portal_bugs.test.js` (render cả payload mới và payload cũ, không có vai trò
+trong DOM); `tests/ui_contract.test.js` `3.3`/`3.4` + `tests/fixtures/ui_budget.json`
+(thêm `data-role=`, `selfRole`, `roleKey`, `studentRole`, `targetStudentRole` vào danh sách cấm).
+
+> ⚠️ **CẦN LÀM THỦ CÔNG SAU KHI DEPLOY — chủ sở hữu phải đẩy dữ liệu công khai MỘT LẦN:**
+>
+> `pushPublicToCloud()` dùng **PATCH**, mà PATCH chỉ **thay thế các node con cấp 1 được gửi**
+> và **giữ nguyên** những node không gửi. Code mới không tự xoá dữ liệu đang nằm trên Cloud:
+> cho tới khi có một lần đẩy, `tvts_public/directory` và các nhánh lịch **vẫn là bản cũ còn
+> chứa `role` và `oldMember`/`newMember`**.
+>
+> Vì vậy, ngay sau khi deploy:
+>
+> 1. Mở `admin.html` → **Đăng nhập bằng Google** (tài khoản trong `/staff` hoặc `/staff_emails`).
+> 2. **☁️ Trung tâm Đồng bộ → Đẩy Lên Cloud** (hoặc nút đẩy riêng nhánh công khai) **một lần**.
+>    Lần PATCH này ghi đè `directory`, `scheduleResult`, `twoWeekSchedule`, `monthSchedule`,
+>    `allMonthSchedules`, `regConfig`, `events`, `swapStatuses` bằng bản trung tính.
+> 3. Kiểm chứng (không cần đăng nhập):
+>
+>    ```powershell
+>    curl.exe -s "https://vtt123-76e07-default-rtdb.firebaseio.com/tvts_public.json" |
+>      Select-String -Pattern '"role"|oldMember|newMember|thirdMember|assignedStudentIds'
+>    ```
+>
+>    Mong đợi: **rỗng**. Còn khớp nghĩa là chưa đẩy, hoặc còn nhánh con cấp 1 chưa được gửi
+>    (máy cán bộ chưa có khoá đó) — khi đó xoá tay node con tương ứng trong
+>    Firebase Console → Realtime Database → Data.
+>
+> Không cần Publish lại Rules cho đợt này. Khi phát hành, nhớ đổi token `?v=` của
+> `index.html`/`admin.html` để trình duyệt sinh viên không dùng bản `js/student.js` cũ
+> (bản cũ chỉ đọc `oldMember`/`newMember` nên sẽ thấy lịch trống với payload mới).

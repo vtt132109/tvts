@@ -1027,9 +1027,16 @@ console.log('\n▶ [GROUP 9] Dữ Liệu Công Khai Cho Sinh Viên (Không PII):
   const slot = payload.monthSchedule
     && payload.monthSchedule.scheduleTable
     && payload.monthSchedule.scheduleTable['T2-S1'];
-  assert(slot && slot.oldMember.fullName === 'A' && slot.oldMember.studentId === 'SV001'
-    && slot.newMember.fullName === 'B',
-  '9.28: Vẫn giữ họ tên/MSSV cần cho sinh viên xem lịch');
+  // H24 (đổi so với bản cũ): trước đây test này canh đúng cái hình dạng LÀM LỘ
+  // vai trò (`slot.oldMember` / `slot.newMember`). Nhánh công khai nay chỉ có
+  // `members` xếp theo họ tên — vẫn phải giữ đủ họ tên/MSSV cho sinh viên.
+  assert(slot && Array.isArray(slot.members) && slot.members.length === 2,
+    '9.28: Ô ca công khai dùng mảng members trung tính');
+  assert(slot.members[0].fullName === 'A' && slot.members[0].studentId === 'SV001'
+    && slot.members[1].fullName === 'B' && slot.members[1].studentId === 'SV002',
+  '9.28b: Vẫn giữ họ tên/MSSV cần cho sinh viên xem lịch, xếp theo họ tên');
+  assert(!('oldMember' in slot) && !('newMember' in slot) && !('thirdMember' in slot),
+    '9.28c: Không còn khoá theo vị trí vai trò trong nhánh công khai');
   assert(JSON.parse(env.localStorage.getItem(K.MONTH_SCHEDULE))
     .scheduleTable['T2-S1'].oldMember.phone === '0909123456',
   '9.29: Bản gốc trong máy cán bộ không bị sửa khi đóng gói công khai');
@@ -1056,9 +1063,17 @@ console.log('\n▶ [GROUP 9] Dữ Liệu Công Khai Cho Sinh Viên (Không PII):
   });
   assert(res.success === true, '9.30: applyPublicPayload với lịch công khai hợp lệ');
   const saved = JSON.parse(env.localStorage.getItem(K.MONTH_SCHEDULE));
-  const member = saved.scheduleTable['T3-S2'].oldMember;
+  // Payload CŨ (còn oldMember + role) phải được chuyển về dạng trung tính ngay
+  // khi ghi vào máy sinh viên: vai trò không được nằm trong localStorage.
+  const savedSlot = saved.scheduleTable['T3-S2'];
+  assert(!('oldMember' in savedSlot) && Array.isArray(savedSlot.members)
+    && savedSlot.members.length === 1,
+  '9.31: Payload cũ kéo về được chuyển sang members trung tính');
+  const member = savedSlot.members[0];
   assert(member.fullName === 'C' && !member.phone && !member.bankName && !member.bankAccount,
-    '9.31: Dữ liệu lịch kéo về máy sinh viên cũng phải sạch PII');
+    '9.31b: Dữ liệu lịch kéo về máy sinh viên cũng phải sạch PII');
+  assert(!('role' in member) && JSON.stringify(savedSlot).indexOf('"old"') === -1,
+    '9.31c: Dữ liệu lịch kéo về máy sinh viên không còn vai trò');
   const events = JSON.parse(env.localStorage.getItem(K.EVENTS));
   assert(events[0].name === 'Họp CTV' && !events[0].email,
     '9.32: Sự kiện công khai kéo về cũng phải sạch email');
@@ -2968,10 +2983,12 @@ console.log('\n▶ [GROUP 20] Cấu Hình 1/2/3 Người Mỗi Ca:');
   env.localStorage.setItem(K.MONTH_SCHEDULE, JSON.stringify(schedule));
   const publicPayload = csm.buildPublicPayload();
   const slot = publicPayload.monthSchedule.weeks[0].scheduleTable.T2_S;
-  assert(slot.capacity === 3 && slot.thirdMember
-    && slot.thirdMember.fullName === 'Mẫu Người Ba',
-  '20.3: Nhánh công khai phải giữ người thứ 3 để sinh viên tra cứu');
-  assert(!slot.thirdMember.phone,
+  // H24 (đổi so với bản cũ): người thứ 3 vẫn phải lên nhánh công khai, nhưng
+  // nằm trong mảng `members` trung tính, không còn ở khoá `thirdMember`.
+  const thirdPublic = slot.members.find(m => m.fullName === 'Mẫu Người Ba');
+  assert(slot.capacity === 3 && slot.members.length === 3 && thirdPublic,
+    '20.3: Nhánh công khai phải giữ người thứ 3 để sinh viên tra cứu');
+  assert(!thirdPublic.phone,
     '20.4: Nhánh công khai phải lọc SĐT của người thứ 3');
 
   // Rules khoá đăng ký khi đã công bố chỉ hoạt động nếu cờ này THỰC SỰ có mặt
@@ -2988,6 +3005,197 @@ console.log('\n▶ [GROUP 20] Cấu Hình 1/2/3 Người Mỗi Ca:');
   }));
   assert(csm.buildPublicPayload().regConfig.publishSchedule === false,
     '20.6: Bỏ công bố cũng phải đẩy lên nhánh công khai để Rules mở lại ghi đăng ký');
+}
+
+// ----------------------------------------------------------------------------
+// GROUP 23: H24 — NHÁNH CÔNG KHAI KHÔNG ĐƯỢC CHỨA VAI TRÒ Ở BẤT KỲ CẤP NÀO
+// ----------------------------------------------------------------------------
+console.log('\n▶ [GROUP 23] H24 — Nhánh Công Khai Không Lộ Vai Trò:');
+
+{
+  const env = createMockEnvironment();
+  const csm = env.CloudSyncManager;
+  const K = csm.STORAGE_KEYS;
+
+  csm.saveConfig({ enabled: false, databaseUrl: 'https://pub-db.firebaseio.com' });
+
+  const oldMem = { id: 's_1', studentId: '99000001', fullName: 'Mẫu Cũ', role: 'old', phone: '0900000001' };
+  const newMem = { id: 's_2', studentId: '99000002', fullName: 'Mẫu Mới', role: 'new', phone: '0900000002' };
+  const thirdMem = { id: 's_3', studentId: '99000003', fullName: 'Mẫu Ba', role: 'new' };
+
+  env.localStorage.setItem(K.STUDENTS, JSON.stringify([oldMem, newMem, thirdMem]));
+  env.localStorage.setItem(K.SCHEDULE, JSON.stringify({
+    scheduleTable: {
+      T2_S: { shiftId: 'T2_S', capacity: 2, status: 'full', oldMember: oldMem, newMember: newMem },
+      T3_S: { shiftId: 'T3_S', capacity: 1, status: 'full', oldMember: oldMem, newMember: null, thirdMember: null },
+      T4_S: { shiftId: 'T4_S', capacity: 1, status: 'partial', oldMember: null, newMember: newMem, thirdMember: null }
+    },
+    summary: { totalShifts: 3, oldStudentsCount: 1, newStudentsCount: 2 },
+    studentStats: {
+      s_1: { studentId: 's_1', fullName: 'Mẫu Cũ', role: 'old', assignedCount: 2 },
+      s_2: { studentId: 's_2', fullName: 'Mẫu Mới', role: 'new', assignedCount: 1 }
+    },
+    unassignedMembers: [thirdMem],
+    warnings: ['Thiếu nhóm Người Cũ (Kinh nghiệm). Các ca trực chỉ có Người Mới (Tập sự).']
+  }));
+  env.localStorage.setItem(K.MONTH_SCHEDULE, JSON.stringify({
+    month: 11, year: 2026,
+    weeks: [{
+      weekNumber: 1,
+      scheduleTable: {
+        T2_S: { shiftId: 'T2_S', capacity: 3, status: 'full', oldMember: oldMem, newMember: newMem, thirdMember: thirdMem }
+      }
+    }]
+  }));
+  env.localStorage.setItem(K.ALL_MONTHS, JSON.stringify({
+    '2026-10': { month: 10, year: 2026, monthSnapshot: { students: [oldMem, newMem] }, weeks: [] }
+  }));
+  env.localStorage.setItem(K.EVENTS, JSON.stringify([{
+    id: 'evt_1', title: 'Tư vấn tại trường', date: '2026-11-10',
+    workUnits: 1, assignedStudentIds: ['99000001', '99000002']
+  }]));
+  env.localStorage.setItem(K.SWAP_REQUESTS, JSON.stringify([{
+    id: 'swap_1', studentId: '99000001', studentRole: 'old',
+    targetStudentId: '99000002', targetStudentRole: 'new',
+    weekNum: 1, shiftId: 'T2_S', status: 'approved'
+  }]));
+
+  const payload = csm.buildPublicPayload();
+
+  /**
+   * Quét ĐỆ QUY toàn bộ payload công khai. Đỏ khi gặp:
+   *   - khoá mang nghĩa vai trò (role/roleLabel/oldMember/newMember/
+   *     thirdMember/isNew/isOld — không phân biệt hoa thường), hoặc
+   *   - giá trị 'old'/'new' nằm dưới một khoá kiểu vai trò.
+   * Không có whitelist: thêm bất kỳ trường vai trò nào vào nhánh công khai
+   * sau này cũng sẽ làm test này đỏ.
+   */
+  const BANNED_KEYS = /^(role|rolelabel|roletag|rolekey|roletype|rolename|roles|oldmember|newmember|thirdmember|isnew|isold|isnewmember|isoldmember|studentrole|targetstudentrole|selfrole|oldstudentscount|newstudentscount)$/i;
+  const ROLE_LIKE_KEY = /role|member|nhom|group/i;
+  const hits = [];
+  (function scan(value, pathStr, depth) {
+    if (depth > 25) return;
+    if (Array.isArray(value)) {
+      value.forEach((item, i) => scan(item, `${pathStr}[${i}]`, depth + 1));
+      return;
+    }
+    if (value && typeof value === 'object') {
+      Object.keys(value).forEach(key => {
+        const childPath = pathStr ? `${pathStr}.${key}` : key;
+        if (BANNED_KEYS.test(key) || /role$/i.test(key)) {
+          hits.push(`khoá vai trò ${childPath}`);
+          return;
+        }
+        const child = value[key];
+        if (typeof child === 'string' && ROLE_LIKE_KEY.test(key)
+          && /^(old|new|cũ|mới|tập sự|chính thức)$/i.test(child.trim())) {
+          hits.push(`giá trị vai trò ${childPath}="${child}"`);
+          return;
+        }
+        scan(child, childPath, depth + 1);
+      });
+    }
+  })(payload, '', 0);
+
+  assert(hits.length === 0,
+    `23.1: buildPublicPayload KHÔNG được chứa trường vai trò nào. Vi phạm: ${hits.join(' | ')}`);
+
+  const flat = JSON.stringify(payload);
+  assert(flat.indexOf('Người Cũ') === -1 && flat.toLowerCase().indexOf('tập sự') === -1,
+    '23.2: Nhánh công khai không chứa chữ "Người Cũ"/"tập sự" (cảnh báo xếp ca của cán bộ)');
+
+  assert(payload.directory.length === 3 && payload.directory.every(r => !('role' in r)),
+    '23.3: directory giữ đủ CTV nhưng không còn trường role');
+  assert(payload.directory.every(r => r.studentId && r.fullName),
+    '23.4: directory vẫn đủ MSSV + họ tên cho sinh viên tra cứu');
+
+  const table = payload.scheduleResult.scheduleTable;
+  assert(table.T2_S.members.length === 2
+    && table.T2_S.members[0].fullName === 'Mẫu Cũ'
+    && table.T2_S.members[1].fullName === 'Mẫu Mới',
+  '23.5: Ô ca công bố members xếp theo họ tên (không theo vai trò)');
+
+  // Ca nền 1 người: trước đây status chỉ 'full' khi người đó nằm ở oldMember,
+  // nên "1 người + full" là lộ vai trò. Nay cả hai ca đều 'full'.
+  assert(table.T3_S.status === 'full' && table.T4_S.status === 'full',
+    '23.6: status của ca nền 1 người chỉ phụ thuộc SỐ người, không phụ thuộc vị trí');
+  assert(table.T3_S.members.length === 1 && table.T4_S.members.length === 1,
+    '23.7: Ca nền 1 người vẫn công bố đúng 1 người');
+
+  assert(!('warnings' in payload.scheduleResult)
+    && !('oldStudentsCount' in payload.scheduleResult.summary)
+    && !('newStudentsCount' in payload.scheduleResult.summary),
+  '23.8: Bỏ warnings và thống kê theo nhóm khỏi kết quả xếp ca công khai');
+  assert(payload.scheduleResult.summary.totalShifts === 3,
+    '23.9: Thống kê không theo vai trò vẫn được giữ');
+
+  const weekSlot = payload.monthSchedule.weeks[0].scheduleTable.T2_S;
+  assert(weekSlot.members.length === 3 && weekSlot.capacity === 3,
+    '23.10: Lịch tháng công khai gộp cả người thứ 3 vào members');
+
+  const snapshot = payload.allMonthSchedules['2026-10'].monthSnapshot.students;
+  assert(snapshot.length === 2 && snapshot.every(s => !('role' in s)),
+    '23.11: Hồ sơ tháng trong kho lưu trữ công khai cũng bị bỏ role');
+
+  assert(payload.events.length === 1 && payload.events[0].title === 'Tư vấn tại trường'
+    && !('assignedStudentIds' in payload.events[0]),
+  '23.12: Sự kiện công khai giữ phần mô tả nhưng bỏ danh sách MSSV tham gia');
+  assert(payload.mssvIndex && payload.mssvIndex['99000001'] === true
+    && Object.keys(payload.mssvIndex).length === 3,
+  '23.13: mssvIndex (Rules dùng để chặn chiếm MSSV lạ) không bị ảnh hưởng');
+
+  assert(payload.swapStatuses.length === 1 && !('studentRole' in payload.swapStatuses[0])
+    && !('targetStudentRole' in payload.swapStatuses[0]),
+  '23.14: swapStatuses công khai không mang vai trò');
+
+  // Bản gốc trên máy cán bộ phải nguyên vẹn (vai trò là dữ liệu nghiệp vụ).
+  const localSchedule = JSON.parse(env.localStorage.getItem(K.SCHEDULE));
+  assert(localSchedule.scheduleTable.T2_S.oldMember.role === 'old'
+    && localSchedule.studentStats.s_1.role === 'old'
+    && Array.isArray(localSchedule.warnings) && localSchedule.warnings.length === 1,
+  '23.15: Đóng gói công khai KHÔNG làm mất vai trò/cảnh báo trong dữ liệu riêng của cán bộ');
+  assert(JSON.parse(env.localStorage.getItem(K.STUDENTS))[0].role === 'old',
+    '23.16: Danh sách CTV trên máy cán bộ vẫn giữ vai trò');
+  assert(JSON.parse(env.localStorage.getItem(K.EVENTS))[0].assignedStudentIds.length === 2,
+    '23.17: Sự kiện trên máy cán bộ vẫn giữ danh sách phân công');
+}
+
+{
+  // Payload CŨ còn trên Cloud: kéo về máy sinh viên phải thành dạng trung tính.
+  const env = createMockEnvironment();
+  const csm = env.CloudSyncManager;
+  const K = csm.STORAGE_KEYS;
+
+  csm.saveConfig({ enabled: false, databaseUrl: 'https://pub-db.firebaseio.com' });
+  const res = csm.applyPublicPayload({
+    directory: [{ id: 's_1', studentId: '99000001', fullName: 'Mẫu Cũ', role: 'old' }],
+    monthSchedule: {
+      weeks: [{
+        scheduleTable: {
+          T2_S: {
+            capacity: 2, status: 'partial',
+            oldMember: { id: 's_1', studentId: '99000001', fullName: 'Mẫu Cũ', role: 'old' },
+            newMember: null, thirdMember: null
+          }
+        }
+      }]
+    },
+    events: [{ id: 'evt_1', title: 'Cũ', assignedStudentIds: ['99000001'] }]
+  });
+  assert(res.success === true, '23.18: applyPublicPayload chấp nhận payload cũ');
+
+  const localFlat = [
+    env.localStorage.getItem(K.STUDENTS),
+    env.localStorage.getItem(K.MONTH_SCHEDULE),
+    env.localStorage.getItem(K.EVENTS)
+  ].join('|');
+  assert(localFlat.indexOf('oldMember') === -1 && localFlat.indexOf('"role"') === -1
+    && localFlat.indexOf('assignedStudentIds') === -1,
+  '23.19: localStorage máy sinh viên không còn khoá vai trò / danh sách phân công');
+  const slot = JSON.parse(env.localStorage.getItem(K.MONTH_SCHEDULE)).weeks[0].scheduleTable.T2_S;
+  assert(Array.isArray(slot.members) && slot.members.length === 1
+    && slot.members[0].fullName === 'Mẫu Cũ',
+  '23.20: Ô ca từ payload cũ được chuyển sang members, giữ họ tên');
 }
 
 // 21. Khoá tháng ca rảnh bị JSON bọc ngoặc kép (từng làm mất ca khi F5)

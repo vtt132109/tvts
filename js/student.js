@@ -221,6 +221,57 @@
   }
 
   /**
+   * ==========================================================================
+   * H24 — ĐỌC NGƯỜI TRỰC CỦA MỘT CA Ở DẠNG TRUNG TÍNH
+   * ==========================================================================
+   * Dữ liệu công khai mới công bố `slot.members` — mảng {id, studentId,
+   * fullName} đã xếp theo họ tên rồi id, thứ tự KHÔNG phụ thuộc phân loại.
+   *
+   * Payload CŨ (bản còn trên Cloud, hoặc bản đã nằm trong localStorage của máy
+   * sinh viên từ trước) vẫn dùng ba khoá theo vị trí. Hàm này chấp nhận cả hai
+   * và LUÔN trả về danh sách đã xếp lại, nên vị trí trong mảng không còn mang
+   * thông tin phân loại nào — cổng sinh viên không hiển thị thứ tự gốc.
+   *
+   * Quy tắc so sánh phải giống buildPublicPayload (so sánh chuỗi thuần, không
+   * theo locale) để máy cán bộ và máy sinh viên xếp ra cùng một thứ tự.
+   */
+  function slotMemberList(slot) {
+    if (!slot || typeof slot !== 'object') return [];
+    const raw = Array.isArray(slot.members)
+      ? slot.members
+      : [slot.oldMember, slot.newMember, slot.thirdMember];
+    const text = (v) => (v === undefined || v === null ? '' : String(v));
+    const list = [];
+    const seen = {};
+    raw.forEach(member => {
+      if (!member || typeof member !== 'object') return;
+      const rec = {
+        id: text(member.id),
+        studentId: text(member.studentId),
+        fullName: text(member.fullName),
+        phone: text(member.phone)
+      };
+      if (!rec.id && !rec.studentId && !rec.fullName) return;
+      const fingerprint = `${rec.id}|${rec.studentId}|${rec.fullName}`;
+      if (seen[fingerprint]) return;
+      seen[fingerprint] = true;
+      list.push(rec);
+    });
+    list.sort((a, b) => {
+      if (a.fullName !== b.fullName) return a.fullName < b.fullName ? -1 : 1;
+      if (a.id !== b.id) return a.id < b.id ? -1 : 1;
+      if (a.studentId !== b.studentId) return a.studentId < b.studentId ? -1 : 1;
+      return 0;
+    });
+    return list;
+  }
+
+  /** Mức nền của một ca (1 hoặc 2 người). `capacity: 3` là dữ liệu kiểu cũ. */
+  function slotBaseCapacity(slot) {
+    return slot && Number(slot.capacity) === 1 ? 1 : 2;
+  }
+
+  /**
  * Tô trạng thái "ca đã xếp / còn trống" lên các ô tick.
  *
  * Quy trình: sinh viên đăng ký ca rảnh TRƯỚC, Ban Điều Hành xếp ca SAU. Nên
@@ -256,7 +307,8 @@ function paintSlotAvailability() {
     }
 
     const full = slot.status === 'full';
-    const names = [slot.oldMember?.fullName, slot.newMember?.fullName, slot.thirdMember?.fullName]
+    const names = slotMemberList(slot)
+      .map((m) => m.fullName)
       .filter(Boolean)
       .map((n) => String(n).split(' ').slice(-2).join(' '));
 
@@ -1909,18 +1961,16 @@ function paintSlotAvailability() {
       const shiftsHtml = periods.map(period => {
         const slot = schedule[`${day.key}_${period.key}`];
         const members = [];
-        if (slot) {
-          [slot.oldMember, slot.newMember, slot.thirdMember].forEach(member => {
-            if (member && member.fullName) {
-              members.push(
-                `<li class="sv-agenda-member">
+        slotMemberList(slot).forEach(member => {
+          if (member.fullName) {
+            members.push(
+              `<li class="sv-agenda-member">
                    <span class="sv-agenda-member-name">${escapeHtml(member.fullName)}</span>
                    <span class="sv-agenda-member-mssv">${escapeHtml(member.studentId || '')}</span>
                  </li>`
-              );
-            }
-          });
-        }
+            );
+          }
+        });
         const body = members.length
           ? `<ul class="sv-agenda-members">${members.join('')}</ul>`
           : '<div class="sv-agenda-empty">Chưa phân công</div>';
@@ -1970,30 +2020,22 @@ function paintSlotAvailability() {
     };
 
     // capacity 3 là dữ liệu kiểu cũ (2 người nền + 1 người thêm) — hiển thị như nền 2.
-    const baseCapacity = slot.capacity === 1 ? 1 : 2;
-    const oldMember = slot.oldMember || null;
-    const newMember = slot.newMember || null;
-    const thirdMember = slot.thirdMember || null;
-    const hasBase = baseCapacity === 1 ? !!oldMember : !!(oldMember && newMember);
-    const baseCount = baseCapacity === 1
-      ? (oldMember ? 1 : 0)
-      : (oldMember ? 1 : 0) + (newMember ? 1 : 0);
-    const extras = baseCapacity === 1
-      ? [newMember, thirdMember].filter(Boolean)
-      : [thirdMember].filter(Boolean);
+    // Chỉ đếm SỐ người so với mức nền: không đọc vị trí nào cả (H24).
+    const baseCapacity = slotBaseCapacity(slot);
+    const members = slotMemberList(slot);
+    const hasBase = members.length >= baseCapacity;
+    const extraCount = Math.max(0, members.length - baseCapacity);
 
     const statusText = hasBase
-      ? `${baseCapacity === 1 ? '✓ Đủ 1 bạn' : '✓ Đủ 2 bạn'}${extras.length ? ` · +${extras.length} thêm` : ''}`
-      : (baseCapacity === 1 ? 'Đang bố trí' : `Đang bố trí (${baseCount}/2)`);
+      ? `${baseCapacity === 1 ? '✓ Đủ 1 bạn' : '✓ Đủ 2 bạn'}${extraCount ? ` · +${extraCount} thêm` : ''}`
+      : (baseCapacity === 1 ? 'Đang bố trí' : `Đang bố trí (${members.length}/2)`);
 
-    const cards = baseCapacity === 1
-      ? [renderMemberCard(oldMember)]
-      : [renderMemberCard(oldMember), renderMemberCard(newMember)];
-    if (baseCapacity === 1) {
-      if (newMember) cards.push(renderMemberCard(newMember));
-      if (thirdMember) cards.push(renderMemberCard(thirdMember));
-    } else if (thirdMember) {
-      cards.push(renderMemberCard(thirdMember));
+    // Luôn vẽ đủ mức nền (ô trống hiện "Đang xếp…"), cộng thêm người được gán
+    // tay vượt mức nền.
+    const cards = [];
+    const cardCount = Math.max(baseCapacity, members.length);
+    for (let i = 0; i < cardCount; i++) {
+      cards.push(renderMemberCard(members[i] || null));
     }
 
     return `
@@ -2008,7 +2050,11 @@ function paintSlotAvailability() {
   }
 
   /**
-   * Trích xuất danh sách ca trực của một sinh viên từ bảng lịch bất kỳ
+   * Trích xuất danh sách ca trực của một sinh viên từ bảng lịch bất kỳ.
+   *
+   * H24: chỉ dùng `slotMemberList()` nên không có khái niệm "người cũ / người
+   * mới / người thứ 3" nào ở đây. `partner*` là bạn trực cùng đầu tiên theo thứ
+   * tự trung tính, `third*` là người tiếp theo — thuần tự thứ tự hiển thị.
    */
   function extractStudentShiftsFromSchedule(mssv, scheduleObj) {
     if (!scheduleObj || !mssv) return [];
@@ -2027,38 +2073,28 @@ function paintSlotAvailability() {
       const weekNum = idx + 1;
       Object.entries(table).forEach(([shiftId, slot]) => {
         if (!slot) return;
-        const isOld = slot.oldMember?.studentId?.toLowerCase() === mssv;
-        const isNew = slot.newMember?.studentId?.toLowerCase() === mssv;
-        const isThird = slot.thirdMember?.studentId?.toLowerCase() === mssv;
-        if (isOld || isNew || isThird) {
-          const self = isOld ? slot.oldMember : (isNew ? slot.newMember : slot.thirdMember);
-          let partner = null;
-          let extra = null;
-          if (isThird) {
-            partner = slot.oldMember || slot.newMember;
-            extra = slot.oldMember && slot.newMember ? slot.newMember : null;
-          } else {
-            partner = isOld ? slot.newMember : slot.oldMember;
-            extra = slot.thirdMember;
-          }
-          myShifts.push({
-            shiftId,
-            weekNum,
-            shift: slot.shiftInfo || { dayName: shiftId.split('_')[0], period: shiftId.split('_')[1] === 'S' ? 'Sáng' : 'Chiều', time: shiftId.split('_')[1] === 'S' ? '07:30 - 11:30' : '13:00 - 16:30' },
-            capacity: slot.capacity === 1 || slot.capacity === 3 ? slot.capacity : 2,
-            selfPosition: isThird ? 'third' : (isOld ? 'old' : 'new'),
-            selfName: self?.fullName || '',
-            selfMssv: self?.studentId || '',
-            selfPhone: self?.phone || '',
-            selfRole: isOld ? 'old' : (isNew ? 'new' : (self?.role || 'new')),
-            partnerName: partner ? partner.fullName : 'Chưa có bạn trực cùng',
-            partnerMssv: partner ? partner.studentId : '',
-            partnerPhone: partner?.phone || '',
-            thirdName: extra ? extra.fullName : '',
-            thirdMssv: extra ? extra.studentId : '',
-            thirdPhone: extra?.phone || ''
-          });
-        }
+        const members = slotMemberList(slot);
+        const myIndex = members.findIndex(m => m.studentId.toLowerCase() === mssv);
+        if (myIndex < 0) return;
+        const self = members[myIndex];
+        const others = members.filter((m, i) => i !== myIndex);
+        const partner = others[0] || null;
+        const extra = others[1] || null;
+        myShifts.push({
+          shiftId,
+          weekNum,
+          shift: slot.shiftInfo || { dayName: shiftId.split('_')[0], period: shiftId.split('_')[1] === 'S' ? 'Sáng' : 'Chiều', time: shiftId.split('_')[1] === 'S' ? '07:30 - 11:30' : '13:00 - 16:30' },
+          capacity: slot.capacity === 1 || slot.capacity === 3 ? slot.capacity : 2,
+          selfName: self.fullName || '',
+          selfMssv: self.studentId || '',
+          selfPhone: self.phone || '',
+          partnerName: partner ? partner.fullName : 'Chưa có bạn trực cùng',
+          partnerMssv: partner ? partner.studentId : '',
+          partnerPhone: partner ? partner.phone : '',
+          thirdName: extra ? extra.fullName : '',
+          thirdMssv: extra ? extra.studentId : '',
+          thirdPhone: extra ? extra.phone : ''
+        });
       });
     });
     return myShifts;
@@ -2129,8 +2165,7 @@ function paintSlotAvailability() {
         studentInfo = {
           studentId: matchWithSelf.selfMssv || elements.inputLookupMssv.value.trim().toUpperCase(),
           fullName: matchWithSelf.selfName,
-          phone: matchWithSelf.selfPhone || '',
-          role: matchWithSelf.selfRole || 'new'
+          phone: matchWithSelf.selfPhone || ''
         };
       } else {
         studentInfo = {
@@ -2467,7 +2502,7 @@ function paintSlotAvailability() {
           companions.push(`Trực cùng: <strong>${escapeHtml(s.partnerName)}</strong>${s.partnerMssv ? ` (${escapeHtml(s.partnerMssv)})` : ''}`);
         }
         if (s.thirdName) {
-          companions.push(`${s.selfPosition === 'third' ? 'Cùng ca' : 'Người thứ 3'}: <strong>${escapeHtml(s.thirdName)}</strong>${s.thirdMssv ? ` (${escapeHtml(s.thirdMssv)})` : ''}`);
+          companions.push(`Cùng ca: <strong>${escapeHtml(s.thirdName)}</strong>${s.thirdMssv ? ` (${escapeHtml(s.thirdMssv)})` : ''}`);
         }
         const partnerHtml = companions.length
           ? `👥 ${companions.join(' · ')}`
@@ -2714,45 +2749,35 @@ function paintSlotAvailability() {
       if (!table) return;
       Object.entries(table).forEach(([shiftId, slot]) => {
         if (!slot) return;
-        const isOld = slot.oldMember?.studentId?.toLowerCase() === mssv;
-        const isNew = slot.newMember?.studentId?.toLowerCase() === mssv;
-        const isThird = slot.thirdMember?.studentId?.toLowerCase() === mssv;
-        if (isOld || isNew || isThird) {
-          const self = isOld ? slot.oldMember : (isNew ? slot.newMember : slot.thirdMember);
-          let partner = null;
-          let extra = null;
-          if (isThird) {
-            partner = slot.oldMember || slot.newMember;
-            extra = slot.oldMember && slot.newMember ? slot.newMember : null;
-          } else {
-            partner = isOld ? slot.newMember : slot.oldMember;
-            extra = slot.thirdMember;
-          }
+        const members = slotMemberList(slot);
+        const myIndex = members.findIndex(m => m.studentId.toLowerCase() === mssv);
+        if (myIndex < 0) return;
+        const self = members[myIndex];
+        const others = members.filter((m, i) => i !== myIndex);
+        const partner = others[0] || null;
+        const extra = others[1] || null;
 
-          if (!studentInfo && self) {
-            studentInfo = {
-              studentId: self.studentId,
-              fullName: self.fullName,
-              phone: self.phone || '',
-              role: isOld ? 'old' : (isNew ? 'new' : (self.role || 'new'))
-            };
-          }
-
-          myShifts.push({
-            shiftId,
-            weekNum,
-            shift: slot.shiftInfo,
-            capacity: slot.capacity === 1 || slot.capacity === 3 ? slot.capacity : 2,
-            selfPosition: isThird ? 'third' : (isOld ? 'old' : 'new'),
-            myRole: '',
-            roleKey: isOld ? 'old' : (isNew ? 'new' : (self?.role || 'new')),
-            partnerName: partner ? partner.fullName : 'Chưa có bạn trực cùng',
-            partnerMssv: partner ? partner.studentId : '',
-            partnerPhone: partner?.phone || '',
-            thirdName: extra ? extra.fullName : '',
-            thirdMssv: extra ? extra.studentId : ''
-          });
+        // Không suy ra phân loại từ vị trí trong ca nữa (H24): thẻ cá nhân chỉ
+        // cần họ tên + MSSV.
+        if (!studentInfo) {
+          studentInfo = {
+            studentId: self.studentId,
+            fullName: self.fullName,
+            phone: self.phone || ''
+          };
         }
+
+        myShifts.push({
+          shiftId,
+          weekNum,
+          shift: slot.shiftInfo,
+          capacity: slot.capacity === 1 || slot.capacity === 3 ? slot.capacity : 2,
+          partnerName: partner ? partner.fullName : 'Chưa có bạn trực cùng',
+          partnerMssv: partner ? partner.studentId : '',
+          partnerPhone: partner ? partner.phone : '',
+          thirdName: extra ? extra.fullName : '',
+          thirdMssv: extra ? extra.studentId : ''
+        });
       });
     }
 
@@ -2783,7 +2808,7 @@ function paintSlotAvailability() {
       return;
     }
 
-    currentLookupStudent = studentInfo || { studentId: mssv, fullName: 'Sinh viên ' + mssv, role: myShifts[0]?.roleKey || 'new' };
+    currentLookupStudent = studentInfo || { studentId: mssv, fullName: 'Sinh viên ' + mssv };
     currentLookupShifts = myShifts;
 
     if (elements.swapSenderRoleBadge) {
@@ -2809,7 +2834,7 @@ function paintSlotAvailability() {
           const hasPartner = !!s.partnerName && s.partnerName !== 'Chưa có bạn trực cùng';
           const companions = [];
           if (hasPartner) companions.push(`Trực cùng: ${s.partnerName}`);
-          if (s.thirdName) companions.push(`${s.selfPosition === 'third' ? 'Cùng ca' : 'Người thứ 3'}: ${s.thirdName}`);
+          if (s.thirdName) companions.push(`Cùng ca: ${s.thirdName}`);
           const companionText = companions.length ? companions.join(' · ') : 'Ca 1 người trực';
           return `<option value="${val}" ${isSelected ? 'selected' : ''}>
             Tuần ${s.weekNum} - ${escapeHtml(s.shift?.dayName || '')} (${escapeHtml(s.shift?.period || '')}: ${escapeHtml(s.shift?.time || '')}) | ${escapeHtml(companionText)}
@@ -2833,7 +2858,7 @@ function paintSlotAvailability() {
         elements.selectTargetStudent.innerHTML = `
           <option value="">-- Chọn bạn CTV nhận đổi hoặc trực thay --</option>
           ${otherStudents.map(s => `
-            <option value="${escapeHtml(s.studentId)}" data-name="${escapeHtml(s.fullName)}" data-role="${escapeHtml(s.role)}">
+            <option value="${escapeHtml(s.studentId)}" data-name="${escapeHtml(s.fullName)}">
               ${escapeHtml(s.fullName)} (${escapeHtml(s.studentId)})
             </option>
           `).join('')}
@@ -2966,7 +2991,6 @@ function paintSlotAvailability() {
     const weekNum = parseInt(weekNumStr, 10) || 1;
     const targetOpt = elements.selectTargetStudent.selectedOptions[0];
     const targetName = targetOpt?.getAttribute('data-name') || targetStudentId;
-    const targetRole = targetOpt?.getAttribute('data-role') || 'new';
 
     const currentShiftObj = currentLookupShifts.find(s => s.shiftId === shiftId && s.weekNum === weekNum);
     const shiftName = currentShiftObj ? `${currentShiftObj.shift.dayName} (${currentShiftObj.shift.period})` : shiftId;
@@ -2976,14 +3000,14 @@ function paintSlotAvailability() {
       createdAt: new Date().toISOString(),
       studentId: currentLookupStudent.studentId,
       studentName: currentLookupStudent.fullName,
-      studentRole: currentLookupStudent.role,
+      // H24: cổng sinh viên KHÔNG biết (và không được biết) phân loại của ai,
+      // nên đề xuất đổi ca không mang theo trường vai trò nào.
       swapType, // 'swap' | 'cover'
       weekNum,
       shiftId,
       shiftName,
       targetStudentId,
       targetStudentName: targetName,
-      targetStudentRole: targetRole,
       reason,
       status: 'pending',
       adminNote: ''
@@ -3064,6 +3088,9 @@ window.dispatchEvent(new CustomEvent('ts:data-changed', { detail: { keys: [STORA
     readMonthScheduleStore,
     renderReadOnlyShiftSlot,
     extractStudentShiftsFromSchedule,
+    // H24: đọc người trực của một ca ở dạng trung tính (chấp nhận cả payload cũ)
+    slotMemberList,
+    findStudentAndShiftsByMssv,
     // #12: lịch sử ca trực nhiều tháng
     buildShiftHistory: (mssv, options) => buildStudentShiftHistory(mssv, options),
     collectArchivedMonthSchedules,

@@ -278,8 +278,12 @@ runTest('3.1: Quy tắc CSS đầu tiên vẫn là @media print ẩn nhãn vai t
 
 runTest('3.4: Danh sách cấm vai trò không bị rút ngắn', () => {
   // Không được "làm xanh" test 3.2/3.3 bằng cách bớt chuỗi khỏi fixture.
+  // `data-role=` / `selfRole` / `roleKey` / `studentRole` / `targetStudentRole`
+  // thêm ở đợt H24-public (2026-11-26): cổng sinh viên không còn biết vai trò
+  // của ai, nên không được xuất hiện lại dưới mọi hình thức.
   const required = ['role-old', 'role-new', 'member-old', 'member-new', 'member-role-tag',
-    'data-student-role', 'student-role-badge', 'badge-old', 'badge-new'];
+    'data-student-role', 'student-role-badge', 'badge-old', 'badge-new',
+    'data-role=', 'selfRole', 'roleKey', 'studentRole', 'targetStudentRole'];
   required.forEach(needle => {
     assert.ok(budget.studentRoleBanList.caseSensitive.includes(needle),
       `ui_budget.json đã bỏ chuỗi cấm "${needle}" khỏi danh sách H24`);

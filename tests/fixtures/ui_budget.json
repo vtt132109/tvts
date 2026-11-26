@@ -54,7 +54,12 @@
       "data-student-role",
       "student-role-badge",
       "badge-old",
-      "badge-new"
+      "badge-new",
+      "data-role=",
+      "selfRole",
+      "roleKey",
+      "studentRole",
+      "targetStudentRole"
     ],
     "caseInsensitive": [
       "tập sự"
