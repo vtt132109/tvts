@@ -925,25 +925,32 @@
             <h2 class="card-title">👥 Quản Lý Hồ Sơ Sinh Viên Đăng Ký</h2>
             <p class="card-desc">Xem, chỉnh sửa ca rảnh, thêm mới hoặc xóa sinh viên trong hệ thống</p>
           </div>
-          <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
-            <button class="btn btn-success btn-sm" id="btn-sync-students-cloud" onclick="window.adminForceSyncCloud && window.adminForceSyncCloud()" style="font-weight: 700; background: #059669; color: #fff; border-color: #059669;" title="Lưu và đồng bộ danh sách CTV lên Cloud Firebase ngay lập tức">
+          <!-- Một nút chính duy nhất (+ Thêm Sinh Viên Mới). Nhóm "Nhập dữ
+               liệu" là nút tonal; nút xoá toàn bộ CTV nằm sau <details
+               class="danger-zone"> đóng sẵn (D7) nên không còn đứng cạnh nút
+               chính nữa. -->
+          <div class="student-toolbar-actions">
+            <button class="btn btn-success btn-sm btn--tonal btn-cloud-save" id="btn-sync-students-cloud" onclick="window.adminForceSyncCloud && window.adminForceSyncCloud()" title="Lưu và đồng bộ danh sách CTV lên Cloud Firebase ngay lập tức">
               <span>☁️ Lưu Lên Cloud</span>
             </button>
-            <button class="btn btn-secondary btn-sm" id="btn-open-import-modal" style="font-weight: 700; background: #e0f2fe; color: #0369a1; border-color: #bae6fd;" title="Nhập hàng loạt sinh viên từ file Excel / CSV khảo sát">
+            <button class="btn btn-secondary btn-sm btn--tonal btn-import-form" id="btn-open-import-modal" aria-haspopup="dialog" title="Nhập hàng loạt sinh viên từ file Excel / CSV khảo sát">
               <span>📥 Nhập Từ Excel / CSV</span>
             </button>
-            <button class="btn btn-secondary btn-sm" id="btn-open-form-import" style="font-weight: 700; background: #f0fdf4; color: #166534; border-color: #bbf7d0;" title="Nhập file CSV phản hồi Google Form (4 cột ngày) cho tháng đang mở">
+            <button class="btn btn-secondary btn-sm btn--tonal btn-import-form" id="btn-open-form-import" aria-haspopup="dialog" title="Nhập file CSV phản hồi Google Form (4 cột ngày) cho tháng đang mở">
               <span>📥 Nhập Google Form</span>
             </button>
-            <button class="btn btn-primary btn-sm" id="btn-open-add-student">
-              <span>+ Thêm Sinh Viên Mới</span>
-            </button>
-            <button class="btn btn-secondary btn-sm" id="btn-load-ute-preset" style="font-weight: 700; background: #f0fdf4; color: #15803d; border-color: #bbf7d0;" title="Nạp nhanh danh sách CTV chuẩn của Ban Tuyển Sinh HCM-UTE">
+            <button class="btn btn-secondary btn-sm btn--tonal btn-import-form" id="btn-load-ute-preset" title="Nạp nhanh danh sách CTV chuẩn của Ban Tuyển Sinh HCM-UTE">
               <span>🎓 Nạp Danh Sách UTE</span>
             </button>
-            <button class="btn btn-danger-outline btn-sm" id="btn-reset-data" style="font-weight: 700; background: #fff1f2; color: #be123c; border-color: #fda4af;" title="Xóa toàn bộ hồ sơ sinh viên đã đăng ký trong hệ thống">
-              <span>👥 Xóa Toàn Bộ SV</span>
+            <button class="btn btn-primary btn-sm" id="btn-open-add-student" aria-haspopup="dialog">
+              <span>+ Thêm Sinh Viên Mới</span>
             </button>
+            <details class="danger-zone student-danger-zone">
+              <summary>Xóa dữ liệu…</summary>
+              <button class="btn btn-danger-outline btn-sm" id="btn-reset-data" title="Xóa toàn bộ hồ sơ sinh viên đã đăng ký trong hệ thống">
+                <span>👥 Xóa Toàn Bộ SV</span>
+              </button>
+            </details>
           </div>
         </div>
         <div class="card-body">
@@ -952,21 +959,21 @@
           <div id="pending-claim-box" style="display: none;"></div>
 
           <!-- Số lượng CTV đã đăng ký ca rảnh cho tháng đang mở -->
-          <div id="student-registration-summary" style="display: flex; align-items: center; gap: 0.85rem; flex-wrap: wrap; padding: 0.8rem 1rem; margin-bottom: 1rem; border: 1px solid #bfdbfe; background: #eff6ff; border-radius: var(--radius-md);">
-            <div aria-hidden="true" style="width: 38px; height: 38px; flex: 0 0 38px; border-radius: 10px; background: #dbeafe; display: flex; align-items: center; justify-content: center; font-size: 1.15rem;">📝</div>
+          <div id="student-registration-summary" class="student-reg-summary">
+            <div class="student-reg-icon" aria-hidden="true">📝</div>
             <div>
-              <div style="font-size: 0.78rem; font-weight: 700; color: #1d4ed8; text-transform: uppercase; letter-spacing: 0.02em;">
+              <div class="student-reg-eyebrow">
                 Sinh viên đã đăng ký ca tháng <span id="student-reg-month-label">10/2026</span>
               </div>
-              <div style="font-size: 1.25rem; font-weight: 800; color: #1e3a8a; line-height: 1.25;">
+              <div class="student-reg-value">
                 <strong id="student-reg-count">0</strong>
-                <span style="font-size: 0.9rem; font-weight: 600; color: #1e40af;">/ <span id="student-reg-total">0</span> CTV</span>
+                <span class="student-reg-total">/ <span id="student-reg-total">0</span> CTV</span>
               </div>
             </div>
-            <div id="student-reg-shifts" style="margin-left: auto; font-size: 0.82rem; font-weight: 600; color: #1e40af; text-align: right;">
+            <div id="student-reg-shifts" class="student-reg-shifts">
               Tổng lượt ca rảnh: 0
             </div>
-            <div class="filter-group" role="group" aria-label="Lọc theo đăng ký ca" style="width: 100%; flex-wrap: wrap; gap: 0.35rem;">
+            <div class="filter-group student-reg-filters" role="group" aria-label="Lọc theo đăng ký ca">
               <button type="button" class="filter-btn active" data-registration-filter="all" aria-pressed="true">Tất cả</button>
               <button type="button" class="filter-btn" data-registration-filter="registered" aria-pressed="false">Đã đăng ký ca</button>
               <button type="button" class="filter-btn" data-registration-filter="unregistered" aria-pressed="false">Chưa đăng ký ca</button>
@@ -987,10 +994,10 @@
           </div>
 
           <!-- Floating Bulk Action Bar (#bulk-student-actions) -->
-          <div id="bulk-student-actions" class="bulk-actions-bar" style="display: none; margin-bottom: 1rem; padding: 0.85rem 1.25rem; background: var(--bg-card); border: 1.5px solid var(--primary); border-radius: var(--radius-md); box-shadow: var(--shadow-md); align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.75rem;">
-            <div style="font-weight: 600;">Đã chọn <strong id="bulk-selected-count" style="color: var(--primary); font-size: 1.1rem;">0</strong> sinh viên:</div>
-            <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
-              <button type="button" class="btn btn-warning-outline btn-sm" id="btn-bulk-clear-shifts" style="border-color: #f59e0b; color: #d97706;"><span>🧹 Xóa ca đã chọn</span></button>
+          <div id="bulk-student-actions" class="bulk-actions-bar" style="display: none;">
+            <div class="bulk-actions-count">Đã chọn <strong id="bulk-selected-count">0</strong> sinh viên:</div>
+            <div class="bulk-actions-buttons">
+              <button type="button" class="btn btn-warning-outline btn-sm" id="btn-bulk-clear-shifts"><span>🧹 Xóa ca đã chọn</span></button>
               <button type="button" class="btn btn-danger-outline btn-sm" id="btn-bulk-delete-students"><span>🗑️ Xóa khỏi danh sách</span></button>
             </div>
           </div>
@@ -1007,8 +1014,8 @@
             <table class="data-table" id="table-students">
               <thead>
                 <tr>
-                  <th style="width: 40px; text-align: center;"><input type="checkbox" id="cb-student-select-all" title="Chọn tất cả"></th>
-                  <th style="width: 46px;">STT</th>
+                  <th class="col-select"><input type="checkbox" id="cb-student-select-all" title="Chọn tất cả" aria-label="Chọn tất cả CTV"></th>
+                  <th class="col-stt">STT</th>
                   <th>Họ và Tên</th>
                   <th>MSSV</th>
                   <th>Ca Rảnh Đã Đăng Ký</th>

@@ -541,3 +541,66 @@ test('admin: mỗi ô lịch có đúng một class is-* khớp pill trạng th�
     await context.close();
   }
 });
+
+// ---------------------------------------------------------------------------
+// (i) BƯỚC A7 — BẢNG CTV THÀNH THẺ Ở MÀN HẸP
+// ---------------------------------------------------------------------------
+/**
+ * Ở 390px, bảng 7 cột trước đây cắt mất MSSV và đẩy cột Thao Tác ra ngoài
+ * màn hình. Dạng thẻ phải cho thấy ĐỦ MSSV và nút thao tác, không cuộn ngang.
+ * Ở 1024px bảng phải quay lại dạng bảng thật.
+ */
+for (const width of [390, 820]) {
+  test(`admin ${width}px: bảng CTV ở dạng thẻ, thấy đủ MSSV và nút thao tác`, async ({ browser }) => {
+    const { context, page } = await openAdmin(browser, width, width <= 390 ? 844 : 900);
+    try {
+      await page.locator('#btn-tab-students').click();
+      await expect(page.locator('#tab-student-mgmt')).toBeVisible();
+      await page.waitForTimeout(300);
+
+      const rows = page.locator('#admin-student-table-body tr');
+      expect(await rows.count()).toBeGreaterThan(0);
+
+      const info = await page.evaluate(() => {
+        const tr = document.querySelector('#admin-student-table-body tr');
+        const mssv = tr.querySelector('.cell-mssv');
+        const actions = tr.querySelector('.cell-actions');
+        const iw = window.innerWidth;
+        return {
+          rowDisplay: getComputedStyle(tr).display,
+          theadHidden: document.querySelector('#table-students thead').getBoundingClientRect().width <= 2,
+          mssvRight: Math.round(mssv.getBoundingClientRect().right),
+          actionsRight: Math.round(actions.getBoundingClientRect().right),
+          labelShown: getComputedStyle(tr.querySelector('td[data-label="MSSV"]'), '::before').content,
+          iw
+        };
+      });
+      expect(info.rowDisplay, 'Hàng phải là lưới thẻ, không phải table-row').toBe('grid');
+      expect(info.theadHidden, 'thead phải vào .sr-only ở dạng thẻ').toBe(true);
+      expect(info.mssvRight, 'MSSV phải nằm trọn trong màn hình').toBeLessThanOrEqual(info.iw);
+      expect(info.actionsRight, 'Nút thao tác phải nằm trọn trong màn hình').toBeLessThanOrEqual(info.iw);
+      expect(info.labelShown, 'Ô MSSV phải tự in lại tên cột').toContain('MSSV');
+
+      // Đánh dấu hàng đang chọn bằng class do JS đặt.
+      await page.locator('#admin-student-table-body .cb-student-row').first().check();
+      await expect(page.locator('#admin-student-table-body tr.is-selected')).toHaveCount(1);
+
+      await noHorizontalOverflow(page, `admin ${width}px bảng CTV dạng thẻ`);
+    } finally {
+      await context.close();
+    }
+  });
+}
+
+test('admin 1024px: bảng CTV quay lại dạng bảng thật', async ({ browser }) => {
+  const { context, page } = await openAdmin(browser, 1024);
+  try {
+    await page.locator('#btn-tab-students').click();
+    await expect(page.locator('#tab-student-mgmt')).toBeVisible();
+    const display = await page.evaluate(() =>
+      getComputedStyle(document.querySelector('#admin-student-table-body tr')).display);
+    expect(display, 'Từ 1024px trở lên phải là table-row').toBe('table-row');
+  } finally {
+    await context.close();
+  }
+});

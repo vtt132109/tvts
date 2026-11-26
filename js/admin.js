@@ -4267,6 +4267,14 @@ elements.btnBulkDeleteStudents?.addEventListener('click', async () => {
     if (bulkBar) {
       bulkBar.style.display = count > 0 ? 'flex' : 'none';
     }
+    // Hàng đang chọn được đánh dấu bằng class `is-selected` (bước A7). Ở dạng
+    // THẺ (≤1023,98px) không còn hàng kẻ nào để mắt bám theo ô tích, nên chỉ
+    // riêng ô tích đã chọn thì gần như không thấy. `tr:has(:checked)` là phần
+    // tăng cường, class này mới là đường chính (D19).
+    rowCheckboxes.forEach(cb => {
+      const row = cb.closest('tr');
+      if (row) row.classList.toggle('is-selected', cb.checked);
+    });
     if (selectAllCb) {
       if (rowCheckboxes.length === 0) {
         selectAllCb.checked = false;
@@ -4675,7 +4683,7 @@ function renderStudentTable() {
               <div class="empty-state-icon">📥</div>
               <h3>Danh sách CTV chưa được nạp</h3>
               <p>Danh sách 58 CTV không nằm sẵn trong mã nguồn. Hãy nhập file CSV danh sách một lần — dữ liệu được lưu trong máy và đồng bộ đám mây.</p>
-              <p style="margin-top:0.75rem;font-size:0.8rem;color:var(--text-muted)">Định dạng CSV: <code>STT, Họ tên, MSSV, Email, Vai trò</code></p>
+              <p class="empty-state-note">Định dạng CSV: <code>STT, Họ tên, MSSV, Email, Vai trò</code></p>
             </div>
           </td>
         </tr>
@@ -4708,31 +4716,35 @@ function renderStudentTable() {
         return info ? `<span class="shift-tag">${info.dayName} ${info.period}</span>` : '';
       }).join('');
 
+      // `data-label` trên từng ô là thứ làm nên dạng THẺ ở ≤1023,98px (A7):
+      // `thead` bị đẩy vào .sr-only nên mỗi ô phải tự mang lại tên cột của
+      // mình qua `td[data-label]::before`. Trên desktop thuộc tính này không
+      // hiển thị gì cả.
       return `
         <tr>
-          <td style="text-align: center;"><input type="checkbox" class="cb-student-row" data-id="${escapeHtml(s.id)}"></td>
-          <td style="font-weight: 600; color: #94a3b8;">#${index + 1}</td>
-          <td>
-            <div style="font-weight: 700; color: var(--text-main);">${escapeHtml(s.fullName)} <span class="badge ${s.role === 'old' ? 'badge-old' : 'badge-new'} student-role-badge" data-student-role="${s.role === 'old' ? 'old' : 'new'}">${s.role === 'old' ? 'Cũ' : 'Mới'}</span></div>
-            <div style="font-size: 0.75rem; color: var(--text-muted);">${s.phone ? 'SĐT: ' + escapeHtml(s.phone) : 'Chưa có SĐT'}</div>
+          <td class="cell-select" data-label="Chọn"><input type="checkbox" class="cb-student-row" data-id="${escapeHtml(s.id)}" aria-label="Chọn ${escapeHtml(s.fullName)}"></td>
+          <td class="cell-stt" data-label="STT">#${index + 1}</td>
+          <td data-label="Họ và Tên">
+            <div class="cell-name">${escapeHtml(s.fullName)} <span class="badge ${s.role === 'old' ? 'badge-old' : 'badge-new'} student-role-badge" data-student-role="${s.role === 'old' ? 'old' : 'new'}">${s.role === 'old' ? 'Cũ' : 'Mới'}</span></div>
+            <div class="cell-sub">${s.phone ? 'SĐT: ' + escapeHtml(s.phone) : 'Chưa có SĐT'}</div>
           </td>
-          <td><code style="font-weight: 700; color: var(--primary);">${escapeHtml(s.studentId)}</code></td>
-          <td>
+          <td data-label="MSSV"><code class="cell-mssv">${escapeHtml(s.studentId)}</code></td>
+          <td data-label="Ca Rảnh Đã Đăng Ký">
             <div class="shift-tag-list">${shiftTags}</div>
-            <div style="font-size: 0.72rem; color: var(--text-muted); margin-top: 0.25rem;">
+            <div class="cell-sub">
               Rảnh <strong>${s.availableShifts?.length || 0}</strong> ca
             </div>
           </td>
-          <td>
-            <strong style="color: var(--primary); font-size: 1rem;">${hasMonthSchedule ? monthlyAssigned : currentAssigned}</strong>
+          <td data-label="Số Ca Trực">
+            <strong class="cell-count">${hasMonthSchedule ? monthlyAssigned : currentAssigned}</strong>
             ${hasMonthSchedule ? 'ca tháng này' : 'ca tuần này'}
-            ${hasMonthSchedule ? `<div style="font-size: 0.72rem; color: var(--text-muted);">Tuần này: ${currentAssigned} ca</div>` : ''}
+            ${hasMonthSchedule ? `<div class="cell-sub">Tuần này: ${currentAssigned} ca</div>` : ''}
           </td>
-          <td>
-            <div style="display: flex; gap: 0.35rem; align-items: center; flex-wrap: wrap;">
+          <td class="col-actions" data-label="Thao Tác">
+            <div class="cell-actions">
               <button class="btn btn-secondary btn-sm" onclick="window.adminEditStudent('${escapeHtml(s.id)}')" title="Sửa thông tin & ca rảnh">✏️ Sửa</button>
               <button class="btn btn-warning-outline btn-sm" onclick="window.adminClearStudentShifts('${escapeHtml(s.id)}')" title="Xóa toàn bộ ca rảnh của bạn này (về 0 ca)">🧹 Xóa ca</button>
-              <button class="btn btn-danger-outline btn-sm" onclick="window.adminDeleteStudent('${escapeHtml(s.id)}')" title="Xóa">🗑️</button>
+              <button class="btn btn-danger-outline btn-sm btn-icon" onclick="window.adminDeleteStudent('${escapeHtml(s.id)}')" aria-label="Xóa CTV ${escapeHtml(s.fullName)}" title="Xóa CTV ${escapeHtml(s.fullName)}">🗑️</button>
             </div>
           </td>
         </tr>

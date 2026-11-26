@@ -11569,6 +11569,317 @@ label:not([class]):has(> input[type="radio"]) {
   }
 }
 
+/* --------------------------------------------------------------------------
+   A7 · TAB QUẢN LÝ CTV
+   --------------------------------------------------------------------------
+   Vấn đề lớn nhất của bề mặt này là ở điện thoại: bảng 7 cột trong một khung
+   `overflow-x: auto` nên MSSV bị cắt và cột Thao Tác nằm hẳn ngoài màn hình
+   (`detail-admin-student-table-mobile.png`). A7 đổi bảng thành THẺ ở
+   ≤1023,98px: `thead` vào `.sr-only`, mỗi `<tr>` là một thẻ, mỗi ô tự mang
+   lại tên cột qua `td[data-label]::before`. Không thêm `!important` nào —
+   bản dựng M3 (dòng 897) có một cái, kế hoạch nói rõ là không chép.
+   Thứ bậc nút ở thanh công cụ: đúng MỘT nút filled (+ Thêm Sinh Viên Mới),
+   nhóm nhập dữ liệu là tonal, nút "Xóa Toàn Bộ SV" vào `<details>` (D7).
+   Hàng đang chọn mang `.is-selected` do JS đặt, `tr:has(:checked)` chỉ là
+   phần tăng cường (D19).
+   -------------------------------------------------------------------------- */
+.student-toolbar-actions {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sp-2);
+  flex-wrap: wrap;
+}
+
+.student-danger-zone {
+  padding: 0 var(--sp-3) var(--sp-2);
+}
+
+.student-danger-zone > summary {
+  font-size: var(--m3-body-m);
+  min-height: var(--touch-sm);
+}
+
+.student-danger-zone[open] {
+  padding-bottom: var(--sp-3);
+}
+
+/* --- Dải tóm tắt đăng ký ------------------------------------------------ */
+.student-reg-summary {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  flex-wrap: wrap;
+  padding: var(--sp-3) var(--sp-4);
+  margin-bottom: var(--sp-4);
+  /* Nền surface-c, KHÔNG phải tertiary-container: dải này bọc cả một nhóm
+     nút lọc, mà pill chưa chọn của lô 2.7b là surface-c-high — đặt lên nền
+     xanh ngọc thì vừa chìm vừa tụt tương phản. Màu nhấn chỉ còn ở ô icon. */
+  background: var(--m3-surface-c);
+  color: var(--m3-on-surface);
+  border: 1px solid transparent;
+  border-radius: var(--m3-shape-xl) var(--m3-shape-sm) var(--m3-shape-xl) var(--m3-shape-sm);
+}
+
+.student-reg-icon {
+  flex: 0 0 40px;
+  width: 40px;
+  height: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--m3-shape-md);
+  background: var(--m3-tertiary-container);
+  font-size: var(--m3-title-l);
+}
+
+.student-reg-eyebrow {
+  font-size: var(--m3-label-s);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+  color: var(--m3-on-surface-variant);
+}
+
+.student-reg-value {
+  font-size: var(--m3-headline-s);
+  font-weight: 800;
+  line-height: 1.25;
+  color: var(--m3-on-surface);
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+.student-reg-total {
+  font-size: var(--m3-body-l);
+  font-weight: 600;
+}
+
+.student-reg-shifts {
+  margin-left: auto;
+  text-align: right;
+  font-size: var(--m3-body-m);
+  font-weight: 600;
+  color: var(--m3-on-surface-variant);
+}
+
+.student-reg-filters {
+  width: 100%;
+  flex-wrap: wrap;
+  gap: var(--sp-1);
+}
+
+/* --- Ô tìm kiếm dạng viên thuốc ---------------------------------------- */
+.admin-page .search-input-wrap .form-input {
+  min-height: var(--touch);
+  padding-left: var(--sp-10);
+  border-radius: var(--m3-shape-full);
+}
+
+.admin-page .search-input-wrap .search-icon {
+  left: var(--sp-4);
+  color: var(--m3-on-surface-variant);
+}
+
+/* --- Thanh thao tác hàng loạt ------------------------------------------- */
+.admin-page .bulk-actions-bar {
+  background: var(--m3-surface-c-high);
+  border: 1px solid var(--m3-primary);
+  border-radius: var(--m3-shape-lg-i);
+  box-shadow: var(--m3-elev-2);
+}
+
+.bulk-actions-count {
+  font-weight: 600;
+}
+
+.bulk-actions-count strong {
+  color: var(--m3-primary);
+  font-size: var(--m3-title-l);
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+.bulk-actions-buttons {
+  display: flex;
+  gap: var(--sp-2);
+  flex-wrap: wrap;
+}
+
+/* --- Bảng CTV: ô, hàng đang chọn ---------------------------------------- */
+.admin-page #table-students .col-select,
+.admin-page #table-students .cell-select {
+  width: 44px;
+  text-align: center;
+}
+
+.admin-page #table-students .col-stt,
+.admin-page #table-students .cell-stt {
+  width: 56px;
+  color: var(--m3-on-surface-variant);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+.admin-page #table-students .cell-name {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  flex-wrap: wrap;
+  font-weight: 700;
+  color: var(--m3-on-surface);
+}
+
+.admin-page #table-students .cell-sub {
+  margin-top: var(--sp-1);
+  font-size: var(--m3-body-s);
+  color: var(--m3-on-surface-variant);
+}
+
+.admin-page #table-students .cell-mssv {
+  font-weight: 700;
+  color: var(--m3-primary);
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+.admin-page #table-students .cell-count {
+  color: var(--m3-primary);
+  font-size: var(--m3-title-m);
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+.admin-page #table-students .cell-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
+  flex-wrap: wrap;
+}
+
+.admin-page #table-students tbody tr.is-selected,
+.admin-page #table-students tbody tr:has(.cb-student-row:checked) {
+  background: var(--m3-primary-container);
+}
+
+.admin-page #table-students tbody tr.is-selected td {
+  color: var(--m3-on-primary-container);
+}
+
+.empty-state-note {
+  margin-top: var(--sp-3);
+  font-size: var(--m3-body-m);
+  color: var(--m3-on-surface-variant);
+}
+
+/* --- ≤1023,98px: bảng CTV thành THẺ ------------------------------------- */
+@media (max-width: 1023.98px) {
+  .admin-page #tab-student-mgmt .data-table-container {
+    overflow-x: visible;
+    background: transparent;
+    border: 0;
+  }
+
+  .admin-page #table-students,
+  .admin-page #table-students tbody {
+    display: block;
+    width: 100%;
+    min-width: 0;
+  }
+
+  /* Tiêu đề cột không mất đi, chỉ rời khỏi tầm nhìn (bài học QA 1): mỗi ô
+     dưới đây in lại tên cột của nó bằng ::before. */
+  .admin-page #table-students thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    clip-path: inset(50%);
+    white-space: nowrap;
+    border: 0;
+  }
+
+  .admin-page #table-students tbody tr {
+    display: grid;
+    grid-template-columns: 44px minmax(0, 1fr);
+    align-items: start;
+    gap: var(--sp-1) var(--sp-2);
+    margin-bottom: var(--sp-3);
+    padding: var(--sp-3);
+    background: var(--m3-surface-c);
+    border: 1px solid transparent;
+    border-radius: var(--m3-shape-lg-i);
+  }
+
+  .admin-page #table-students tbody tr.is-selected {
+    border-color: var(--m3-primary);
+  }
+
+  .admin-page #table-students tbody td {
+    display: block;
+    width: auto;
+    padding: 0;
+    border: 0;
+    grid-column: 2;
+    min-width: 0;
+  }
+
+  /* Ô tích giữ cột riêng bên trái và trải suốt hai dòng đầu của thẻ. */
+  .admin-page #table-students tbody td.cell-select {
+    grid-column: 1;
+    grid-row: 1 / span 2;
+    align-self: center;
+  }
+
+  .admin-page #table-students tbody td.cell-stt {
+    grid-column: 2;
+    font-size: var(--m3-body-s);
+  }
+
+  .admin-page #table-students tbody td[data-label]:not(.cell-select):not(.cell-stt)::before {
+    content: attr(data-label);
+    display: block;
+    margin-bottom: 2px;
+    font-size: var(--m3-label-s);
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--m3-on-surface-variant);
+  }
+
+  .admin-page #table-students tbody td:not(:last-child) {
+    margin-bottom: var(--sp-2);
+  }
+
+  .admin-page #table-students .cell-actions .btn {
+    flex: 1 1 auto;
+    justify-content: center;
+  }
+
+  .admin-page #table-students .cell-actions .btn-icon {
+    flex: none;
+  }
+
+  /* Nút xoá chỉ-icon: công thức .btn-icon của lô 2.7a đặt chữ về
+     on-surface-variant, nên phải trả lại sắc đỏ cảnh báo ở đây. */
+  .admin-page #table-students .cell-actions .btn-danger-outline.btn-icon {
+    color: var(--m3-error);
+    border-color: var(--m3-error);
+  }
+
+  /* Dòng trạng thái rỗng (một <td colspan="7">) vẫn phải chiếm cả thẻ. */
+  .admin-page #table-students tbody tr:has(.empty-state) {
+    display: block;
+  }
+
+  .admin-page #table-students tbody tr:has(.empty-state) td {
+    grid-column: auto;
+  }
+
+  .admin-page .student-reg-shifts {
+    margin-left: 0;
+    text-align: left;
+  }
+}
+
 /* === end GĐ4 === */
 
 
