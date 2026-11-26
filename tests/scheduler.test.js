@@ -1039,6 +1039,162 @@ runTest('Liên tháng: normalizeHistoryBias chặn giá trị rác và giữ tr�
     'Trần bậc 4 phải nhỏ hơn trọng số ưu tiên nhóm (bậc 3) để không lật thứ tự bậc');
 });
 
+// ============================================================================
+// TEST GROUP: GIẢM CHẤN CÔNG BẰNG LIÊN THÁNG (dampenHistoryBias)
+// ============================================================================
+// Chi phí bậc 4 là 2(t + b) − 1 nên nghiệm tối ưu cân bằng chi phí biên:
+// t_i ≈ suất_chia_đều − (b_i − trung bình b). Nghĩa là ĐỘ LỆCH lịch sử bị trừ
+// THẲNG vào số ca tháng này, một-đổi-một. Không chặn thì một tháng bất thường
+// được bù hết trong đúng một tháng và người đó gần như mất trắng ca — chỉ là
+// đổi chiều bất công. Nhóm test này khoá lại cái trần ±30% suất chia đều.
+
+/** Suất chia đều và biên cho phép của một lần xếp lịch. */
+function fairShareBounds(totalSeats, people) {
+  const fair = totalSeats / people;
+  return { fair, limit: 0.3 * fair };
+}
+
+runTest('Giảm chấn: độ lệch quanh trung bình luôn ≤ 0.3 suất chia đều', () => {
+  const { dampenHistoryBias, HISTORY_BIAS_SHARE_RATIO } = window.SchedulerEngine;
+  assert.strictEqual(HISTORY_BIAS_SHARE_RATIO, 0.3,
+    'Trần giảm chấn phải là 0.3 suất chia đều (±30%)');
+  // Mỗi bộ: [ids, bản đồ lịch sử, tổng chỗ trực]
+  const cases = [
+    [['a', 'b', 'c', 'd'], { a: 20, b: 5, c: 7, d: 10 }, 40],
+    [['a', 'b', 'c', 'd'], { a: 0, b: 0, c: 0, d: 40 }, 40],
+    [['a', 'b'], { a: 1e9, b: 0 }, 40],
+    [['a', 'b', 'c'], { a: 3, b: 3.5, c: 4 }, 12],
+    [['a', 'b', 'c', 'd', 'e', 'f'], { a: 7.5, b: 2.25, c: 0.5, d: 4, e: 4, f: 11.75 }, 40]
+  ];
+  cases.forEach(([ids, history, seats]) => {
+    const bias = dampenHistoryBias(history, ids, seats);
+    const values = ids.map(id => bias[id]);
+    const { limit } = fairShareBounds(seats, ids.length);
+    values.forEach(v => assert.ok(v >= 0,
+      `Độ lệch đưa vào mạng luồng phải ≥ 0: ${JSON.stringify(bias)}`));
+    const mean = values.reduce((a, b) => a + b, 0) / values.length;
+    values.forEach((v, i) => {
+      // +1e-9 cho sai số làm tròn 3 chữ số.
+      assert.ok(Math.abs(v - mean) <= limit + 1e-9,
+        `${ids[i]} lệch ${(v - mean).toFixed(3)} so với trung bình, trần là ${limit}: `
+        + JSON.stringify(bias));
+    });
+  });
+});
+
+runTest('Giảm chấn: bản đồ rỗng / toàn 0 / cùng một mức -> TOÀN 0 (tắt hoàn toàn)', () => {
+  const { dampenHistoryBias } = window.SchedulerEngine;
+  const ids = ['a', 'b', 'c'];
+  const zeroed = { a: 0, b: 0, c: 0 };
+  assert.deepStrictEqual(dampenHistoryBias({}, ids, 30), zeroed, 'Bản đồ rỗng');
+  assert.deepStrictEqual(dampenHistoryBias(null, ids, 30), zeroed, 'null');
+  assert.deepStrictEqual(dampenHistoryBias({ a: 0, b: 0, c: 0 }, ids, 30), zeroed, 'Toàn 0');
+  assert.deepStrictEqual(dampenHistoryBias({ a: 6, b: 6, c: 6 }, ids, 30), zeroed,
+    'Cùng một mức lịch sử -> không có gì để so sánh, phải trả về toàn 0');
+  assert.deepStrictEqual(dampenHistoryBias({ a: 9, b: 1, c: 1 }, ids, 0), zeroed,
+    'Không có chỗ trực -> suất chia đều = 0 -> trần = 0 -> không dịch gì');
+  assert.deepStrictEqual(dampenHistoryBias({ a: 9 }, [], 30), {}, 'Danh sách CTV rỗng');
+});
+
+runTest('Giảm chấn: tiền định — thứ tự khoá và số lần gọi không đổi kết quả', () => {
+  const { dampenHistoryBias } = window.SchedulerEngine;
+  const ids = ['a', 'b', 'c', 'd'];
+  const history = { a: 20, b: 5, c: 7, d: 10 };
+  const shuffled = {};
+  ['d', 'b', 'a', 'c'].forEach(id => { shuffled[id] = history[id]; });
+  const first = dampenHistoryBias(history, ids, 40);
+  assert.deepStrictEqual(dampenHistoryBias(history, ids, 40), first, 'Hai lần gọi phải y hệt');
+  assert.deepStrictEqual(dampenHistoryBias(shuffled, ids, 40), first,
+    'Đổi thứ tự khoá của bản đồ lịch sử không được đổi kết quả');
+  Object.values(first).forEach(v => assert.strictEqual(v, Math.round(v * 1000) / 1000,
+    'Mọi giá trị phải được làm tròn 3 chữ số thập phân'));
+});
+
+runTest('Giảm chấn: A trực 20 ca tháng trước, nhóm 5–10 -> A vẫn được ≥ 7/40 ca', () => {
+  // Đây chính là ví dụ của bản CHƯA giảm chấn: A nhận ĐÚNG 1 ca (bị bù hết
+  // trong một tháng). Sau khi chặn ±30% suất chia đều (suất = 40/4 = 10, trần
+  // = 3) thì A phải nằm trong [7, 13].
+  const students = makeRoster(2, 2);
+  const history = { o0: 20, o1: 5, n0: 7, n1: 10 };
+  const result = runMonthSchedule(students, 2026, 11,
+    { ...HISTORY_BASE_OPTIONS, historicalCounts: history });
+  const counts = countsFromSchedule(result);
+  const total = Object.values(counts).reduce((a, b) => a + b, 0);
+  assert.strictEqual(total, 40, 'Vẫn lấp đủ 40 ca');
+  const { fair, limit } = fairShareBounds(40, students.length);
+  assert.ok(counts.o0 >= 7,
+    `A trực dày tháng trước vẫn phải được ít nhất 7/40 ca, đang có ${counts.o0}: `
+    + JSON.stringify(counts));
+  // Không ai được lệch quá ±30% suất chia đều (cộng 1 ca cho phần nguyên hoá).
+  students.forEach(s => {
+    const got = counts[s.id] || 0;
+    assert.ok(Math.abs(got - fair) <= limit + 1,
+      `${s.id} nhận ${got} ca, suất chia đều ${fair} ± ${limit} (+1 nguyên hoá): `
+      + JSON.stringify(counts));
+  });
+  // Thứ tự vẫn đúng: ai tháng trước trực nhiều thì tháng này ít hơn.
+  assert.ok(counts.o0 < counts.n1 && counts.n1 <= counts.n0 && counts.n0 <= counts.o1,
+    `Thứ tự số ca phải ngược với thứ tự lịch sử (A 20 > d 10 > c 7 > b 5): `
+    + JSON.stringify(counts));
+});
+
+runTest('Giảm chấn: lịch sử cực đoan vẫn không phá chống đói ca và new-first', () => {
+  // Một người trực gấp nhiều lần cả nhóm cũng chỉ bị trừ tối đa 30% suất.
+  const extreme = countsFromSchedule(runMonthSchedule(makeRoster(2, 2), 2026, 11,
+    { ...HISTORY_BASE_OPTIONS, historicalCounts: { o0: 1e9, o1: 0, n0: 0, n1: 0 } }));
+  assert.ok((extreme.o0 || 0) >= 7,
+    `Lịch sử vượt trần vẫn chỉ được trừ 30% suất (≥ 7/40): ${JSON.stringify(extreme)}`);
+  assert.strictEqual(Object.values(extreme).reduce((a, b) => a + b, 0), 40,
+    'Số chỗ trực được lấp không đổi');
+  // new-first: mỗi người Mới ĐÚNG 1 ca, giảm chấn không được nới luật này.
+  const nf = countsFromSchedule(runMonthSchedule(makeRoster(2, 3), 2026, 11,
+    {
+      peoplePerShift: 1, schedulingMode: 'new-first', groupPriority: 'new',
+      historicalCounts: { n0: 20, n1: 0, n2: 9, o0: 1, o1: 18 }
+    }));
+  ['n0', 'n1', 'n2'].forEach(id => assert.strictEqual(nf[id], 1,
+    `new-first + lịch sử lệch mạnh: ${id} vẫn phải có đúng 1 ca: ${JSON.stringify(nf)}`));
+});
+
+runTest('Giảm chấn: phần bù còn lại chảy sang tháng sau và khoảng cách co dần', () => {
+  // Chạy 4 tháng liên tiếp, mỗi tháng lấy lịch sử = TRUNG BÌNH các tháng đã
+  // xếp (đúng cách js/admin.js dựng bản đồ). Tính chất phải thấy được:
+  //   - mọi tháng A vẫn được ≥ 7/40 ca (trần ±30% suất chia đều),
+  //   - khoảng cách lịch sử giữa A và nhóm GIẢM ĐƠN ĐIỆU qua từng tháng,
+  //   - tới cuối cửa sổ thì A đã về gần suất chia đều.
+  const students = makeRoster(2, 2);
+  const ids = students.map(s => s.id);
+  const round3 = (n) => Math.round(n * 1000) / 1000;
+  // Tháng 0 (đã xảy ra, không xếp lại): A 20 ca, ba người còn lại 5 ca.
+  const past = { o0: [20], o1: [5], n0: [5], n1: [5] };
+  const gaps = [];
+  const shares = [];
+  for (let month = 11; month <= 14; month++) {
+    const history = {};
+    ids.forEach(id => {
+      history[id] = round3(past[id].reduce((a, b) => a + b, 0) / past[id].length);
+    });
+    const groupMean = round3(ids.reduce((sum, id) => sum + history[id], 0) / ids.length);
+    gaps.push(round3(history.o0 - groupMean));
+    const counts = countsFromSchedule(runMonthSchedule(students, 2026, month,
+      { ...HISTORY_BASE_OPTIONS, historicalCounts: history }));
+    assert.strictEqual(Object.values(counts).reduce((a, b) => a + b, 0), 40,
+      `Tháng ${month}: vẫn phải lấp đủ 40 ca`);
+    assert.ok((counts.o0 || 0) >= 7,
+      `Tháng ${month}: A không bao giờ được tụt dưới 7/40 ca: ${JSON.stringify(counts)}`);
+    shares.push(counts.o0 || 0);
+    ids.forEach(id => { past[id].push(counts[id] || 0); });
+  }
+  for (let i = 1; i < gaps.length; i++) {
+    assert.ok(gaps[i] < gaps[i - 1],
+      `Khoảng cách lịch sử của A phải co lại từng tháng, đang là ${JSON.stringify(gaps)}`);
+  }
+  assert.ok(shares[shares.length - 1] > shares[0],
+    `Khoảng cách co lại thì phần bị trừ cũng nhỏ dần: ${JSON.stringify(shares)}`);
+  assert.ok(gaps[gaps.length - 1] < gaps[0] / 3,
+    `Sau 4 tháng khoảng cách phải co xuống dưới 1/3 ban đầu: ${JSON.stringify(gaps)}`);
+});
+
 console.log('\n================================================================');
 console.log(`📊 TỔNG KẾT KIỂM THỬ: ${passedTests}/${totalTests} TESTS ĐẠT CHUẨN (${Math.round((passedTests/totalTests)*100)}%)`);
 console.log('================================================================\n');
