@@ -4,10 +4,11 @@
     "_regex": "/style=\"/g",
     "max": {
       "admin.html": 406,
-      "index.html": 45,
+      "index.html": 35,
       "js/admin.js": 272,
-      "js/student.js": 36
-    }
+      "js/student.js": 10
+    },
+    "_log": "S5: index.html 45 -> 35 và js/student.js 36 -> 10. Bỏ style inline trình bày ở mục chờ lịch, tra cứu, lịch trực chung, bộ chọn tháng và toàn bộ template thẻ tra cứu cá nhân (nhóm B và C của §3.8). Các style inline NHÓM A (hành vi, JS đọc/ghi display) được giữ nguyên: #student-schedule-pending-notice, #lookup-result, #lookup-shifts-prev."
   },
   "cssImportant": {
     "_file": "css/style.css",
@@ -22,14 +23,16 @@
     "_file": "css/style.css",
     "_regex": "/\\[data-theme=\"dark\"\\]\\s+[^{\\s]/g",
     "_scope": "CHỈ đếm ngoài các khối @media print, và chỉ trên phần CSS đã bỏ comment. Selector [data-theme=\"dark\"] trong khối in không phải bản vá chế độ tối — nó là thứ GỠ chế độ tối khỏi tờ giấy (bước 1.2).",
-    "max": 64,
-    "_insidePrintAfterStep12": 27
+    "max": 50,
+    "_insidePrintAfterStep12": 27,
+    "_log": "S5: 64 -> 50. Xoá 4 nhóm quy tắc CHỈ dùng ở cổng sinh viên, viết lại bằng token trong khối GĐ3b: lịch sử ca trực \"#12\" (9 bản vá), bộ chọn tháng (2), pill trạng thái đổi ca (3)."
   },
   "rawHexOutsideTokens": {
     "_file": "css/style.css",
     "_regex": "/#[0-9a-fA-F]{3,8}\\b/g",
     "_scope": "Mọi dòng NGOÀI hai khối token cấp cao nhất :root { ... } và [data-theme=\"dark\"] { ... }, ngoài các khối @media print (màu bản in là màu GIẤY và MỰC, cố ý không đi qua token theme — xem §3.6), và chỉ trên phần CSS đã bỏ comment.",
-    "max": 356,
+    "max": 300,
+    "_log": "S5: 356 -> 300. Bốn nhóm quy tắc sinh viên bị xoá đều viết hex cứng: lịch sử ca trực (14), bộ chọn tháng (7), pill đổi ca (18), đầu thẻ tra cứu cá nhân (gradient chàm + chữ trắng, 17).",
     "_insidePrintAtBaseline": 15,
     "_totalIncludingPrintAtBaseline": 575
   },

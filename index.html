@@ -593,10 +593,10 @@
     </section>
 
     <!-- Thông Báo Khi Lịch Trực Đang Chờ Ban Điều Hành Công Bố (Ẩn Lịch Khi Mở Đăng Ký) -->
-    <div id="student-schedule-pending-notice" style="display: none; margin-bottom: 2.5rem;">
-      <div style="font-size: 2.2rem; margin-bottom: 0.5rem;">📋</div>
-      <h3 style="font-size: 1.1rem; font-weight: 700; color: var(--text-main); margin-bottom: 0.35rem;">Lịch Trực Đang Được Ban Điều Hành Tổng Hợp</h3>
-      <p style="font-size: 0.88rem; color: var(--text-muted); max-width: 620px; margin: 0 auto; line-height: 1.5;">
+    <div id="student-schedule-pending-notice" class="sv-pending-notice" style="display: none;">
+      <div class="sv-pending-icon" aria-hidden="true">📋</div>
+      <h3 class="sv-pending-title">Lịch Trực Đang Được Ban Điều Hành Tổng Hợp</h3>
+      <p class="sv-pending-desc">
         Cổng đăng ký đang mở nhận ca rảnh của sinh viên. Bảng phân công ca trực tuần và chức năng Tra cứu MSSV sẽ được tự động hiển thị sau khi Ban Điều Hành chốt danh sách hoặc công bố chính thức.
       </p>
     </div>
@@ -617,7 +617,7 @@
         </div>
         <button type="button" class="btn btn-secondary btn-sm ev-btn" id="btn-ev-refresh"
                 aria-label="Tải lại số chỗ còn trống của các sự kiện">
-          🔄 Tải Lại
+          <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-swap"/></svg><span>Tải Lại</span>
         </button>
       </div>
       <div class="card-body">
@@ -643,7 +643,7 @@
     <!-- ====================================================================
          PHẦN 2: TRA CỨU NHANH CA TRỰC CỦA TÔI
          ==================================================================== -->
-    <section class="card" id="section-student-lookup" style="margin-bottom: 2.5rem;">
+    <section class="card sv-lookup-card" id="section-student-lookup">
       <div class="card-header">
         <div>
           <h2 class="card-title">🔍 Tra Cứu Ca Trực Của Bạn</h2>
@@ -652,13 +652,13 @@
       </div>
       <div class="card-body">
         <label for="input-lookup-mssv" class="sr-only">Mã Số Sinh Viên (MSSV) tra cứu ca trực</label>
-        <div class="sv-lookup-row" style="display: flex; gap: 0.75rem; max-width: 500px; flex-wrap: wrap;">
-          <input type="text" id="input-lookup-mssv" class="form-input sv-lookup-input" inputmode="numeric" pattern="[0-9]*" style="flex: 1; min-width: 220px; min-height: 48px;" placeholder="Nhập MSSV của bạn (VD: 22133044)" aria-label="Nhập MSSV của bạn để tra cứu ca trực" autocomplete="off" enterkeyhint="search">
-          <button type="button" id="btn-lookup" class="btn btn-primary sv-lookup-btn" style="min-height: 48px; padding: 0.75rem 1.5rem;">
-            <span>🔍 Tra Cứu</span>
+        <div class="sv-lookup-row">
+          <input type="text" id="input-lookup-mssv" class="form-input sv-lookup-input" inputmode="numeric" pattern="[0-9]*" placeholder="Nhập MSSV của bạn (VD: 22133044)" aria-label="Nhập MSSV của bạn để tra cứu ca trực" autocomplete="off" enterkeyhint="search">
+          <button type="button" id="btn-lookup" class="btn btn-primary sv-lookup-btn">
+            <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-search"/></svg><span>Tra Cứu</span>
           </button>
         </div>
-        <div id="lookup-result" style="margin-top: 1rem; display: none;"></div>
+        <div id="lookup-result" class="sv-lookup-result" style="display: none;"></div>
       </div>
     </section>
 
@@ -671,7 +671,7 @@
           <h2 class="card-title">📅 Lịch Trực Chung Văn Phòng Tư Vấn Tuyển Sinh</h2>
           <p class="card-desc" id="schedule-update-time">Lịch trực chính thức của Ban Tư Vấn Tuyển Sinh</p>
         </div>
-        <div style="display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap;">
+        <div class="sv-tt-toolbar">
           <!-- Chọn Tuần 1 -> Tuần 4 (Lịch 1 Tháng) -->
           <div class="filter-group" id="student-week-selector">
             <button class="filter-btn active" data-week="1" id="btn-student-week-1">Tuần 1</button>
@@ -682,12 +682,12 @@
           <div id="schedule-status-banner"></div>
         </div>
       </div>
-      <div class="card-body" style="padding: 1rem;">
-        
+      <div class="card-body sv-tt-body">
+
         <!-- Bộ Chuyển Đổi Tháng: tháng đang áp dụng vs tháng liền trước (nhãn cập nhật động bởi JS) -->
-        <div class="month-selector-tabs" id="student-month-selector" style="display: inline-flex; background: var(--border-color); padding: 3px; border-radius: var(--radius-sm); margin-bottom: 1rem;">
-          <button type="button" class="month-sel-btn active" data-month="current" id="btn-month-current">📅 Tháng hiện tại</button>
-          <button type="button" class="month-sel-btn" data-month="prev" id="btn-month-prev">⏮️ Tháng trước</button>
+        <div class="month-selector-tabs sv-tt-month" id="student-month-selector">
+          <button type="button" class="month-sel-btn active" data-month="current" id="btn-month-current"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-calendar"/></svg><span>Tháng hiện tại</span></button>
+          <button type="button" class="month-sel-btn" data-month="prev" id="btn-month-prev"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-chev-left"/></svg><span>Tháng trước</span></button>
         </div>
 
         <div class="timetable-wrapper">

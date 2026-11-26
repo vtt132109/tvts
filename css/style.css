@@ -3288,72 +3288,6 @@ select.form-input,
   transition: color var(--transition-normal), background-color var(--transition-normal), border-color var(--transition-normal), box-shadow var(--transition-normal), transform var(--transition-normal), opacity var(--transition-normal);
 }
 
-.personal-card-header {
-  background: linear-gradient(135deg, #1e1b4b 0%, #312e81 50%, #4338ca 100%);
-  color: #ffffff;
-  padding: 1.5rem 1.75rem;
-  position: relative;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 1rem;
-}
-
-.personal-card-brand {
-  display: flex;
-  align-items: center;
-  gap: 0.85rem;
-}
-
-.personal-card-emblem {
-  width: 52px;
-  height: 52px;
-  background: rgba(255, 255, 255, 0.15);
-  backdrop-filter: blur(8px);
-  border: 1.5px solid rgba(255, 255, 255, 0.3);
-  border-radius: var(--radius-md);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: var(--m3-headline-l);
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
-}
-
-.personal-card-org-title {
-  font-size: var(--m3-body-s);
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  color: #a5b4fc;
-  margin-bottom: 0.2rem;
-}
-
-.personal-card-main-title {
-  font-size: var(--m3-headline-s);
-  font-weight: 800;
-  letter-spacing: -0.01em;
-  color: #ffffff;
-}
-
-.personal-card-badge-box {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 0.35rem;
-}
-
-.personal-card-month-badge {
-  background: rgba(255, 255, 255, 0.18);
-  backdrop-filter: blur(4px);
-  border: 1px solid rgba(255, 255, 255, 0.3);
-  padding: 0.25rem 0.65rem;
-  border-radius: var(--radius-full);
-  font-size: var(--m3-label-m);
-  font-weight: 700;
-  color: #ffffff;
-}
-
 .personal-card-body {
   padding: 1.5rem 1.75rem;
 }
@@ -3538,52 +3472,6 @@ select.form-input,
 .swap-type-desc {
   font-size: var(--m3-body-s);
   color: var(--text-muted);
-}
-
-.swap-status-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.3rem;
-  padding: 0.25rem 0.65rem;
-  border-radius: var(--radius-full);
-  font-size: var(--m3-label-m);
-  font-weight: 700;
-}
-
-.swap-status-pending {
-  background: #fef3c7;
-  color: #92400e;
-  border: 1px solid #fde68a;
-}
-
-[data-theme="dark"] .swap-status-pending {
-  background: #451a03;
-  color: #fde68a;
-  border-color: #b45309;
-}
-
-.swap-status-approved {
-  background: #ecfdf5;
-  color: #065f46;
-  border: 1px solid #a7f3d0;
-}
-
-[data-theme="dark"] .swap-status-approved {
-  background: #064e3b;
-  color: #a7f3d0;
-  border-color: #059669;
-}
-
-.swap-status-rejected {
-  background: #fef2f2;
-  color: #991b1b;
-  border: 1px solid #fecaca;
-}
-
-[data-theme="dark"] .swap-status-rejected {
-  background: #450a0a;
-  color: #fca5a5;
-  border-color: #991b1b;
 }
 
 .my-swap-history-list {
@@ -5208,44 +5096,6 @@ input[type="checkbox"]:checked {
   transition: opacity 0.3s ease, filter 0.3s ease;
 }
 
-/* 5. Month Selector Tabs (Current vs Previous Month) */
-.month-selector-tabs {
-  display: inline-flex;
-  background: var(--bg-page, #f1f5f9);
-  padding: 4px;
-  border-radius: var(--radius-md, 10px);
-  border: 1px solid var(--border-color);
-  gap: 4px;
-}
-
-.month-sel-btn {
-  padding: 0.5rem 1.1rem;
-  font-size: var(--m3-label-l);
-  font-weight: 700;
-  border-radius: var(--radius-sm, 8px);
-  border: none;
-  background: transparent;
-  color: var(--text-muted);
-  cursor: pointer;
-  transition: transform 0.18s ease, opacity 0.18s ease, background-color 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
-}
-
-.month-sel-btn.active {
-  background: var(--bg-card, #ffffff);
-  color: var(--primary, #4f46e5);
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
-}
-
-[data-theme="dark"] .month-selector-tabs {
-  background: #0f172a;
-  border-color: #1e293b;
-}
-
-[data-theme="dark"] .month-sel-btn.active {
-  background: #1e293b;
-  color: #818cf8;
-}
-
 /* 6. Sticky Bottom Action Bar for Mobile Registration */
 /* ==========================================================================
    CẢNH BÁO BẢO MẬT: nhấp nháy nút đổi mật khẩu khi tài khoản còn dùng
@@ -6783,314 +6633,6 @@ input[type="checkbox"]:checked {
   #admin-master-month-wrapper #master-nav-chips {
     flex-wrap: wrap;
     gap: 0.4rem;
-  }
-}
-
-/* ==========================================================================
-   #12 — LỊCH SỬ CA TRỰC CÁ NHÂN (nhiều tháng)
-   ========================================================================== */
-.shift-history-card {
-  margin-top: 1.5rem;
-  padding-top: 1.25rem;
-  border-top: 1px dashed var(--border-color);
-}
-
-.shift-history-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.75rem;
-  flex-wrap: wrap;
-  margin-bottom: 0.85rem;
-}
-
-.shift-history-head h4 {
-  margin: 0;
-  font-size: var(--m3-title-m);
-  font-weight: 800;
-  color: var(--text-main);
-  display: flex;
-  align-items: center;
-  gap: 0.4rem;
-}
-
-.shift-history-count {
-  font-size: var(--m3-label-m);
-  font-weight: 700;
-  color: var(--primary);
-  background: var(--primary-light);
-  padding: 0.25rem 0.7rem;
-  border-radius: var(--radius-full);
-  white-space: nowrap;
-}
-
-[data-theme="dark"] .shift-history-count {
-  background: #1e1b4b;
-  color: #a5b4fc;
-}
-
-.shift-history-stats {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 0.65rem;
-  margin-bottom: 0.9rem;
-}
-
-.history-stat {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0.15rem;
-  padding: 0.7rem 0.5rem;
-  border-radius: var(--radius-md);
-  background: var(--bg-card);
-  border: 1.5px solid var(--border-color);
-}
-
-[data-theme="dark"] .history-stat {
-  background: #131c31;
-  border-color: #243049;
-}
-
-.history-stat-value {
-  font-size: var(--m3-headline-s);
-  font-weight: 900;
-  color: var(--primary);
-  line-height: 1.1;
-}
-
-[data-theme="dark"] .history-stat-value {
-  color: #818cf8;
-}
-
-.history-stat-label {
-  font-size: var(--m3-label-m);
-  color: var(--text-muted);
-  text-align: center;
-  font-weight: 600;
-}
-
-.shift-history-months {
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-}
-
-.shift-history-month {
-  border: 1.5px solid var(--border-color);
-  border-radius: var(--radius-md);
-  background: var(--bg-card);
-  overflow: hidden;
-}
-
-[data-theme="dark"] .shift-history-month {
-  background: #131c31;
-  border-color: #243049;
-}
-
-.shift-history-month > summary {
-  display: flex;
-  align-items: center;
-  gap: 0.6rem;
-  padding: 0.7rem 1rem;
-  cursor: pointer;
-  font-size: var(--m3-body-m);
-  font-weight: 700;
-  color: var(--text-main);
-  list-style: none;
-  transition: background-color var(--transition-fast);
-}
-
-.shift-history-month > summary::-webkit-details-marker {
-  display: none;
-}
-
-.shift-history-month > summary::before {
-  content: "▸";
-  font-size: var(--m3-body-m);
-  color: var(--text-muted);
-  transition: transform var(--transition-fast);
-}
-
-.shift-history-month[open] > summary::before {
-  transform: rotate(90deg);
-}
-
-.shift-history-month > summary:hover {
-  background: var(--bg-card-hover);
-}
-
-.history-month-label {
-  flex: 1;
-  min-width: 0;
-}
-
-.history-month-tag {
-  font-size: var(--m3-label-m);
-  font-weight: 800;
-  letter-spacing: 0.02em;
-  color: #065f46;
-  background: #ecfdf5;
-  border: 1px solid #a7f3d0;
-  padding: 0.1rem 0.45rem;
-  border-radius: var(--radius-full);
-}
-
-[data-theme="dark"] .history-month-tag {
-  background: #064e3b;
-  color: #a7f3d0;
-  border-color: #059669;
-}
-
-.history-month-count {
-  font-size: var(--m3-label-m);
-  font-weight: 800;
-  color: var(--text-muted);
-  white-space: nowrap;
-}
-
-.history-shift-list {
-  list-style: none;
-  margin: 0;
-  padding: 0 0.65rem 0.65rem;
-  display: flex;
-  flex-direction: column;
-  gap: 0.4rem;
-}
-
-.history-shift-item {
-  display: flex;
-  align-items: center;
-  gap: 0.6rem;
-  flex-wrap: wrap;
-  padding: 0.5rem 0.75rem;
-  border-radius: var(--radius-sm);
-  background: var(--bg-card-hover);
-  border-left: 3px solid var(--border-color);
-  font-size: var(--m3-body-m);
-}
-
-[data-theme="dark"] .history-shift-item {
-  background: #172138;
-}
-
-.history-shift-item.timing-upcoming {
-  border-left-color: #6366f1;
-}
-
-.history-shift-item.timing-today {
-  border-left-color: #10b981;
-  background: #ecfdf5;
-}
-
-[data-theme="dark"] .history-shift-item.timing-today {
-  background: #064e3b;
-}
-
-.history-shift-item.timing-past {
-  border-left-color: #94a3b8;
-  opacity: 0.85;
-}
-
-.history-shift-week {
-  font-size: var(--m3-body-s);
-  font-weight: 800;
-  color: var(--primary);
-  background: var(--primary-light);
-  padding: 0.15rem 0.45rem;
-  border-radius: var(--radius-sm);
-  white-space: nowrap;
-}
-
-[data-theme="dark"] .history-shift-week {
-  background: #1e1b4b;
-  color: #a5b4fc;
-}
-
-.history-shift-main {
-  display: flex;
-  align-items: baseline;
-  gap: 0.4rem;
-  flex: 1;
-  min-width: 0;
-  flex-wrap: wrap;
-}
-
-.history-shift-main strong {
-  color: var(--text-main);
-  font-weight: 800;
-}
-
-.history-shift-time {
-  font-size: var(--m3-body-s);
-  color: var(--text-muted);
-}
-
-.history-shift-date {
-  font-size: var(--m3-body-s);
-  font-weight: 700;
-  color: var(--text-muted);
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
-.history-shift-badge {
-  font-size: var(--m3-label-m);
-  font-weight: 800;
-  color: var(--text-muted);
-  white-space: nowrap;
-}
-
-.history-shift-item.timing-upcoming .history-shift-badge {
-  color: #4f46e5;
-}
-
-[data-theme="dark"] .history-shift-item.timing-upcoming .history-shift-badge {
-  color: #a5b4fc;
-}
-
-.history-shift-item.timing-today .history-shift-badge {
-  color: #047857;
-}
-
-.shift-history-empty {
-  padding: 1.25rem 1rem;
-  text-align: center;
-  font-size: var(--m3-body-m);
-  color: var(--text-muted);
-  background: var(--bg-card);
-  border: 1px dashed var(--border-color);
-  border-radius: var(--radius-md);
-}
-
-.shift-history-note {
-  margin-top: 0.6rem;
-  font-size: var(--m3-label-m);
-  color: var(--text-muted);
-  text-align: right;
-}
-
-@media (max-width: 480px) {
-  .shift-history-stats {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 0.4rem;
-  }
-
-  .history-stat {
-    padding: 0.55rem 0.3rem;
-  }
-
-  .history-stat-value {
-    font-size: var(--m3-body-l);
-  }
-
-  .history-stat-label {
-    font-size: var(--m3-label-m);
-  }
-
-  .history-shift-item {
-    gap: 0.4rem;
-    padding: 0.5rem 0.6rem;
   }
 }
 
@@ -10840,6 +10382,917 @@ label:not([class]):has(> input[type="radio"]) {
   }
 }
 /* === end GĐ3 === */
+
+/* === GĐ3b STUDENT (S5–S6) === */
+/* ==========================================================================
+   CỔNG SINH VIÊN — BƯỚC S5 VÀ S6
+   S5: tra cứu, thông báo chờ lịch, lịch trực chung, agenda điện thoại, mục
+       sự kiện mở đăng ký.    S6: hộp thoại đổi ca, toast, chân trang.
+   --------------------------------------------------------------------------
+   MỘT khối liền mạch, đặt NGAY SAU khối GĐ3 (S1–S4) để hai phiên làm song
+   song không bao giờ sửa cùng một vùng file.
+   Quy tắc của khối: màu CHỈ đi qua var(--m3-*) hoặc alias; không mã hex trần;
+   không thêm khai báo ưu tiên tuyệt đối; KHÔNG bản vá [data-theme="dark"]
+   (mọi vai trò màu tự đổi theo theme); không số z-index trần; điểm chạm
+   >= 44px; chữ nhỏ nhất 12px; không đổi `display` của phần tử mà JS bật/tắt
+   bằng style.display (H5: #student-schedule-pending-notice, #lookup-result,
+   #lookup-shifts-prev, #modal-student-swap, #swap-my-history-section).
+   Khối này THAY THẾ bốn nhóm quy tắc chỉ-dùng-ở-cổng-sinh-viên đã bị xoá ở
+   chỗ khác trong file (lịch sử ca trực "#12", bộ chọn tháng, pill trạng thái
+   đổi ca, đầu thẻ tra cứu cá nhân) — tất cả đều từng viết hex cứng kèm bản vá
+   chế độ tối riêng.
+   ========================================================================== */
+
+/* --------------------------------------------------------------------------
+   S5.1 THÔNG BÁO "ĐANG CHỜ CÔNG BỐ LỊCH" — banner tonal thông tin
+   js/student.js:1077 bật khối này bằng `style.display = 'block'` (H5), nên bố
+   cục phải đúng ở display:block: ô icon tự căn giữa bằng margin, không flex.
+   -------------------------------------------------------------------------- */
+.sv-pending-notice {
+  margin-bottom: var(--sp-10);
+  padding: var(--sp-6) var(--sp-5);
+  text-align: center;
+  background: var(--m3-tertiary-container);
+  color: var(--m3-on-tertiary-container);
+  border: 1px solid transparent;
+  border-radius: var(--m3-shape-xl) var(--m3-shape-sm) var(--m3-shape-xl) var(--m3-shape-sm);
+}
+
+.sv-pending-icon {
+  width: 56px;
+  height: 56px;
+  margin: 0 auto var(--sp-3);
+  line-height: 56px;
+  font-size: var(--m3-headline-m);
+  background: var(--m3-surface-c-lowest);
+  border-radius: var(--m3-shape-full);
+}
+
+.sv-pending-title {
+  margin: 0 0 var(--sp-2);
+  font-size: var(--m3-title-l);
+  font-weight: 800;
+  line-height: 1.3;
+  color: var(--m3-on-tertiary-container);
+}
+
+.sv-pending-desc {
+  max-width: 620px;
+  margin: 0 auto;
+  font-size: var(--m3-body-m);
+  line-height: 1.55;
+  color: var(--m3-on-tertiary-container);
+}
+
+/* --------------------------------------------------------------------------
+   S5.2 TRA CỨU CA TRỰC — hàng nhập MSSV
+   Ô nhập cao 48 (công thức form 2.7f), nút tra cứu cùng chiều cao để hai điểm
+   chạm bằng nhau. Ở <=480px cả hai chiếm trọn chiều ngang.
+   -------------------------------------------------------------------------- */
+.sv-lookup-card {
+  margin-bottom: var(--sp-10);
+}
+
+.sv-lookup-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-3);
+  max-width: 520px;
+}
+
+.sv-lookup-input {
+  flex: 1 1 220px;
+  min-width: 0;
+  min-height: var(--touch);
+}
+
+.sv-lookup-btn {
+  flex: 0 0 auto;
+  min-height: var(--touch);
+  padding: 0 var(--sp-6);
+}
+
+.sv-lookup-result {
+  margin-top: var(--sp-4);
+}
+
+@media (max-width: 480px) {
+  .sv-lookup-row {
+    max-width: none;
+  }
+
+  .sv-lookup-input,
+  .sv-lookup-btn {
+    flex: 1 1 100%;
+  }
+}
+
+/* Hai thông báo của ô tra cứu (chưa công bố lịch / không tìm thấy MSSV).
+   Trước đây viết hex hổ phách và xám trong template JS. */
+.sv-lookup-alert,
+.sv-shift-empty {
+  padding: var(--sp-5) var(--sp-4);
+  text-align: center;
+  font-size: var(--m3-body-l);
+  line-height: 1.55;
+  border: 1px solid transparent;
+  border-radius: var(--m3-shape-lg);
+}
+
+.sv-lookup-alert--warn {
+  background: var(--m3-warning-container);
+  color: var(--m3-on-warning-container);
+}
+
+.sv-lookup-alert--info {
+  background: var(--m3-surface-c);
+  color: var(--m3-on-surface-variant);
+}
+
+.sv-lookup-alert-sub {
+  display: inline-block;
+  margin-top: var(--sp-1);
+  font-size: var(--m3-body-m);
+}
+
+.sv-shift-empty {
+  background: var(--m3-surface-c);
+  color: var(--m3-on-surface-variant);
+  border-style: dashed;
+  border-color: var(--m3-outline);
+  font-size: var(--m3-body-m);
+}
+
+/* --------------------------------------------------------------------------
+   S5.3 THẺ LỊCH TRỰC CÁ NHÂN — đầu thẻ tonal
+   Thay gradient chàm cứng + kính mờ (backdrop-filter) bằng primary-container:
+   cùng một cặp chữ/nền ở hai theme, hết 6 mã hex và 1 bộ chữ trắng cố định.
+   Đây là bề mặt TRANG TRÍ nên được bo bất đối xứng (D21).
+   -------------------------------------------------------------------------- */
+.personal-card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--sp-4);
+  padding: var(--sp-5) var(--sp-6);
+  background: var(--m3-primary-container);
+  color: var(--m3-on-primary-container);
+  border-radius: var(--m3-shape-xl) var(--m3-shape-sm) 0 0;
+}
+
+.personal-card-brand {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  min-width: 0;
+}
+
+.personal-card-emblem {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 52px;
+  height: 52px;
+  font-size: var(--m3-headline-m);
+  background: var(--m3-surface-c-lowest);
+  border-radius: var(--m3-shape-lg) var(--m3-shape-xs) var(--m3-shape-lg) var(--m3-shape-xs);
+}
+
+/* Eyebrow: một trong hai chỗ còn giữ CHỮ HOA (2.5a), tối thiểu 12px. */
+.personal-card-org-title {
+  margin-bottom: var(--sp-1);
+  font-size: var(--m3-label-m);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--m3-on-primary-container);
+}
+
+.personal-card-main-title {
+  font-size: var(--m3-headline-s);
+  font-weight: 800;
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+  color: var(--m3-on-primary-container);
+}
+
+.personal-card-badge-box {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--sp-1);
+}
+
+.personal-card-month-badge,
+.personal-card-id-badge {
+  padding: var(--sp-1) var(--sp-3);
+  font-size: var(--m3-label-m);
+  font-weight: 700;
+  background: var(--m3-surface-c-lowest);
+  color: var(--m3-on-surface);
+  border: 1px solid transparent;
+  border-radius: var(--m3-shape-full);
+}
+
+.personal-card-id-badge {
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+/* Hàng "tháng đang xem" dưới hồ sơ: bộ chọn tháng + số ca đang xem. */
+.lookup-month-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--sp-3);
+  margin-top: var(--sp-5);
+  padding-bottom: var(--sp-3);
+  border-bottom: 1px solid var(--m3-outline-variant);
+}
+
+.lookup-month-count {
+  font-size: var(--m3-body-m);
+  color: var(--m3-on-surface-variant);
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+.personal-shifts-list {
+  margin-top: var(--sp-4);
+}
+
+/* --------------------------------------------------------------------------
+   S5.4 HÀNG CA TRỰC CỦA TÔI — công thức "duty row + date tile" của bản M3
+   `.shift-week-chip` trở thành ô tuần tonal tertiary (cùng ngôn ngữ với cột
+   ca của lưới chung), KHÔNG dùng tím thương hiệu để khỏi lẫn với trạng thái.
+   -------------------------------------------------------------------------- */
+.personal-shift-card {
+  gap: var(--sp-3);
+  padding: var(--sp-3) var(--sp-4);
+}
+
+.personal-shift-card:hover {
+  transform: none;
+}
+
+.shift-card-left {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  min-width: 0;
+}
+
+.shift-week-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  min-width: 64px;
+  min-height: 40px;
+  padding: var(--sp-1) var(--sp-2);
+  font-size: var(--m3-label-l);
+  font-weight: 800;
+  text-align: center;
+  background: var(--m3-tertiary-container);
+  color: var(--m3-on-tertiary-container);
+  border-radius: var(--m3-shape-md);
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+.shift-card-day {
+  font-size: var(--m3-title-m);
+  font-weight: 800;
+  color: var(--m3-on-surface);
+}
+
+.shift-card-period {
+  font-size: var(--m3-body-m);
+  color: var(--m3-on-surface-variant);
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+.shift-card-right {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--sp-3);
+  min-width: 0;
+}
+
+.shift-card-partner {
+  min-width: 0;
+  padding: var(--sp-2) var(--sp-4);
+  font-size: var(--m3-body-m);
+  background: var(--m3-surface-c);
+  color: var(--m3-on-surface);
+  border: 1px solid transparent;
+  border-radius: var(--m3-shape-full);
+}
+
+.shift-card-partner strong {
+  color: var(--m3-on-surface);
+}
+
+.btn-swap-shift-trigger {
+  flex: none;
+  min-height: var(--touch-sm);
+}
+
+/* --------------------------------------------------------------------------
+   S5.5 LỊCH SỬ CA TRỰC NHIỀU THÁNG (thay khối "#12" đã xoá)
+   Khối cũ có 9 bản vá [data-theme="dark"] và 14 mã hex; bản này chỉ đọc token.
+   -------------------------------------------------------------------------- */
+.shift-history-card {
+  margin-top: var(--sp-6);
+  padding-top: var(--sp-5);
+  border-top: 1px solid var(--m3-outline-variant);
+}
+
+.shift-history-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--sp-3);
+  margin-bottom: var(--sp-3);
+}
+
+.shift-history-head h4 {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  margin: 0;
+  font-size: var(--m3-title-m);
+  font-weight: 800;
+  color: var(--m3-on-surface);
+}
+
+.shift-history-count {
+  padding: var(--sp-1) var(--sp-3);
+  font-size: var(--m3-label-m);
+  font-weight: 700;
+  white-space: nowrap;
+  background: var(--m3-secondary-container);
+  color: var(--m3-on-secondary-container);
+  border-radius: var(--m3-shape-full);
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+.shift-history-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--sp-2);
+  margin-bottom: var(--sp-3);
+}
+
+.history-stat {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--sp-1);
+  padding: var(--sp-3) var(--sp-2);
+  background: var(--m3-surface-c-lowest);
+  border: 1px solid transparent;
+  border-radius: var(--m3-shape-lg);
+}
+
+.history-stat-value {
+  font-size: var(--m3-headline-s);
+  font-weight: 800;
+  line-height: 1.1;
+  color: var(--m3-primary);
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+.history-stat-label {
+  font-size: var(--m3-label-m);
+  font-weight: 600;
+  text-align: center;
+  color: var(--m3-on-surface-variant);
+}
+
+.shift-history-months {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+
+.shift-history-month {
+  overflow: hidden;
+  background: var(--m3-surface-c-lowest);
+  border: 1px solid var(--m3-outline-variant);
+  border-radius: var(--m3-shape-lg);
+}
+
+.shift-history-month > summary {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-height: var(--touch-sm);
+  padding: var(--sp-2) var(--sp-4);
+  font-size: var(--m3-body-m);
+  font-weight: 700;
+  color: var(--m3-on-surface);
+  list-style: none;
+  cursor: pointer;
+  transition: background-color var(--m3-ease-standard);
+}
+
+.shift-history-month > summary::-webkit-details-marker {
+  display: none;
+}
+
+.shift-history-month > summary::before {
+  content: "▸";
+  font-size: var(--m3-body-m);
+  color: var(--m3-on-surface-variant);
+  transition: transform var(--m3-ease-standard);
+}
+
+.shift-history-month[open] > summary::before {
+  transform: rotate(90deg);
+}
+
+.shift-history-month > summary:hover {
+  background: var(--m3-surface-c);
+}
+
+.shift-history-month > summary:focus-visible {
+  outline: 3px solid var(--m3-primary);
+  outline-offset: 2px;
+}
+
+.history-month-label {
+  flex: 1;
+  min-width: 0;
+}
+
+.history-month-tag {
+  padding: var(--sp-1) var(--sp-2);
+  font-size: var(--m3-label-m);
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  background: var(--m3-success-container);
+  color: var(--m3-on-success-container);
+  border: 1px solid transparent;
+  border-radius: var(--m3-shape-full);
+}
+
+.history-month-count {
+  font-size: var(--m3-label-m);
+  font-weight: 800;
+  white-space: nowrap;
+  color: var(--m3-on-surface-variant);
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+.history-shift-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  margin: 0;
+  padding: 0 var(--sp-2) var(--sp-2);
+  list-style: none;
+}
+
+.history-shift-item {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  padding: var(--sp-2) var(--sp-3);
+  font-size: var(--m3-body-m);
+  background: var(--m3-surface-c);
+  color: var(--m3-on-surface);
+  border-left: 3px solid var(--m3-outline-variant);
+  border-radius: var(--m3-shape-sm);
+}
+
+/* Ba mốc thời gian: thông tin nằm ở CHỮ (.history-shift-badge), dải màu bên
+   trái chỉ để quét nhanh — nên "đã qua" không dùng opacity (hạ tương phản). */
+.history-shift-item.timing-upcoming {
+  border-left-color: var(--m3-primary);
+}
+
+.history-shift-item.timing-today {
+  background: var(--m3-success-container);
+  color: var(--m3-on-success-container);
+  border-left-color: var(--m3-success);
+}
+
+.history-shift-item.timing-today .history-shift-main strong,
+.history-shift-item.timing-today .history-shift-time,
+.history-shift-item.timing-today .history-shift-date,
+.history-shift-item.timing-today .history-shift-badge {
+  color: var(--m3-on-success-container);
+}
+
+.history-shift-item.timing-past {
+  border-left-color: var(--m3-outline);
+}
+
+.history-shift-week {
+  padding: var(--sp-1) var(--sp-2);
+  font-size: var(--m3-body-s);
+  font-weight: 800;
+  white-space: nowrap;
+  background: var(--m3-surface-c-lowest);
+  color: var(--m3-on-surface);
+  border-radius: var(--m3-shape-sm);
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+.history-shift-main {
+  display: flex;
+  align-items: baseline;
+  flex: 1;
+  flex-wrap: wrap;
+  gap: var(--sp-1);
+  min-width: 0;
+}
+
+.history-shift-main strong {
+  font-weight: 800;
+  color: var(--m3-on-surface);
+}
+
+.history-shift-time {
+  font-size: var(--m3-body-s);
+  color: var(--m3-on-surface-variant);
+}
+
+.history-shift-date {
+  font-size: var(--m3-body-s);
+  font-weight: 700;
+  white-space: nowrap;
+  color: var(--m3-on-surface-variant);
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+.history-shift-badge {
+  font-size: var(--m3-label-m);
+  font-weight: 800;
+  white-space: nowrap;
+  color: var(--m3-on-surface-variant);
+}
+
+.history-shift-item.timing-upcoming .history-shift-badge {
+  color: var(--m3-primary);
+}
+
+.shift-history-empty {
+  padding: var(--sp-5) var(--sp-4);
+  text-align: center;
+  font-size: var(--m3-body-m);
+  color: var(--m3-on-surface-variant);
+  background: var(--m3-surface-c);
+  border: 1px dashed var(--m3-outline);
+  border-radius: var(--m3-shape-lg);
+}
+
+.shift-history-note {
+  margin-top: var(--sp-2);
+  font-size: var(--m3-label-m);
+  text-align: right;
+  color: var(--m3-on-surface-variant);
+}
+
+@media (max-width: 480px) {
+  .shift-history-stats {
+    gap: var(--sp-1);
+  }
+
+  .history-stat {
+    padding: var(--sp-2) var(--sp-1);
+  }
+
+  .history-stat-value {
+    font-size: var(--m3-body-l);
+  }
+
+  .history-shift-item {
+    gap: var(--sp-1);
+    padding: var(--sp-2);
+  }
+}
+
+/* --------------------------------------------------------------------------
+   S5.6 LỊCH SỬ ĐỀ XUẤT ĐỔI CA (trong thẻ tra cứu)
+   -------------------------------------------------------------------------- */
+.sv-swap-history {
+  margin-top: var(--sp-6);
+  padding-top: var(--sp-5);
+  border-top: 1px solid var(--m3-outline-variant);
+}
+
+.sv-swap-history-title {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  margin: 0 0 var(--sp-3);
+  font-size: var(--m3-title-s);
+  font-weight: 700;
+  color: var(--m3-on-surface);
+}
+
+.my-swap-history-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  margin-top: var(--sp-4);
+}
+
+.my-swap-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  padding: var(--sp-3) var(--sp-4);
+  font-size: var(--m3-body-m);
+  background: var(--m3-surface-c-lowest);
+  color: var(--m3-on-surface);
+  border: 1px solid transparent;
+  border-radius: var(--m3-shape-lg);
+}
+
+.my-swap-reason {
+  margin-top: var(--sp-1);
+  font-size: var(--m3-body-s);
+  color: var(--m3-on-surface-variant);
+}
+
+/* --------------------------------------------------------------------------
+   S5.7 LỊCH TRỰC CHUNG ("Lịch Trực Chung Văn Phòng Tư Vấn Tuyển Sinh")
+   Dữ liệu đọc từ mảng TRUNG TÍNH `slot.members` (js/student.js:240), và chip
+   thành viên ở đây KHÔNG BAO GIỜ có kênh màu nói về phân loại (H24).
+   -------------------------------------------------------------------------- */
+.sv-tt-toolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--sp-3);
+  min-width: 0;
+}
+
+.sv-tt-body {
+  padding: var(--sp-4);
+}
+
+.sv-tt-month {
+  margin-bottom: var(--sp-4);
+}
+
+/* Pill trạng thái của bảng lịch chung (JS dựng, trước đây 4 kiểu hex). */
+.sv-tt-status {
+  border: 1px solid transparent;
+  border-radius: var(--m3-shape-full);
+  background: var(--m3-surface-c-highest);
+  color: var(--m3-on-surface-variant);
+}
+
+.sv-tt-status--ok {
+  background: var(--m3-success-container);
+  color: var(--m3-on-success-container);
+}
+
+.sv-tt-status--warn {
+  background: var(--m3-warning-container);
+  color: var(--m3-on-warning-container);
+}
+
+.sv-tt-status--archive {
+  background: var(--m3-secondary-container);
+  color: var(--m3-on-secondary-container);
+}
+
+/* Cột "Ca / Giờ" của lưới chung: ô tonal tertiary bo bất đối xứng như bản M3. */
+#student-timetable-grid .period-cell {
+  background: var(--m3-tertiary-container);
+  color: var(--m3-on-tertiary-container);
+  border: 1px solid transparent;
+  border-radius: var(--m3-shape-lg) var(--m3-shape-xs) var(--m3-shape-lg) var(--m3-shape-xs);
+}
+
+#student-timetable-grid .period-cell .period-name,
+#student-timetable-grid .period-cell .period-time {
+  color: var(--m3-on-tertiary-container);
+}
+
+#student-timetable-grid .grid-header {
+  background: var(--m3-surface-c-high);
+  color: var(--m3-on-surface);
+  border: 1px solid transparent;
+  border-radius: var(--m3-shape-md);
+}
+
+#student-timetable-grid .shift-duty-slot {
+  background: var(--m3-surface-c);
+  border: 1px solid transparent;
+  border-radius: var(--m3-shape-lg-i);
+}
+
+#student-timetable-grid .shift-slot-header {
+  color: var(--m3-on-surface-variant);
+}
+
+/* Chip thành viên: nền surface-c-lowest trung tính, bo md (bản M3 .member-chip).
+   `sv-member-card` đứng CUỐI danh sách class của `.duty-member-card` nên không
+   đổi tên hook nào. */
+.sv-member-card {
+  background: var(--m3-surface-c-lowest);
+  border: 1px solid transparent;
+  border-radius: var(--m3-shape-md);
+  padding: var(--sp-2) var(--sp-3);
+}
+
+.sv-member-card .member-name {
+  color: var(--m3-on-surface);
+}
+
+.sv-member-card .member-mssv {
+  color: var(--m3-on-surface-variant);
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+/* Ô chưa xếp người: trung tính, nét đứt — trạng thái vẫn đọc được ở CHỮ
+   ("Đang xếp…") nên không cần tô đỏ cảnh báo trên trang chỉ-đọc của sinh viên. */
+.sv-member-card--empty {
+  background: var(--m3-surface-c-high);
+  color: var(--m3-on-surface-variant);
+  border: 1px dashed var(--m3-outline);
+  border-radius: var(--m3-shape-md);
+  font-style: normal;
+}
+
+/* Trạng thái rỗng của lưới chung và của agenda. */
+.sv-tt-empty {
+  grid-column: 1 / -1;
+  padding: var(--sp-10) var(--sp-4);
+  text-align: center;
+  background: var(--m3-surface-c-lowest);
+  border: 1px solid transparent;
+  border-radius: var(--m3-shape-xl);
+}
+
+.sv-tt-empty-icon {
+  margin-bottom: var(--sp-2);
+  font-size: var(--m3-headline-l);
+  line-height: 1.1;
+}
+
+.sv-tt-empty-title {
+  display: block;
+  margin: 0 0 var(--sp-2);
+  font-size: var(--m3-title-l);
+  font-weight: 700;
+  line-height: 1.3;
+  color: var(--m3-on-surface);
+}
+
+.sv-tt-empty-desc {
+  margin: 0;
+  font-size: var(--m3-body-m);
+  line-height: 1.55;
+  color: var(--m3-on-surface-variant);
+}
+
+/* --------------------------------------------------------------------------
+   S5.8 AGENDA ĐIỆN THOẠI — thẻ theo ngày, bo 28
+   Khối khoá `@media screen and (max-width: 768px)` (regression_guard 5.4) dựng
+   bố cục agenda và KHÔNG được sửa một ký tự. Khối dưới đây đứng SAU nó và chỉ
+   đổi phần TRÌNH BÀY; mọi selector mang thêm `.student-page` để đạt (0,2,0),
+   tức luôn thắng quy tắc gốc (0,1,0) mà không cần ưu tiên tuyệt đối.
+   -------------------------------------------------------------------------- */
+@media screen and (max-width: 768px) {
+  .student-page .sv-agenda-mobile {
+    gap: var(--sp-3);
+  }
+
+  .student-page .sv-agenda-day {
+    background: var(--m3-surface-c);
+    border: 1px solid transparent;
+    border-radius: var(--m3-shape-xl);
+    box-shadow: none;
+  }
+
+  .student-page .sv-agenda-day-head {
+    padding: var(--sp-3) var(--sp-4);
+    background: transparent;
+    border-bottom: 0;
+  }
+
+  .student-page .sv-agenda-day-name {
+    font-size: var(--m3-title-m);
+    font-weight: 700;
+    color: var(--m3-on-surface);
+  }
+
+  .student-page .sv-agenda-day-date {
+    font-size: var(--m3-label-l);
+    font-weight: 600;
+    color: var(--m3-on-surface-variant);
+  }
+
+  .student-page .sv-agenda-shift {
+    padding: var(--sp-3) var(--sp-4);
+    border-top: 1px solid var(--m3-outline-variant);
+  }
+
+  .student-page .sv-agenda-shift-head {
+    margin-bottom: var(--sp-2);
+    font-size: var(--m3-label-l);
+    font-weight: 700;
+    color: var(--m3-on-surface);
+  }
+
+  .student-page .sv-agenda-members {
+    gap: var(--sp-2);
+  }
+
+  .student-page .sv-agenda-member {
+    padding: var(--sp-2) var(--sp-3);
+    font-size: var(--m3-body-m);
+    background: var(--m3-surface-c-lowest);
+    border-radius: var(--m3-shape-md);
+  }
+
+  .student-page .sv-agenda-member-name {
+    font-weight: 700;
+    color: var(--m3-on-surface);
+  }
+
+  .student-page .sv-agenda-member-mssv {
+    font-size: var(--m3-label-m);
+    color: var(--m3-on-surface-variant);
+    font-variant-numeric: tabular-nums lining-nums;
+  }
+
+  .student-page .sv-agenda-empty {
+    font-size: var(--m3-body-m);
+    font-style: normal;
+    color: var(--m3-on-surface-variant);
+  }
+
+  .student-page .sv-agenda-empty-state {
+    padding: var(--sp-8) var(--sp-4);
+    font-size: var(--m3-body-m);
+    color: var(--m3-on-surface-variant);
+    background: var(--m3-surface-c-lowest);
+    border: 1px solid transparent;
+    border-radius: var(--m3-shape-xl);
+  }
+
+  /* Trên điện thoại ô nhập và nút tra cứu xếp dọc, mỗi điểm chạm 48px. */
+  .student-page .sv-tt-body {
+    padding: var(--sp-3);
+  }
+}
+
+/* --------------------------------------------------------------------------
+   S5.9 MỤC "SỰ KIỆN MỞ ĐĂNG KÝ" — đồng bộ với hai mục trên
+   Khối EVENTS đã đọc hoàn toàn từ token; phần dưới chỉ chỉnh những chỗ còn
+   lệch ngôn ngữ hình khối: bề mặt thẻ, lớp trạng thái khi trỏ chuột, vòng
+   focus cho cả thẻ, và ô "số chỗ còn lại" thành tile tonal như ô tuần/ô ngày.
+   -------------------------------------------------------------------------- */
+.ev-board {
+  margin-bottom: var(--sp-10);
+}
+
+.ev-card {
+  gap: var(--sp-3);
+  border-color: transparent;
+  transition: background-color var(--m3-ease-standard), border-radius var(--m3-spring-fast);
+}
+
+@media (hover: hover) {
+  .ev-card:hover {
+    background: var(--m3-surface-c);
+    background: color-mix(in srgb, var(--m3-on-surface) var(--m3-state-hover), var(--m3-surface-c-lowest));
+  }
+}
+
+.ev-card:focus-within {
+  outline: 3px solid var(--m3-primary);
+  outline-offset: 2px;
+}
+
+.ev-card-seats {
+  align-self: flex-start;
+  padding: var(--sp-2) var(--sp-3);
+  background: var(--m3-tertiary-container);
+  color: var(--m3-on-tertiary-container);
+  border-radius: var(--m3-shape-md);
+}
+
+.ev-chip {
+  display: inline-flex;
+  align-items: center;
+  min-height: 28px;
+}
+
+/* === end GĐ3b === */
 
 
 /* ==========================================================================
