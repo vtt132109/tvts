@@ -41,6 +41,10 @@
     CLAIM_REJECTED: 'ts_scheduler_claim_rejected_v1',
     WEB_BACKUPS: 'ts_scheduler_web_backups_v1',
     EVENTS: 'ts_scheduler_events_v1',
+    // Bản sao danh sách đăng ký sự kiện đọc từ `tvts_requests` (cán bộ xem/gỡ
+    // người). NGUỒN SỰ THẬT là `tvts_requests`, nên khoá này không bao giờ
+    // được đẩy lên Cloud — xem js/cloud_sync.js.
+    EVENT_REGS: 'ts_event_registrations_v1',
     ALL_MONTHS: 'ts_scheduler_all_months_v1',
     ACTIVE_MONTH: 'ts_scheduler_active_month_v1',
     // Các ô đã được quản trị viên chỉnh tay (đổi nhân sự, duyệt đổi ca).

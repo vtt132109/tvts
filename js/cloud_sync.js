@@ -26,7 +26,17 @@
     ALL_MONTHS: 'ts_scheduler_all_months_v1',
     AVAILABILITY_MONTH: 'ts_scheduler_availability_month_v1',
     SHIFT_CAPACITY: 'ts_scheduler_shift_capacity_v1',
-    ACTIVE_MONTH: 'ts_scheduler_active_month_v1'
+    ACTIVE_MONTH: 'ts_scheduler_active_month_v1',
+    // Đăng ký sự kiện trực tuyến (tasks/event-registration-plan.md).
+    //
+    // EVENT_REGS: bản sao danh sách đăng ký đọc từ `tvts_requests` để cán bộ
+    //   xem/gỡ người. NGUỒN SỰ THẬT vẫn là `tvts_requests`, nên khoá này KHÔNG
+    //   bao giờ được đẩy lên Cloud (không có trong buildPayload /
+    //   buildPublicPayload) — đẩy lên là tự ghi đè dữ liệu người khác vừa gửi.
+    // EVENT_BOARD: bảng sự kiện công khai (`tvts_public/eventBoard`) mà máy
+    //   sinh viên kéo về. Chỉ chứa khoá đã lọt whitelist công khai.
+    EVENT_REGS: 'ts_event_registrations_v1',
+    EVENT_BOARD: 'ts_event_board_v1'
   };
 
   /**
@@ -1309,6 +1319,10 @@
       ) || null,
       // Cấu hình 1/2 người mỗi ca + các ca đặc biệt 3 người (theo tháng).
       shiftCapacity: readKey(STORAGE_KEYS.SHIFT_CAPACITY, {}),
+      // Ánh xạ MSSV → mã ghế mờ cho các sự kiện CÓ chia hạn mức. Nhánh RIÊNG
+      // của cán bộ: Rules đọc nó để chặn ghế sai nhóm, nhưng sinh viên không
+      // đọc được (trừ đúng dòng MSSV của chính mình). Xem §2.2 của kế hoạch.
+      eventPools: buildEventPools(),
       updatedAt: Date.now(),
       deviceId: getOrCreateDeviceId(),
     };
@@ -1789,6 +1803,159 @@
     'attendees', 'attendeeids', 'registrations', 'registeredmssv', 'members'
   ]);
 
+  /**
+   * ==========================================================================
+   * BẢNG SỰ KIỆN CÔNG KHAI (`tvts_public/eventBoard`) & HẠN MỨC RIÊNG
+   * ==========================================================================
+   * Chỉ các khoá trong whitelist dưới đây được công bố. Whitelist (chứ không
+   * phải blacklist) là điều kiện để một trường mới thêm vào bản ghi sự kiện —
+   * ví dụ `registration.poolOf` hay `registeredMssvs` — KHÔNG tự động rò ra
+   * nhánh mà ai đăng nhập cũng đọc được.
+   */
+  const PUBLIC_EVENT_BOARD_KEYS = [
+    'title', 'description', 'date', 'timeOfDay', 'startTime', 'endTime',
+    'location', 'workUnits', 'open', 'deadline', 'seats', 'updatedAt'
+  ];
+
+  const EVENT_MSSV_PATTERN = /^[A-Za-z0-9_-]{2,32}$/;
+
+  function eventSeatGroupMap(registration) {
+    const map = registration && typeof registration === 'object' ? registration.poolOf : null;
+    if (!map || typeof map !== 'object') return null;
+    const a = map.old;
+    const b = map.new;
+    if ((a !== 'p' && a !== 'q') || (b !== 'p' && b !== 'q') || a === b) return null;
+    return { old: a, new: b };
+  }
+
+  function isEventRegistrationLive(evt) {
+    if (!evt || typeof evt !== 'object' || !evt.id) return false;
+    const reg = evt.registration;
+    return Boolean(reg && typeof reg === 'object' && reg.enabled === true);
+  }
+
+  /**
+   * `tvts_production_data/eventPools/{eventId}/{MSSV}` = 'p' | 'q'.
+   * Chỉ sinh cho sự kiện ĐANG bật đăng ký và CÓ chia hạn mức — sự kiện
+   * "ai cũng đăng ký được" không cần ánh xạ nào.
+   */
+  function buildEventPools() {
+    const events = readStorageJson(STORAGE_KEYS.EVENTS, []);
+    const students = readStorageJson(STORAGE_KEYS.STUDENTS, []);
+    if (!Array.isArray(events) || !Array.isArray(students) || students.length === 0) return {};
+
+    const pools = {};
+    events.forEach(evt => {
+      if (!isEventRegistrationLive(evt)) return;
+      const reg = evt.registration;
+      if (reg.mode !== 'split') return;
+      const map = eventSeatGroupMap(reg);
+      if (!map) return;
+
+      const node = {};
+      students.forEach(st => {
+        if (!st || typeof st !== 'object') return;
+        const mssv = String(st.studentId || st.id || '').trim();
+        if (!EVENT_MSSV_PATTERN.test(mssv)) return;
+        node[mssv] = st.role === 'old' ? map.old : map.new;
+      });
+      if (Object.keys(node).length > 0) pools[String(evt.id)] = node;
+    });
+    return pools;
+  }
+
+  /**
+   * Bảng sự kiện công khai. Trả về `null` khi không có sự kiện nào đang bật
+   * đăng ký (PATCH null xoá nhánh, đúng ý: bảng rỗng thì trang sinh viên ẩn
+   * hẳn mục sự kiện), hoặc `undefined` khi chưa nạp được js/event_board.js —
+   * khi đó khoá bị bỏ khỏi payload để PATCH không xoá bảng đang chạy.
+   */
+  function buildEventBoard() {
+    const seatPlanner = (typeof window !== 'undefined' && window.EventBoard)
+      ? window.EventBoard
+      : null;
+    if (!seatPlanner || typeof seatPlanner.buildSeatPlan !== 'function') return undefined;
+
+    const events = readStorageJson(STORAGE_KEYS.EVENTS, []);
+    if (!Array.isArray(events)) return null;
+
+    const text = (value, max) => String(value === null || value === undefined ? '' : value)
+      .trim().slice(0, max || 200);
+    const board = {};
+    const now = Date.now();
+
+    events.forEach(evt => {
+      if (!isEventRegistrationLive(evt)) return;
+      const id = String(evt.id);
+      if (!/^[A-Za-z0-9_-]{1,64}$/.test(id)) return;
+      const reg = evt.registration;
+
+      let seats;
+      if (reg.mode === 'split') {
+        const map = eventSeatGroupMap(reg);
+        if (!map) return;
+        const groupSizes = {};
+        groupSizes[map.old] = Number(reg.oldSeats) || 0;
+        groupSizes[map.new] = Number(reg.newSeats) || 0;
+        seats = seatPlanner.buildSeatPlan({ mode: 'split', groupSizes: groupSizes });
+      } else {
+        seats = seatPlanner.buildSeatPlan({ mode: 'any', capacity: Number(reg.capacity) || 0 });
+      }
+      if (!seats || Object.keys(seats).length === 0) return;
+
+      const entry = {
+        title: text(evt.title),
+        description: text(reg.description, 500),
+        date: text(evt.date, 20),
+        timeOfDay: text(evt.timeOfDay, 20) || 'morning',
+        startTime: text(reg.startTime, 5),
+        endTime: text(reg.endTime, 5),
+        location: text(evt.location),
+        workUnits: Number(evt.workUnits) || 0,
+        open: reg.open === true,
+        deadline: Number(reg.deadline) || 0,
+        seats: seats,
+        updatedAt: now
+      };
+      // Khoá nào không nằm trong whitelist thì không tồn tại ở đây — vòng lặp
+      // này là chốt cuối, đỏ ngay nếu ai thêm trường mới mà quên khai báo.
+      Object.keys(entry).forEach(key => {
+        if (PUBLIC_EVENT_BOARD_KEYS.indexOf(key) === -1) delete entry[key];
+      });
+      board[id] = entry;
+    });
+
+    return Object.keys(board).length > 0 ? board : null;
+  }
+
+  /** Lọc bảng sự kiện nhận từ Cloud về đúng whitelist trước khi ghi vào máy. */
+  function sanitizeEventBoard(input) {
+    if (!input || typeof input !== 'object' || Array.isArray(input)) return {};
+    const clean = {};
+    Object.keys(input).forEach(id => {
+      const entry = input[id];
+      if (!entry || typeof entry !== 'object' || Array.isArray(entry)) return;
+      const row = {};
+      PUBLIC_EVENT_BOARD_KEYS.forEach(key => {
+        if (entry[key] === undefined || entry[key] === null) return;
+        if (key === 'seats') {
+          if (typeof entry.seats !== 'object' || Array.isArray(entry.seats)) return;
+          const seats = {};
+          Object.keys(entry.seats).forEach(seatKey => {
+            if (/^[apq][0-9]{1,3}$/.test(seatKey) && entry.seats[seatKey] === true) {
+              seats[seatKey] = true;
+            }
+          });
+          row.seats = seats;
+          return;
+        }
+        row[key] = entry[key];
+      });
+      clean[String(id)] = row;
+    });
+    return clean;
+  }
+
   function publicEventList(input) {
     const list = Array.isArray(input) ? input : [];
     return list.map(item => {
@@ -1833,7 +2000,12 @@
       twoWeekSchedule: publicBranchData(readStorageJson(STORAGE_KEYS.TWO_WEEK_SCHEDULE, null)),
       monthSchedule: publicBranchData(readStorageJson(STORAGE_KEYS.MONTH_SCHEDULE, null)),
       regConfig: publicBranchData(readStorageJson(STORAGE_KEYS.REG_CONFIG, null)),
-      events: publicEventList(readStorageJson(STORAGE_KEYS.EVENTS, [])),
+      // `events` công khai bị NGỪNG công bố: nó mang `assignedStudentIds`
+      // (MSSV của người được phân công) mà trang sinh viên chưa bao giờ đọc.
+      // Gửi null để lần đẩy đầu tiên xoá luôn bản cũ đang nằm trên Cloud
+      // (PATCH chỉ chạm khoá được gửi, nên không gửi là giữ nguyên bản cũ).
+      // Thay thế là `eventBoard` dưới đây: whitelist, không có người tham gia.
+      events: null,
       // Nhánh công khai ai cũng đọc được -> KHÔNG được chứa định danh thiết bị.
       // `allMonths` là bản trùng y hệt của `allMonthSchedules` (cùng đọc một
       // khoá), nên chỉ công bố một bản để giảm một nửa dung lượng.
@@ -1846,6 +2018,13 @@
       updatedAt: Date.now(),
       version: 'public-1.1'
     };
+
+    // Bảng sự kiện cho sinh viên đăng ký. `undefined` (chưa nạp được module sơ
+    // đồ ghế) thì bỏ hẳn khoá để PATCH không xoá bảng đang chạy.
+    const eventBoard = buildEventBoard();
+    if (eventBoard !== undefined) {
+      payload.eventBoard = eventBoard;
+    }
 
     // Cùng nguyên tắc chống xoá nhầm như buildPayload: máy chưa có danh sách
     // thì không gửi khoá directory (PATCH sẽ giữ nguyên bản cũ trên Cloud).
@@ -1986,7 +2165,12 @@
         if (!currentLocal) writeAvailabilityMonthRaw(payload.availabilityMonth);
       }
 
-      if (Array.isArray(payload.events)) writeKey(STORAGE_KEYS.EVENTS, publicEventList(payload.events));
+      // Bảng sự kiện đăng ký trực tuyến. Nhánh `events` cũ KHÔNG còn được ghi
+      // vào máy sinh viên: trang sinh viên chưa bao giờ đọc nó, và một payload
+      // cũ trên Cloud vẫn mang `assignedStudentIds`.
+      if (payload.eventBoard !== undefined) {
+        writeKey(STORAGE_KEYS.EVENT_BOARD, sanitizeEventBoard(payload.eventBoard));
+      }
 
       // Trạng thái đổi ca: chỉ cập nhật yêu cầu đã có, không tạo mới và không
       // bao giờ ghi đè lý do/tên người gửi.
@@ -2900,6 +3084,28 @@
         }
       }
 
+      // Đăng ký sự kiện: lưu BẢN SAO để cán bộ xem/gỡ người. Nguồn sự thật là
+      // `tvts_requests`, nên khoá này không bao giờ đi lên Cloud.
+      if (data && (data.event_regs !== undefined || data.event_seats !== undefined)) {
+        const regsNode = (data.event_regs && typeof data.event_regs === 'object'
+          && !Array.isArray(data.event_regs)) ? data.event_regs : {};
+        const seatsNode = (data.event_seats && typeof data.event_seats === 'object'
+          && !Array.isArray(data.event_seats)) ? data.event_seats : {};
+        const snapshot = {
+          regs: regsNode,
+          seats: seatsNode,
+          fetchedAt: Date.now()
+        };
+        const previous = readStorageJson(STORAGE_KEYS.EVENT_REGS, null);
+        const prevRegs = (previous && typeof previous === 'object') ? (previous.regs || {}) : {};
+        const prevSeats = (previous && typeof previous === 'object') ? (previous.seats || {}) : {};
+        const changed = !previous
+          || stableStringify(prevRegs) !== stableStringify(regsNode)
+          || stableStringify(prevSeats) !== stableStringify(seatsNode);
+        localStorage.setItem(STORAGE_KEYS.EVENT_REGS, JSON.stringify(snapshot));
+        if (changed) touchedKeys.push(STORAGE_KEYS.EVENT_REGS);
+      }
+
       if (data && data.swaps && typeof data.swaps === 'object') {
         const remoteSwaps = Object.keys(data.swaps).map(key =>
           Object.assign({ id: key }, data.swaps[key] || {})
@@ -3548,6 +3754,10 @@
     publicSwapStatus,
     publicBranchData,
     publicEventList,
+    // ---- Đăng ký sự kiện trực tuyến ----
+    buildEventPools,
+    buildEventBoard,
+    sanitizeEventBoard,
     buildPublicPayload,
     applyPublicPayload,
     pushPublicToCloud,

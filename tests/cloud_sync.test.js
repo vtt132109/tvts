@@ -97,6 +97,11 @@ function createMockEnvironment() {
 
   vm.createContext(sandbox);
 
+  // js/event_board.js: buildPublicPayload().eventBoard dùng window.EventBoard
+  // để dựng sơ đồ ghế, nên hai trang và bộ test phải đếm ghế bằng CÙNG một mã.
+  vm.runInContext(
+    fs.readFileSync(path.join(__dirname, '../js/event_board.js'), 'utf8'), sandbox);
+
   // Đọc và chạy js/cloud_sync.js
   const scriptContent = fs.readFileSync(path.join(__dirname, '../js/cloud_sync.js'), 'utf8');
   vm.runInContext(scriptContent, sandbox);
@@ -105,6 +110,7 @@ function createMockEnvironment() {
     window: sandbox.window,
     localStorage: mockLocalStorage,
     CloudSyncManager: sandbox.window.CloudSyncManager,
+    EventBoard: sandbox.window.EventBoard,
     sandbox
   };
 }
@@ -1012,13 +1018,17 @@ console.log('\n▶ [GROUP 9] Dữ Liệu Công Khai Cho Sinh Viên (Không PII):
   };
   env.localStorage.setItem(K.MONTH_SCHEDULE, JSON.stringify(scheduleWithPii));
   env.localStorage.setItem(K.EVENTS, JSON.stringify([
-    { id: 'e1', name: 'Sự kiện tư vấn', phone: '0922333444' }
+    {
+      id: 'e1', title: 'Sự kiện tư vấn', date: '2026-12-05', phone: '0922333444',
+      registration: { enabled: true, mode: 'any', capacity: 3, description: 'Mô tả cho sinh viên' }
+    }
   ]));
 
   const payload = csm.buildPublicPayload();
   const flat = JSON.stringify({
     monthSchedule: payload.monthSchedule,
-    events: payload.events
+    events: payload.events,
+    eventBoard: payload.eventBoard
   });
   assert(flat.indexOf('0909123456') === -1 && flat.indexOf('a@example.com') === -1
     && flat.indexOf('123456789') === -1 && flat.indexOf('0911222333') === -1
@@ -1074,9 +1084,13 @@ console.log('\n▶ [GROUP 9] Dữ Liệu Công Khai Cho Sinh Viên (Không PII):
     '9.31b: Dữ liệu lịch kéo về máy sinh viên cũng phải sạch PII');
   assert(!('role' in member) && JSON.stringify(savedSlot).indexOf('"old"') === -1,
     '9.31c: Dữ liệu lịch kéo về máy sinh viên không còn vai trò');
-  const events = JSON.parse(env.localStorage.getItem(K.EVENTS));
-  assert(events[0].name === 'Họp CTV' && !events[0].email,
-    '9.32: Sự kiện công khai kéo về cũng phải sạch email');
+  // E3: nhánh `events` của payload CŨ không còn được ghi vào máy sinh viên.
+  // Trang sinh viên chưa bao giờ đọc nó, mà bản cũ mang cả email và danh sách
+  // MSSV được phân công. Bảng sự kiện mới đi qua khoá EVENT_BOARD.
+  assert(env.localStorage.getItem(K.EVENTS) === null,
+    '9.32: Nhánh events của payload cũ KHÔNG được ghi vào máy sinh viên');
+  assert(JSON.stringify(env.localStorage._dump()).indexOf('c@example.com') === -1,
+    '9.32b: Email trong nhánh events cũ không lọt vào localStorage máy sinh viên');
 }
 
 {
@@ -3137,9 +3151,10 @@ console.log('\n▶ [GROUP 23] H24 — Nhánh Công Khai Không Lộ Vai Trò:');
   assert(snapshot.length === 2 && snapshot.every(s => !('role' in s)),
     '23.11: Hồ sơ tháng trong kho lưu trữ công khai cũng bị bỏ role');
 
-  assert(payload.events.length === 1 && payload.events[0].title === 'Tư vấn tại trường'
-    && !('assignedStudentIds' in payload.events[0]),
-  '23.12: Sự kiện công khai giữ phần mô tả nhưng bỏ danh sách MSSV tham gia');
+  // E3: nhánh `events` công khai bị NGỪNG công bố hẳn (gửi null để xoá bản cũ
+  // trên Cloud). Thay thế là `eventBoard` — whitelist, không có người tham gia.
+  assert(payload.events === null,
+    '23.12: Nhánh events công khai được gửi null để xoá bản cũ còn mang MSSV tham gia');
   assert(payload.mssvIndex && payload.mssvIndex['99000001'] === true
     && Object.keys(payload.mssvIndex).length === 3,
   '23.13: mssvIndex (Rules dùng để chặn chiếm MSSV lạ) không bị ảnh hưởng');
@@ -3244,6 +3259,182 @@ console.log('\n================================================================'
   assert(JSON.parse(source.localStorage.getItem(K.ALL_MONTHS))['2026-11'].monthSnapshot.students[0].phone === '0900000000',
     '22.3: Lọc nhánh công khai không làm mất dữ liệu hồ sơ gốc');
 }
+
+// ----------------------------------------------------------------------------
+// GROUP 24: ĐĂNG KÝ SỰ KIỆN — BẢNG CÔNG KHAI KHÔNG VAI TRÒ & HẠN MỨC RIÊNG
+// (tasks/event-registration-plan.md bước E3)
+// ----------------------------------------------------------------------------
+console.log('\n▶ [GROUP 24] Bảng Sự Kiện Công Khai & Hạn Mức Riêng:');
+
+{
+  const env = createMockEnvironment();
+  const csm = env.CloudSyncManager;
+  const K = csm.STORAGE_KEYS;
+  csm.saveConfig({ enabled: false, databaseUrl: 'https://pub-db.firebaseio.com' });
+
+  const students = [
+    { id: 's1', studentId: '2299001', fullName: 'Nguyễn Văn A', role: 'old', phone: '0900 000 001' },
+    { id: 's2', studentId: '2299002', fullName: 'Trần Thị B', role: 'new', phone: '0900 000 002' },
+    { id: 's3', studentId: '2299003', fullName: 'Lê Văn C', role: 'new' }
+  ];
+  env.localStorage.setItem(K.STUDENTS, JSON.stringify(students));
+  env.localStorage.setItem(K.EVENTS, JSON.stringify([
+    {
+      id: 'evt_split', title: 'Ngày hội tư vấn Gia Định', date: '2026-12-05',
+      monthKey: '2026-12', timeOfDay: 'morning', workUnits: 1, location: 'Bình Thạnh',
+      note: 'Ghi chú nội bộ của cán bộ',
+      assignedStudentIds: ['2299001'],
+      registeredMssvs: ['2299002'],
+      registration: {
+        enabled: true, open: true, mode: 'split', oldSeats: 2, newSeats: 3,
+        capacity: 5, deadline: 1796000000000, description: 'Mang theo áo Ban',
+        startTime: '07:30', endTime: '11:30', poolOf: { old: 'q', new: 'p' }
+      }
+    },
+    {
+      id: 'evt_any', title: 'Ai cũng đăng ký được', date: '2026-12-09',
+      monthKey: '2026-12', timeOfDay: 'afternoon', workUnits: 1,
+      registration: {
+        enabled: true, open: false, mode: 'any', capacity: 4,
+        deadline: 1796100000000, description: '', startTime: '13:00', endTime: '16:30'
+      }
+    },
+    {
+      id: 'evt_off', title: 'Chưa cho đăng ký', date: '2026-12-12',
+      monthKey: '2026-12', timeOfDay: 'morning', workUnits: 1,
+      assignedStudentIds: ['2299003'],
+      registration: { enabled: false, mode: 'any', capacity: 9 }
+    }
+  ]));
+
+  const pub = csm.buildPublicPayload();
+  const priv = csm.buildPayload();
+
+  assert(pub.eventBoard && Object.keys(pub.eventBoard).sort().join(',') === 'evt_any,evt_split',
+    '24.1: eventBoard chỉ công bố sự kiện ĐANG bật đăng ký');
+
+  const boardKeys = Object.keys(pub.eventBoard.evt_split).sort();
+  assert(boardKeys.join(',') === 'date,deadline,description,endTime,location,open,seats,startTime,timeOfDay,title,updatedAt,workUnits',
+    `24.2: Bản ghi công khai chỉ có khoá trong whitelist (đang có: ${boardKeys.join(',')})`);
+
+  const boardFlat = JSON.stringify(pub.eventBoard);
+  const leaks = ['poolOf', 'oldSeats', 'newSeats', 'registeredMssvs', 'assignedStudentIds',
+    'eventPools', 'note', 'Ghi chú nội bộ', '2299001', '2299002', 'role']
+    .filter(needle => boardFlat.indexOf(needle) !== -1);
+  assert(leaks.length === 0,
+    `24.3: eventBoard không rò hạn mức/vai trò/MSSV. Vi phạm: ${leaks.join(', ')}`);
+  assert(boardFlat.indexOf('Cũ') === -1 && boardFlat.indexOf('Mới') === -1
+    && boardFlat.toLowerCase().indexOf('tập sự') === -1,
+  '24.4: eventBoard không chứa chữ nào nói về phân loại cộng tác viên (H24)');
+
+  const seats = pub.eventBoard.evt_split.seats;
+  assert(Object.keys(seats).filter(k => k[0] === 'q').length === 2
+    && Object.keys(seats).filter(k => k[0] === 'p').length === 3
+    && Object.keys(seats).every(k => /^[apq][0-9]{1,3}$/.test(k)),
+  '24.5: seats dùng mã ghế mờ p/q đúng số lượng, khớp .validate của Rules');
+  assert(Object.keys(pub.eventBoard.evt_any.seats).join(',') === 'a0,a1,a2,a3',
+    '24.6: Sự kiện "ai cũng đăng ký được" dùng một nhóm ghế chung a*');
+  assert(pub.eventBoard.evt_any.open === false && pub.eventBoard.evt_split.open === true,
+    '24.7: Cờ open lên nhánh công khai để Rules tự chặn ghi khi cán bộ tắt đăng ký');
+  assert(pub.eventBoard.evt_split.deadline === 1796000000000,
+    '24.8: deadline là số ms epoch (Rules so với giờ máy chủ)');
+
+  assert(pub.events === null,
+    '24.9: Nhánh events công khai gửi null (xoá bản cũ còn mang MSSV tham gia)');
+
+  assert(priv.eventPools && Object.keys(priv.eventPools).join(',') === 'evt_split',
+    '24.10: eventPools riêng tư CHỈ sinh cho sự kiện đang bật và có chia hạn mức');
+  assert(priv.eventPools.evt_split['2299001'] === 'q'
+    && priv.eventPools.evt_split['2299002'] === 'p'
+    && priv.eventPools.evt_split['2299003'] === 'p',
+  '24.11: eventPools ánh xạ đúng theo poolOf của sự kiện');
+  assert(Object.values(priv.eventPools.evt_split).every(v => v === 'p' || v === 'q'),
+    '24.12: Giá trị eventPools chỉ là mã ghế mờ p/q');
+  assert(JSON.stringify(pub).indexOf('eventPools') === -1,
+    '24.13: eventPools KHÔNG bao giờ lọt sang nhánh công khai');
+
+  // Dữ liệu riêng của cán bộ phải nguyên vẹn.
+  const localEvents = JSON.parse(env.localStorage.getItem(K.EVENTS));
+  assert(localEvents[0].registration.poolOf.old === 'q'
+    && localEvents[0].registeredMssvs.length === 1
+    && localEvents[0].note === 'Ghi chú nội bộ của cán bộ',
+  '24.14: Đóng gói công khai không làm mất dữ liệu sự kiện trên máy cán bộ');
+}
+
+{
+  // Máy sinh viên nhận bảng sự kiện: ghi vào khoá riêng, lọc lại whitelist.
+  const env = createMockEnvironment();
+  const csm = env.CloudSyncManager;
+  const K = csm.STORAGE_KEYS;
+  csm.saveConfig({ enabled: false, databaseUrl: 'https://pub-db.firebaseio.com' });
+
+  const res = csm.applyPublicPayload({
+    eventBoard: {
+      evt_1: {
+        title: 'Ngày hội tư vấn', date: '2026-12-05', open: true, deadline: 1796000000000,
+        seats: { a0: true, a1: true, 'ghe-la': true, a2: false },
+        // Những khoá dưới đây KHÔNG được ghi vào máy sinh viên dù Cloud có gửi.
+        poolOf: { old: 'p', new: 'q' }, oldSeats: 2, newSeats: 3,
+        registeredMssvs: ['2299001'], role: 'old'
+      }
+    },
+    // Payload CŨ còn trên Cloud vẫn mang events + assignedStudentIds.
+    events: [{ id: 'evt_1', title: 'Bản cũ', assignedStudentIds: ['2299001'] }]
+  });
+  assert(res.success === true, '24.15: applyPublicPayload nhận eventBoard');
+
+  const board = JSON.parse(env.localStorage.getItem(K.EVENT_BOARD));
+  assert(board.evt_1 && Object.keys(board.evt_1).sort().join(',') === 'date,deadline,open,seats,title',
+    `24.16: Máy sinh viên chỉ lưu khoá whitelist (đang có: ${Object.keys(board.evt_1).join(',')})`);
+  assert(Object.keys(board.evt_1.seats).join(',') === 'a0,a1',
+    '24.17: Khoá ghế lạ và ghế không phải true bị loại khỏi sơ đồ');
+  assert(env.localStorage.getItem(K.EVENTS) === null,
+    '24.18: Nhánh events công khai KHÔNG còn được ghi vào máy sinh viên');
+  const flatLocal = JSON.stringify(env.localStorage._dump());
+  assert(flatLocal.indexOf('poolOf') === -1 && flatLocal.indexOf('assignedStudentIds') === -1
+    && flatLocal.indexOf('oldSeats') === -1,
+  '24.19: localStorage máy sinh viên không chứa hạn mức/vai trò/người tham gia');
+}
+
+{
+  // Cán bộ tải yêu cầu: danh sách đăng ký được lưu vào khoá riêng, KHÔNG đẩy lên.
+  const env = createMockEnvironment();
+  const csm = env.CloudSyncManager;
+  const K = csm.STORAGE_KEYS;
+  csm.saveConfig({ enabled: false, databaseUrl: 'https://pub-db.firebaseio.com' });
+
+  const res = csm.applyRequestsPayload({
+    event_regs: {
+      evt_1: {
+        2299001: { seat: 'p0', uid: 'uid-1', at: 1796000000000, fullName: 'Nguyễn Văn A' }
+      }
+    },
+    event_seats: { evt_1: { p0: 'uid-1' } }
+  });
+  assert(res.success === true && res.keys.indexOf(K.EVENT_REGS) !== -1,
+    '24.20: applyRequestsPayload ghi khoá EVENT_REGS');
+  const snapshot = JSON.parse(env.localStorage.getItem(K.EVENT_REGS));
+  assert(snapshot.regs.evt_1['2299001'].seat === 'p0'
+    && snapshot.seats.evt_1.p0 === 'uid-1' && snapshot.fetchedAt > 0,
+  '24.21: Bản sao đăng ký giữ đủ ghế + MSSV + mốc tải cho cán bộ xem/gỡ');
+
+  // Lần tải thứ hai y hệt thì không báo "đã đổi".
+  const again = csm.applyRequestsPayload({
+    event_regs: { evt_1: { 2299001: { seat: 'p0', uid: 'uid-1', at: 1796000000000, fullName: 'Nguyễn Văn A' } } },
+    event_seats: { evt_1: { p0: 'uid-1' } }
+  });
+  assert(again.keys.indexOf(K.EVENT_REGS) === -1,
+    '24.22: Dữ liệu không đổi thì không phát sinh sự kiện data-changed');
+
+  // Và khoá này tuyệt đối không được đi lên Cloud.
+  const bodyPrivate = JSON.stringify(csm.buildPayload());
+  const bodyPublic = JSON.stringify(csm.buildPublicPayload());
+  assert(bodyPrivate.indexOf('ts_event_registrations_v1') === -1
+    && bodyPrivate.indexOf('event_regs') === -1
+    && bodyPublic.indexOf('event_regs') === -1,
+  '24.23: EVENT_REGS không có trong buildPayload lẫn buildPublicPayload (nguồn sự thật là tvts_requests)');
+}
+
 console.log(`📊 TỔNG KẾT KIỂM THỬ: ${passedTests}/${totalTests} TESTS ĐẠT CHUẨN (${Math.round((passedTests / totalTests) * 100)}%)`);
 console.log('================================================================\n');
 
