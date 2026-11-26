@@ -2536,6 +2536,38 @@
     return 'balanced';
   }
 
+  /**
+   * ƯU TIÊN NHÓM của tháng — trục cấu hình ĐỘC LẬP với chế độ xếp lịch.
+   *   'balance' (mặc định) — Cân bằng: chia đều số ca cho mọi người, tỉ lệ
+   *                          Cũ/Mới tự tỉ lệ theo quy mô mỗi nhóm.
+   *   'new'               — Ưu tiên người Mới.
+   *   'old'               — Ưu tiên người Cũ.
+   * Ngữ nghĩa đầy đủ (chống đói ca là luật cao nhất, trần "suất công bằng + 1")
+   * nằm ở js/scheduler.js — makeFairnessScorer.
+   *
+   * DI TRÚ DỮ LIỆU CŨ: bản ghi tháng cũ chỉ có `schedulingMode`. Tháng từng
+   * chọn 'new-first' được hiểu là đang ưu tiên người Mới; 'any-role',
+   * 'balanced', 'random' và bản ghi thiếu trường đều về 'balance'. Nhờ vậy ô
+   * chọn mới hiện đúng ý định cũ mà không đổi lịch đã xếp.
+   */
+  function normalizeGroupPriority(value, schedulingMode) {
+    if (value === 'new' || value === 'old' || value === 'balance') return value;
+    return schedulingMode === 'new-first' ? 'new' : 'balance';
+  }
+
+  /**
+   * Ưu tiên nhóm chỉ có tác dụng ở chế độ "Không phân biệt Cũ/Mới" (cả 1 và 2
+   * người/ca). Ba chế độ còn lại tự quyết định tỉ lệ Cũ/Mới nên ô chọn bị ẩn:
+   *   - 'balanced' (2 người/ca = 1 Mới + 1 Cũ): mỗi ca đã cố định đúng 1 người
+   *     mỗi nhóm -> tỉ lệ luôn 50/50, ưu tiên nhóm không đổi được gì.
+   *   - 'new-first': bản thân nó ĐÃ là một luật ưu tiên (dành mỗi người Mới
+   *     đúng 1 ca/tháng rồi nhường phần còn lại cho người Cũ).
+   *   - 'random': phải thật sự ngẫu nhiên.
+   */
+  function groupPriorityApplies(config) {
+    return !!config && config.schedulingMode === 'any-role';
+  }
+
   function getMonthCapacity(month, year, schedule) {
     const m = parseInt(month, 10) || state.currentMonth || 10;
     const y = parseInt(year, 10) || state.currentYear || 2026;
@@ -2543,9 +2575,11 @@
     const map = readShiftCapacityMap();
     const stored = map[key];
     if (stored && typeof stored === 'object') {
+      const schedulingMode = normalizeSchedulingMode(stored.schedulingMode, stored.peoplePerShift);
       return {
         peoplePerShift: stored.peoplePerShift === 1 ? 1 : 2,
-        schedulingMode: normalizeSchedulingMode(stored.schedulingMode, stored.peoplePerShift)
+        schedulingMode,
+        groupPriority: normalizeGroupPriority(stored.groupPriority, stored.schedulingMode)
       };
     }
 
@@ -2568,10 +2602,14 @@
       const slots = sched.weeks.flatMap(w => Object.values((w && w.scheduleTable) || {}));
       if (slots.length > 0) {
         const hasSingle = slots.some(s => s && s.capacity === 1);
-        return { peoplePerShift: hasSingle ? 1 : 2, schedulingMode: hasSingle ? 'any-role' : 'balanced' };
+        return {
+          peoplePerShift: hasSingle ? 1 : 2,
+          schedulingMode: hasSingle ? 'any-role' : 'balanced',
+          groupPriority: 'balance'
+        };
       }
     }
-    return { peoplePerShift: 2, schedulingMode: 'balanced' };
+    return { peoplePerShift: 2, schedulingMode: 'balanced', groupPriority: 'balance' };
   }
 
   /** Lưu cấu hình số người/ca của tháng và phát auto-push (nếu Cloud bật). */
@@ -2581,9 +2619,14 @@
     const key = `${y}-${String(m).padStart(2, '0')}`;
     const map = readShiftCapacityMap();
     const schedulingMode = (config && config.schedulingMode) || (map[key] && map[key].schedulingMode);
+    const previous = (map[key] && typeof map[key] === 'object') ? map[key] : null;
+    const rawPriority = (config && config.groupPriority) || (previous && previous.groupPriority);
     map[key] = {
       peoplePerShift: config && config.peoplePerShift === 1 ? 1 : 2,
-      schedulingMode: normalizeSchedulingMode(schedulingMode, config && config.peoplePerShift)
+      schedulingMode: normalizeSchedulingMode(schedulingMode, config && config.peoplePerShift),
+      // Giữ nguyên ưu tiên nhóm khi chỉ đổi 1/2 người/ca; bản ghi cũ chưa có
+      // trường này thì suy ra từ chế độ đang lưu (xem normalizeGroupPriority).
+      groupPriority: normalizeGroupPriority(rawPriority, previous && previous.schedulingMode)
     };
     try {
       localStorage.setItem(STORAGE_KEYS.SHIFT_CAPACITY, JSON.stringify(map));
@@ -2828,6 +2871,11 @@ function runFullSchedule() {
         peoplePerShift: capacityConfig.peoplePerShift,
         anyRole: capacityConfig.peoplePerShift === 1 || capacityConfig.schedulingMode === 'any-role',
         schedulingMode: capacityConfig.schedulingMode,
+        // Ưu tiên nhóm chỉ gửi xuống khi nó thật sự có tác dụng; các chế độ
+        // khác luôn xếp theo 'balance' (xem groupPriorityApplies).
+        groupPriority: groupPriorityApplies(capacityConfig)
+          ? capacityConfig.groupPriority
+          : 'balance',
         manualSlots: getManualSlotBucket(readManualSlotMap(), curM, curY)
       })
       : null;
@@ -2970,6 +3018,15 @@ function runFullSchedule() {
         newFirstOption.disabled = cfg.peoplePerShift !== 1;
       }
     }
+    // Ô "Ưu tiên nhóm": chỉ hiện khi nó thật sự đổi được kết quả.
+    const prioritySelect = document.getElementById('admin-group-priority');
+    const priorityBox = document.getElementById('admin-group-priority-group');
+    const applies = groupPriorityApplies(cfg);
+    if (prioritySelect) {
+      prioritySelect.value = cfg.groupPriority;
+      prioritySelect.disabled = !applies;
+    }
+    if (priorityBox) priorityBox.hidden = !applies;
     [1, 2].forEach(value => {
       const btn = document.getElementById(`btn-month-capacity-${value}`);
       if (!btn) return;
@@ -3549,6 +3606,15 @@ async function switchAdminMonth(targetMonth, targetYear, autoBackup = true) {
       });
       updateShiftCapacityButtonLabel();
       showToast('Đã lưu chế độ cho tháng này. Bấm Tự động phân bổ lịch để áp dụng.', 'info');
+    });
+
+    document.getElementById('admin-group-priority')?.addEventListener('change', (e) => {
+      const cfg = getMonthCapacity(state.currentMonth, state.currentYear);
+      saveMonthCapacity(state.currentMonth, state.currentYear, {
+        ...cfg, groupPriority: e.target.value
+      });
+      updateShiftCapacityButtonLabel();
+      showToast('Đã lưu ưu tiên nhóm cho tháng này. Bấm Tự động phân bổ lịch để áp dụng.', 'info');
     });
 
 
@@ -7976,6 +8042,9 @@ async function handleDeleteEvent(id) {
     getMonthCoverage,
     saveMonthCapacity,
     setMonthCapacityQuick,
+    normalizeGroupPriority,
+    groupPriorityApplies,
+    updateShiftCapacityButtonLabel,
     // Dùng cho kiểm thử giao diện: dựng lại lưới tháng / lưới tuần.
     renderMasterMonthGrid,
     renderTimetable,

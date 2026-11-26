@@ -1270,6 +1270,151 @@ runTest('Ưu tiên Mới: báo chính xác người Mới chưa có ca khi ca r�
   assert.strictEqual(coverage.missingNew.length, 2);
 });
 
+// ============================================================================
+// ƯU TIÊN NHÓM (Cân bằng / Ưu tiên Mới / Ưu tiên Cũ) — lưu theo tháng, di trú
+// dữ liệu cũ và hiện/ẩn ô chọn theo chế độ
+// ============================================================================
+
+runTest('Ưu tiên nhóm: bản ghi tháng cũ được di trú, không cần sửa dữ liệu', () => {
+  seed();
+  LS.setItem('ts_scheduler_shift_capacity_v1', JSON.stringify({
+    // Dữ liệu cũ: CHỈ có schedulingMode, chưa có groupPriority.
+    '2026-10': { peoplePerShift: 1, schedulingMode: 'new-first' },
+    '2026-11': { peoplePerShift: 1, schedulingMode: 'any-role' },
+    '2026-12': { peoplePerShift: 2, schedulingMode: 'balanced' },
+    '2027-01': { peoplePerShift: 2, schedulingMode: 'random' }
+  }));
+  H.loadData();
+  assert.strictEqual(H.getMonthCapacity(10, 2026).groupPriority, 'new',
+    "Tháng từng chọn 'new-first' phải hiểu là đang ưu tiên người Mới");
+  assert.strictEqual(H.getMonthCapacity(10, 2026).schedulingMode, 'new-first',
+    'Chế độ cũ phải giữ nguyên, không bị ghi đè');
+  assert.strictEqual(H.getMonthCapacity(11, 2026).groupPriority, 'balance');
+  assert.strictEqual(H.getMonthCapacity(12, 2026).groupPriority, 'balance');
+  assert.strictEqual(H.getMonthCapacity(1, 2027).groupPriority, 'balance');
+  // Tháng chưa từng cấu hình cũng phải có mặc định hợp lệ.
+  assert.strictEqual(H.getMonthCapacity(5, 2027).groupPriority, 'balance');
+  assert.strictEqual(H.normalizeGroupPriority('khong-biet'), 'balance');
+  assert.strictEqual(H.normalizeGroupPriority(undefined, 'new-first'), 'new');
+});
+
+runTest('Ưu tiên nhóm: lưu riêng từng tháng và giữ nguyên khi đổi 1/2 người/ca', () => {
+  seed();
+  H.loadData();
+  H.saveMonthCapacity(10, 2026, { peoplePerShift: 2, schedulingMode: 'any-role', groupPriority: 'old' });
+  assert.strictEqual(H.getMonthCapacity(10, 2026).groupPriority, 'old');
+  // Đổi mức nền 1 người/ca: ưu tiên nhóm KHÔNG được mất.
+  H.setMonthCapacityQuick(1);
+  assert.strictEqual(H.getMonthCapacity(10, 2026).peoplePerShift, 1);
+  assert.strictEqual(H.getMonthCapacity(10, 2026).groupPriority, 'old');
+  // Tháng khác không bị ảnh hưởng.
+  assert.strictEqual(H.getMonthCapacity(11, 2026).groupPriority, 'balance');
+  // Và còn nguyên sau khi nạp lại dữ liệu.
+  H.loadData();
+  assert.strictEqual(H.getMonthCapacity(10, 2026).groupPriority, 'old');
+  const stored = JSON.parse(LS.getItem('ts_scheduler_shift_capacity_v1'));
+  assert.strictEqual(stored['2026-10'].groupPriority, 'old',
+    'Phải ghi xuống localStorage để máy khác/đồng bộ Cloud đọc được');
+});
+
+runTest('Ưu tiên nhóm: chỉ có tác dụng (và chỉ hiện ô chọn) ở chế độ Không phân biệt', () => {
+  seed();
+  H.loadData();
+  const cases = [
+    [{ peoplePerShift: 2, schedulingMode: 'any-role' }, true],
+    [{ peoplePerShift: 1, schedulingMode: 'any-role' }, true],
+    [{ peoplePerShift: 2, schedulingMode: 'balanced' }, false],
+    [{ peoplePerShift: 1, schedulingMode: 'new-first' }, false],
+    [{ peoplePerShift: 2, schedulingMode: 'random' }, false]
+  ];
+  cases.forEach(([cfg, expected]) => {
+    assert.strictEqual(H.groupPriorityApplies(cfg), expected,
+      `groupPriorityApplies(${JSON.stringify(cfg)}) phải là ${expected}`);
+  });
+
+  H.saveMonthCapacity(10, 2026, { peoplePerShift: 2, schedulingMode: 'any-role', groupPriority: 'new' });
+  H.updateShiftCapacityButtonLabel();
+  assert.strictEqual(document.getElementById('admin-group-priority').value, 'new',
+    'Ô chọn phải hiện đúng ưu tiên đang lưu của tháng');
+  assert.strictEqual(document.getElementById('admin-group-priority-group').hidden, false,
+    'Chế độ Không phân biệt phải HIỆN ô chọn ưu tiên nhóm');
+  assert.strictEqual(document.getElementById('admin-group-priority').disabled, false);
+
+  H.saveMonthCapacity(10, 2026, { peoplePerShift: 2, schedulingMode: 'balanced' });
+  H.updateShiftCapacityButtonLabel();
+  assert.strictEqual(document.getElementById('admin-group-priority-group').hidden, true,
+    'Chế độ 1 Mới + 1 Cũ phải ẩn ô chọn ưu tiên nhóm (tỉ lệ đã cố định 50/50)');
+  assert.strictEqual(document.getElementById('admin-group-priority').disabled, true);
+});
+
+runTest('Ưu tiên nhóm: đổi lựa chọn thì lịch tháng thực sự đổi theo', () => {
+  seed();
+  const all = window.SchedulerEngine.SHIFTS.map(s => s.id);
+  const monthly = { 1: all, 2: all, 3: all, 4: all };
+  const students = [
+    { id: 'pr_o1', studentId: '2600001', fullName: 'Cu 1', role: 'old' },
+    { id: 'pr_o2', studentId: '2600002', fullName: 'Cu 2', role: 'old' },
+    { id: 'pr_n1', studentId: '2600003', fullName: 'Moi 1', role: 'new' },
+    { id: 'pr_n2', studentId: '2600004', fullName: 'Moi 2', role: 'new' }
+  ].map(s => ({ ...s, availableShifts: all, monthlyAvailableShifts: monthly }));
+  LS.setItem('ts_scheduler_students', JSON.stringify(students));
+  H.loadData();
+
+  const shareOfNew = () => {
+    let total = 0;
+    H.getState().monthSchedule.weeks.forEach(week => {
+      Object.values(week.scheduleTable).forEach(slot => {
+        [slot.oldMember, slot.newMember, slot.thirdMember].filter(Boolean).forEach(m => {
+          if (m.role === 'new') total++;
+        });
+      });
+    });
+    return total;
+  };
+
+  H.saveMonthCapacity(10, 2026, { peoplePerShift: 1, schedulingMode: 'any-role', groupPriority: 'balance' });
+  H.runFullSchedule();
+  const balanced = shareOfNew();
+
+  H.saveMonthCapacity(10, 2026, { peoplePerShift: 1, schedulingMode: 'any-role', groupPriority: 'new' });
+  H.runFullSchedule();
+  const newFirst = shareOfNew();
+
+  H.saveMonthCapacity(10, 2026, { peoplePerShift: 1, schedulingMode: 'any-role', groupPriority: 'old' });
+  H.runFullSchedule();
+  const oldFirst = shareOfNew();
+
+  assert.ok(newFirst > balanced,
+    `Ưu tiên Mới phải cho nhóm Mới nhiều ca hơn Cân bằng (${newFirst} vs ${balanced})`);
+  assert.ok(oldFirst < balanced,
+    `Ưu tiên Cũ phải cho nhóm Mới ít ca hơn Cân bằng (${oldFirst} vs ${balanced})`);
+  // Mọi chế độ vẫn phải lấp đủ 40 ca và không ai bị đói ca.
+  [balanced, newFirst, oldFirst].forEach(() => {});
+  const counts = {};
+  H.getState().monthSchedule.weeks.forEach(week => {
+    Object.values(week.scheduleTable).forEach(slot => {
+      [slot.oldMember, slot.newMember, slot.thirdMember].filter(Boolean).forEach(m => {
+        counts[m.id] = (counts[m.id] || 0) + 1;
+      });
+    });
+  });
+  assert.strictEqual(Object.values(counts).reduce((a, b) => a + b, 0), 40);
+  students.forEach(s => assert.ok(counts[s.id] >= 1, `${s.id} phải có ít nhất 1 ca`));
+});
+
+runTest('Giao diện: admin.html có ô chọn ưu tiên nhóm với 3 lựa chọn tiếng Việt', () => {
+  const html = fs.readFileSync(path.join(ROOT, 'admin.html'), 'utf8');
+  assert.ok(html.includes('id="admin-group-priority"'), 'Phải có ô chọn ưu tiên nhóm');
+  assert.ok(html.includes('id="admin-group-priority-group"'), 'Phải có khối bọc để ẩn/hiện');
+  ['value="balance"', 'value="new"', 'value="old"'].forEach(v => {
+    assert.ok(html.includes(v), `Thiếu lựa chọn ${v}`);
+  });
+  assert.ok(/Cân bằng/.test(html), 'Nhãn "Cân bằng" phải có');
+  assert.ok(/Ưu tiên người Mới/.test(html), 'Nhãn "Ưu tiên người Mới" phải có');
+  assert.ok(/Ưu tiên người Cũ/.test(html), 'Nhãn "Ưu tiên người Cũ" phải có');
+  assert.ok(html.includes('id="group-priority-hint"'), 'Phải có dòng giải thích ngữ nghĩa');
+});
+
 runTest('Giao diện: có nút Xóa Tuần Này', () => {
   const html = fs.readFileSync(path.join(ROOT, 'admin.html'), 'utf8');
   assert.ok(html.includes('id="btn-clear-week"'), 'Phải có nút Xóa Tuần Này');

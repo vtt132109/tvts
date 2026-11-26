@@ -36,7 +36,8 @@ const suites = [
   { name: 'Nhập CSV, Trùng MSSV & Cảnh Báo Vai Trò (CSV Import Validation)', script: 'csv_import.test.js' },
   { name: 'Cổng Sinh Viên: Năm Tuần 4, Lịch Tháng Trước & A11y Modal (Portal Bug Guards)', script: 'student_portal_bugs.test.js' },
   { name: 'Hồi Quy: Chống Tái Phát Các Bug Đã Sửa (Regression Guard)', script: 'regression_guard.test.js' },
-  { name: 'Danh Sách File Deploy Khớp Thẻ Script & Stylesheet (Deploy Manifest Guard)', script: 'deploy_manifest.test.js' }
+  { name: 'Danh Sách File Deploy Khớp Thẻ Script & Stylesheet (Deploy Manifest Guard)', script: 'deploy_manifest.test.js' },
+  { name: 'Hợp Đồng Giao Diện & Ratchet Ngân Sách UI (UI Contract Guard)', script: 'ui_contract.test.js' }
 ];
 
 console.log('╔══════════════════════════════════════════════════════════════════╗');

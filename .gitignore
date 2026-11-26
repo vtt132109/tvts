@@ -58,3 +58,6 @@ full-stack-preset/
 
 # === BẢN XEM TRƯỚC THIẾT KẾ (chỉ dùng cục bộ, không đưa lên kho) ===
 design-preview/
+
+# Worktree tạm của các agent
+.claude/worktrees/

@@ -6799,6 +6799,134 @@ input[type="checkbox"]:checked {
   }
 }
 
+/* =====================================================================
+ * M6 — LƯỚI PHÂN CÔNG CỦA ADMIN TRÊN ĐIỆN THOẠI VÀ TABLET (≤1023.98px)
+ * =====================================================================
+ * LỖI ĐANG SỬA (bước 1.1): khối khoá 768px ngay phía trên ẩn MỌI
+ * `.timetable-wrapper` để cổng sinh viên dùng agenda thay cho bảng 1000px.
+ * Nhưng admin.html:833 gắn đúng class ấy cho #admin-single-week-wrapper, mà
+ * trang quản trị KHÔNG có agenda thay thế — nên ở 390px bảng phân công biến
+ * mất hoàn toàn (display:none, lưới 0x0 dù vẫn còn đủ 18 phần tử con).
+ *
+ * Dải 769–1023px cũng phải xử lý: khối khoá không chạm tới nó, còn bố cục
+ * desktop thì chưa vừa — `.timetable-grid` có min-width 1000–1060px, và ở chế
+ * độ "Cuộn Ngang" mỗi `.master-week-section` rộng cứng 1180px.
+ *
+ * KHÔNG dùng `!important`: mọi selector dưới đây đều mang một id
+ * (#admin-dashboard-container / #admin-master-month-container /
+ * #admin-master-month-wrapper) nên đã thắng quy tắc gốc về độ ưu tiên. Khối
+ * khoá phía trên KHÔNG bị sửa một ký tự nào, và vì mọi selector đều có id của
+ * trang quản trị nên cổng sinh viên không bị chạm tới.
+ * ===================================================================== */
+@media screen and (max-width: 1023.98px) {
+  /* 1. Hiện lại khung lưới, nhưng CHỈ của trang quản trị. Giữ nguyên
+     `overflow-x: auto` của quy tắc gốc làm lưới an toàn: lưới nào chưa được
+     xếp lại thì cuộn TRONG khung, không làm tràn cả trang. */
+  #admin-dashboard-container .timetable-wrapper {
+    display: block;
+  }
+
+  /* Chỉ wrapper này được gỡ khung cuộn, vì lưới của nó được xếp lại ngay bên dưới. */
+  #admin-single-week-wrapper {
+    overflow: visible;
+  }
+
+  /* 2. Lưới 6 cột thành danh sách 1 cột, cho CẢ "từng tuần" lẫn "toàn cảnh
+     tháng". Thứ tự hiển thị trùng thứ tự DOM nên thứ tự focus không đổi. */
+  #admin-timetable-grid,
+  #admin-master-month-container .timetable-grid {
+    grid-template-columns: 1fr;
+    min-width: 0;
+    gap: 8px;
+    background: transparent;
+    border: none;
+    border-radius: 0;
+  }
+
+  /* Hàng tiêu đề ngày và ô góc "Ca / Ngày" vô nghĩa khi xếp dọc: tên ngày đã
+     nằm sẵn trong .shift-slot-header của từng thẻ ca. */
+  #admin-timetable-grid .grid-header,
+  #admin-master-month-container .timetable-grid .grid-header {
+    display: none;
+  }
+
+  /* Ô "Sáng / Chiều" thành dải phân đoạn cao 44px: "Sáng · 07:30 - 11:30". */
+  #admin-timetable-grid .period-cell,
+  #admin-master-month-container .timetable-grid .period-cell {
+    flex-direction: row;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 0.4rem;
+    min-height: 44px;
+    padding: 0 0.85rem;
+    text-align: left;
+    background: var(--bg-subtle);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-sm);
+  }
+
+  #admin-timetable-grid .period-cell .period-name::after,
+  #admin-master-month-container .timetable-grid .period-cell .period-name::after {
+    content: ' ·';
+    color: var(--text-muted);
+  }
+
+  /* Mỗi ca thành một thẻ đọc được bằng một ngón tay. */
+  #admin-timetable-grid .shift-duty-slot,
+  #admin-master-month-container .timetable-grid .shift-duty-slot {
+    min-height: 0;
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-md);
+  }
+
+  /* Nút đổi người vốn chỉ 25x24px. Trên desktop dùng chuột thì tạm được,
+     nhưng lưới này giờ mới xuất hiện trên điện thoại, nên nếu để nguyên là
+     ta vừa mở ra 18 điểm chạm dưới 44px — thêm lỗi mới thay vì sửa lỗi cũ. */
+  #admin-dashboard-container .duty-change-btn {
+    min-width: 44px;
+    min-height: 44px;
+    flex: 0 0 auto;
+  }
+
+  /* 3. Toàn cảnh tháng luôn xếp dọc trong cả dải. Chọn kiểu cuộn không còn
+     nghĩa lý khi đã xếp dọc, và 4 khối rộng 1180px thì người dùng tablet vẫn
+     phải kéo ngang. Cách ghi đè giống hệt khối in ở css/style.css:6023-6046:
+     phải ghi đè cả `flex`, vì đặt `width` không có tác dụng với flex-basis. */
+  #admin-master-month-container.layout-horizontal {
+    flex-direction: column;
+    align-items: stretch;
+    overflow-x: visible;
+    cursor: default;
+    user-select: auto;
+  }
+
+  #admin-master-month-container.layout-horizontal .master-week-section,
+  #admin-master-month-container.layout-vertical .master-week-section {
+    flex: 0 0 auto;
+    min-width: 0;
+    max-width: none;
+    width: 100%;
+  }
+
+  #admin-master-month-container .master-week-section {
+    padding: 0.85rem;
+  }
+
+  #admin-master-month-wrapper #master-layout-toggle,
+  #admin-master-month-wrapper .master-arrow-btns,
+  #admin-master-month-wrapper #btn-master-scroll-left,
+  #admin-master-month-wrapper #btn-master-scroll-right,
+  #admin-master-month-wrapper .master-scroll-hint {
+    display: none;
+  }
+
+  /* Còn lại một hàng chip "nhảy tuần", cho xuống dòng khi hẹp. */
+  #admin-master-month-wrapper #master-nav-chips {
+    flex-wrap: wrap;
+    gap: 0.4rem;
+  }
+}
+
 /* ==========================================================================
    #12 — LỊCH SỬ CA TRỰC CÁ NHÂN (nhiều tháng)
    ========================================================================== */
@@ -7325,4 +7453,103 @@ input[type="checkbox"]:checked {
 
 [data-theme="dark"] .admin-blank-month-notice strong {
   color: #a5b4fc;
+}
+/* ==========================================================================
+   08 — KHỐI IN MỚI (luôn nằm CUỐI FILE, xem §3.2 mục 08 của kế hoạch)
+   --------------------------------------------------------------------------
+   Phải ở cuối vì phần lớn quy tắc in CŨ dùng !important nên không bị đè, còn
+   quy tắc mới thì phải thắng cả các thành phần mới thêm sau này.
+
+   BƯỚC 1.2 — TRUNG HOÀ MÀU VAI TRÒ KHI IN LỊCH QUẢN TRỊ
+   Ở chế độ ca 2 người, `oldMember` LUÔN là người Chính Thức và `newMember` là
+   Tập Sự (js/scheduler.js:834-835); template gắn `role-old`/`role-new` cho
+   đúng hai vị trí ấy (js/admin.js:4686,4691). CSS tô hai vị trí hai màu khác
+   nhau (nền #f5f3ff / #ecfdf5, viền #c7d2fe / #a7f3d0, chữ #4338ca / #047857,
+   cùng bản vá chế độ tối ở dòng ~2636-2696). Quy tắc in duy nhất về vai trò
+   (dòng 5-7) chỉ ẩn NHÃN CHỮ `.student-role-badge`, nên tờ lịch phát cho sinh
+   viên vẫn lộ ai là Chính Thức, ai là Tập Sự — qua màu. Màu CHỮ và màu VIỀN
+   còn in ra kể cả khi người dùng tắt "Đồ hoạ nền".
+
+   Vì sao phải liệt kê đủ từng selector `[data-theme="dark"] …`: bản vá chế độ
+   tối dùng `!important` ở độ ưu tiên (0,3,0) và (0,4,0). Khi hai bên cùng
+   `!important` thì độ ưu tiên quyết định, nên một quy tắc (0,2,0) KHÔNG thắng
+   được, dù đứng sau. Ở đây mỗi selector tối được viết lại đúng cùng độ ưu tiên
+   rồi đặt sau, nên thắng. Cố ý không dùng `:is()`: trình duyệt cũ không hiểu
+   sẽ bỏ NGUYÊN cả danh sách selector, và thứ bị bỏ ở đây là một biện pháp bảo
+   vệ quyền riêng tư.
+   ========================================================================== */
+@media print {
+  /* Chế độ tối khai báo `color-scheme: dark` trên <html> (dòng ~94), nên nền
+     mặc định của khổ giấy cũng bị tô đen — in ra là một trang đen kịt. Trả về
+     `light` và tô trắng tận gốc <html>, vì `body` trong suốt chỉ để lộ nền của
+     <html> chứ không làm nó trắng. */
+  [data-theme="dark"] {
+    color-scheme: light !important;
+    background: #ffffff !important;
+    color: #000000 !important;
+  }
+
+  /* Lưới an toàn cho chế độ tối: trên giấy trắng, chữ sáng gần như vô hình.
+     KHÔNG ép `border-color`, để viền vốn trong suốt không bỗng hiện ra. */
+  [data-theme="dark"] body {
+    background: #ffffff !important;
+    color: #000000 !important;
+  }
+
+  [data-theme="dark"] body * {
+    color: #000000 !important;
+    background-color: transparent !important;
+  }
+
+  /* Thẻ thành viên: cùng nền, cùng viền, cùng màu chữ cho MỌI vị trí. */
+  .duty-member-card.role-old,
+  .duty-member-card.role-new,
+  .duty-member-card.role-third,
+  .duty-member-card.member-old,
+  .duty-member-card.member-new,
+  [data-theme="dark"] .duty-member-card.role-old,
+  [data-theme="dark"] .duty-member-card.role-new,
+  [data-theme="dark"] .duty-member-card.role-third,
+  [data-theme="dark"] .duty-member-card.member-old,
+  [data-theme="dark"] .duty-member-card.member-new {
+    background: #ffffff !important;
+    border: 1px solid #000000 !important;
+    color: #000000 !important;
+  }
+
+  /* Chữ trong thẻ: nhãn vị trí, tên và MSSV đều mực đen, không nền. */
+  .member-role-tag,
+  .member-role-badge,
+  .member-name,
+  .member-mssv,
+  [data-theme="dark"] .duty-member-card.role-old .member-role-tag,
+  [data-theme="dark"] .duty-member-card.role-new .member-role-tag,
+  [data-theme="dark"] .duty-member-card.role-third .member-role-tag,
+  [data-theme="dark"] .duty-member-card.member-old .member-role-tag,
+  [data-theme="dark"] .duty-member-card.member-new .member-role-tag,
+  [data-theme="dark"] .duty-member-card.role-old .member-role-badge,
+  [data-theme="dark"] .duty-member-card.role-new .member-role-badge,
+  [data-theme="dark"] .duty-member-card.role-third .member-role-badge,
+  [data-theme="dark"] .duty-member-card.member-old .member-role-badge,
+  [data-theme="dark"] .duty-member-card.member-new .member-role-badge,
+  [data-theme="dark"] .duty-member-card.role-old .member-name,
+  [data-theme="dark"] .duty-member-card.role-new .member-name,
+  [data-theme="dark"] .duty-member-card.role-third .member-name,
+  [data-theme="dark"] .duty-member-card.member-old .member-name,
+  [data-theme="dark"] .duty-member-card.member-new .member-name,
+  [data-theme="dark"] .duty-member-card.role-old .member-mssv,
+  [data-theme="dark"] .duty-member-card.role-new .member-mssv,
+  [data-theme="dark"] .duty-member-card.role-third .member-mssv,
+  [data-theme="dark"] .duty-member-card.member-old .member-mssv,
+  [data-theme="dark"] .duty-member-card.member-new .member-mssv {
+    color: #000000 !important;
+    background: transparent !important;
+    border-color: #000000 !important;
+  }
+
+  /* Nhãn vị trí "Người trực 1/2" lộ vai trò theo vị trí (trực 1 = Cũ,
+     trực 2 = Mới ở chế độ cặp), nên bản in chỉ giữ tên và MSSV. */
+  .duty-member-card .member-role-tag {
+    display: none !important;
+  }
 }

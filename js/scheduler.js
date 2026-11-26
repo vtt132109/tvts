@@ -56,6 +56,549 @@
   }
 
   /**
+   * ==========================================================================
+   * ƯU TIÊN NHÓM (groupPriority) — 'balance' | 'new' | 'old'
+   * ==========================================================================
+   * Một trục cấu hình ĐỘC LẬP với `schedulingMode`. Nó chỉ trả lời câu hỏi
+   * "khi nhiều người cùng rảnh một ca thì ai được chọn trước", chứ không đổi
+   * số người mỗi ca cũng không đổi cách ghép cặp.
+   *
+   * Ngữ nghĩa CHÍNH XÁC (áp dụng cho mọi ca mà bộ xếp được chọn tự do trong
+   * một nhóm ứng viên trộn Cũ/Mới — tức chế độ "Không phân biệt Cũ/Mới" và
+   * chế độ 1 người/ca; xem phần cuối về 'balanced' và 'random'):
+   *
+   *   1. CHỐNG ĐÓI CA LÀ LUẬT CAO NHẤT. Người chưa có ca nào trong cả chu kỳ
+   *      luôn được chọn trước người đã có ≥ 1 ca, KỂ CẢ khi người đó thuộc
+   *      nhóm KHÔNG được ưu tiên. Nhờ vậy "mọi người đăng ký đều có ≥ 1 ca
+   *      khi ca rảnh cho phép" không bao giờ bị tùy chọn ưu tiên phá vỡ.
+   *   2. Trong cùng một mức (cùng đã/chưa có ca), nhóm được ưu tiên đi trước
+   *      — nhưng chỉ khi tổng ca hiện tại của người đó còn DƯỚI TRẦN ưu tiên
+   *      `priorityLimit = floor(tổng chỗ trực / số người đăng ký) + 1`
+   *      ("suất công bằng + 1"). Vượt trần thì người đó mất quyền đi trước và
+   *      phải xếp hàng theo tổng ca như mọi người khác. Đây chính là câu
+   *      "không ai trong nhóm ưu tiên nhận quá suất công bằng + 1 trước khi
+   *      nhóm còn lại được dùng".
+   *   3. Hết hai mức trên thì so: tổng ca lũy kế cả tháng → số ca trong tuần
+   *      đang xếp → số ca rảnh đã đăng ký (người đăng ký ít ca được ưu tiên
+   *      vì họ khó xếp hơn). Toàn bộ là so sánh số nguyên tiền định
+   *      (deterministic): cùng đầu vào luôn ra cùng lịch.
+   *
+   * 'balance' (mặc định): bỏ hẳn bước 2 — mọi người được đối xử y hệt nhau nên
+   *   số ca được chia đều nhất có thể, và vì thế tỉ lệ Cũ/Mới tự động tỉ lệ
+   *   với quy mô mỗi nhóm (nhóm đông hơn nhận nhiều ca hơn theo đúng tỉ lệ).
+   *   Thứ tự so sánh của 'balance' TRÙNG KHỚP với thuật toán trước đây
+   *   (cờ chống đói ca chỉ là hàm đơn điệu của tổng ca), nên lịch các tháng cũ
+   *   không đổi.
+   *
+   * KHÔNG áp dụng ở hai chế độ sau, và giao diện ẩn luôn ô chọn:
+   *   - 'balanced' (2 người/ca = 1 Mới + 1 Cũ): mỗi ca ĐÃ cố định đúng 1 người
+   *     mỗi nhóm nên tỉ lệ Cũ/Mới luôn là 50/50; ưu tiên nhóm không thể đổi
+   *     được gì. Giữ nguyên quy tắc ghép cặp, đây là luật nghiệp vụ.
+   *   - 'random': bản chất là chọn ngẫu nhiên, thêm ưu tiên thì không còn
+   *     ngẫu nhiên nữa.
+   */
+  const GROUP_PRIORITY_VALUES = ['balance', 'new', 'old'];
+
+  function normalizeGroupPriority(value) {
+    return (value === 'new' || value === 'old') ? value : 'balance';
+  }
+
+  // Trọng số xếp hạng theo thứ tự TỪ VỰNG, gói trong một số thực duy nhất.
+  // Mỗi bậc phải lớn hơn tổng giá trị tối đa của mọi bậc dưới nó.
+  const W_STARVED = 1e9; // 1. chưa có ca nào trong chu kỳ -> đi trước
+  const W_GROUP = 1e7;   // 2. thuộc nhóm ưu tiên và còn dưới trần -> đi trước
+  const W_TOTAL = 5000;  // 3. tổng ca lũy kế cả tháng
+  const W_WEEK = 1000;   // 4. số ca trong tuần đang xếp
+  const W_ROLE = 200;    // 5. cân bằng vai trò (chỉ dùng khi groupPriority='balance')
+  // 6. số ca rảnh đã đăng ký: trọng số 1
+
+  /**
+   * Dựng hàm tính điểm công bằng. Điểm càng NHỎ càng được chọn trước.
+   * @param {string} groupPriority 'balance' | 'new' | 'old'
+   * @param {number} priorityLimit Trần ưu tiên (suất công bằng + 1)
+   * @returns {(cand: object, total: number, current: number, roleBias?: number) => number}
+   */
+  function makeFairnessScorer(groupPriority, priorityLimit) {
+    const priority = normalizeGroupPriority(groupPriority);
+    const limit = (Number.isFinite(priorityLimit) && priorityLimit > 0)
+      ? priorityLimit
+      : Infinity;
+    return function score(cand, total, current, roleBias) {
+      const starved = total === 0 ? 0 : 1;
+      const role = cand && cand.role === 'old' ? 'old' : 'new';
+      const favored = priority === 'balance' || (role === priority && total < limit);
+      return (starved * W_STARVED)
+        + (favored ? 0 : W_GROUP)
+        + (total * W_TOTAL)
+        + (current * W_WEEK)
+        // Cân bằng vai trò chỉ có nghĩa khi KHÔNG ưu tiên nhóm nào; khi đã
+        // chọn ưu tiên thì chính nó quyết định tỉ lệ Cũ/Mới.
+        + (priority === 'balance' ? (roleBias || 0) * W_ROLE : 0)
+        + ((cand && cand.availableShifts && cand.availableShifts.length) || 0);
+    };
+  }
+
+  /**
+   * Trần ưu tiên của một chu kỳ: suất công bằng (số chỗ trực / số người thật
+   * sự có đăng ký) làm tròn xuống, cộng 1.
+   */
+  function computePriorityLimit(totalPlaces, students) {
+    const eligible = (Array.isArray(students) ? students : [])
+      .filter(s => s && (s.availableShifts || []).length > 0).length;
+    if (eligible <= 0 || !(totalPlaces > 0)) return Infinity;
+    return Math.floor(totalPlaces / eligible) + 1;
+  }
+
+  /**
+   * ==========================================================================
+   * BỘ GIẢI TỐI ƯU CẢ THÁNG: LUỒNG CỰC ĐẠI CHI PHÍ NHỎ NHẤT (min-cost max-flow)
+   * ==========================================================================
+   * Thay cho thuật toán greedy từng ca/từng tuần trước đây. Greedy chọn tốt
+   * nhất TẠI MỖI BƯỚC nên có thể bỏ sót phương án tốt hơn của cả tháng; bộ giải
+   * này mô hình hoá TRỌN THÁNG thành một mạng luồng và trả về nghiệm TỐI ƯU
+   * CHỨNG MINH ĐƯỢC cho hàm mục tiêu dưới đây (định lý: thuật toán đường ngắn
+   * nhất liên tiếp — successive shortest paths — cho luồng chi phí nhỏ nhất ở
+   * MỌI giá trị luồng, nên nghiệm cuối là min-cost max-flow).
+   *
+   * MÔ HÌNH MẠNG (một mạng duy nhất cho cả 4 tuần):
+   *
+   *   nguồn ──(các cung đơn vị, chi phí LỒI tăng dần)──▶ [người i]
+   *        ──(1 cung miễn phí + 1 cung phạt rất nặng)──▶ [người i × tuần w × ngày d]
+   *        ─────────────────(sức chứa 1, miễn phí)────▶ [chỗ trực của ca]
+   *        ─────────(sức chứa = số chỗ của ca)───────▶ đích
+   *
+   * - Nút "người × ngày" có 1 cung MIỄN PHÍ: đó chính là ràng buộc "một người
+   *   không trực 2 ca cùng ngày". Cung thứ hai cùng ngày tồn tại nhưng mang
+   *   phí W_FLOW_SAMEDAY lớn hơn MỌI tổng chi phí khả dĩ khác, nên chỉ được
+   *   dùng khi đó là cách DUY NHẤT để lấp thêm một chỗ trực — đúng hành vi
+   *   "buộc xếp trùng ngày và cảnh báo" của bản cũ, nhưng giờ chỉ xảy ra khi
+   *   thật sự không tránh được.
+   * - Chỗ trực mang vai trò: 2 người/ca kiểu "1 Mới + 1 Cũ" = một chỗ chỉ nhận
+   *   Cũ + một chỗ chỉ nhận Mới; "Không phân biệt" = chỗ chung; 1 người/ca =
+   *   một chỗ chung. Ca đã gán tay KHÔNG sinh chỗ nào (xem phần ô gán tay).
+   *
+   * HÀM MỤC TIÊU, theo đúng thứ tự ưu tiên (mã hoá bằng các bậc trọng số, mỗi
+   * bậc lớn hơn tổng tối đa của mọi bậc dưới nó):
+   *   0. Lấp được NHIỀU CHỖ TRỰC NHẤT  (đây là "max-flow", mục tiêu bậc nhất).
+   *   1. Tránh trùng ngày              (W_FLOW_SAMEDAY).
+   *   2. Chống đói ca: nhiều người có ≥ 1 ca nhất (W_FLOW_STARVED — ca ĐẦU
+   *      TIÊN của bất kỳ ai luôn rẻ hơn ca thứ hai của bất kỳ ai).
+   *   3. Ưu tiên nhóm trong trần "suất công bằng + 1" (W_FLOW_GROUP).
+   *   4. Công bằng: chi phí LỒI (2t-1) cho ca thứ t của một người — tổng của
+   *      nó đúng bằng Σ(số ca)², nên tối thiểu hoá nó chính là tối thiểu hoá
+   *      độ lệch; khi ca rảnh cho phép thì chênh lệch max-min ≤ 1. Có cộng cả
+   *      số ca của THÁNG TRƯỚC (historicalCounts) và số ca đã gán tay.
+   *   5. Hoà điểm: thứ tự dựng cung cố định (theo thứ tự danh sách CTV, tuần
+   *      tăng dần, ca theo thứ tự SHIFTS) + chỉ cải thiện khi NGẶT nhỏ hơn.
+   *      Vì vậy cùng đầu vào luôn ra cùng một lịch (deterministic).
+   *
+   * Chế độ 'random' KHÔNG đi qua bộ giải này (phải thật sự ngẫu nhiên).
+   */
+  const W_FLOW_SAMEDAY = 1e12; // bậc 1: trùng ngày
+  const W_FLOW_STARVED = 1e9;  // bậc 2: chống đói ca
+  const W_FLOW_GROUP = 1e6;    // bậc 3: ưu tiên nhóm
+  // bậc 4: công bằng lồi, trọng số 1 — (2t-1) ≤ ~160 với 80 chỗ trực.
+
+  /** Mạng luồng chi phí nhỏ nhất, danh sách kề theo thứ tự chèn (deterministic). */
+  function FlowNetwork(numNodes) {
+    this.n = numNodes;
+    this.adj = Array.from({ length: numNodes }, () => []);
+    this.to = [];
+    this.cap = [];
+    this.cost = [];
+  }
+
+  FlowNetwork.prototype.addEdge = function addEdge(u, v, cap, cost) {
+    const idx = this.to.length;
+    this.to.push(v); this.cap.push(cap); this.cost.push(cost);
+    this.to.push(u); this.cap.push(0); this.cost.push(-cost);
+    this.adj[u].push(idx);
+    this.adj[v].push(idx + 1);
+    return idx;
+  };
+
+  /**
+   * Successive Shortest Paths + thế năng Johnson (Dijkstra có hàng đợi ưu tiên).
+   * Mọi chi phí cung xuôi đều ≥ 0 nên thế năng ban đầu = 0, không cần Bellman-Ford.
+   * @returns {{flow: number, cost: number}}
+   */
+  FlowNetwork.prototype.minCostMaxFlow = function minCostMaxFlow(source, sink) {
+    const n = this.n;
+    const pot = new Float64Array(n);
+    const dist = new Float64Array(n);
+    const prevEdge = new Int32Array(n);
+    const done = new Uint8Array(n);
+    let totalFlow = 0;
+    let totalCost = 0;
+
+    for (;;) {
+      dist.fill(Infinity);
+      prevEdge.fill(-1);
+      done.fill(0);
+      dist[source] = 0;
+      // Hàng đợi ưu tiên nhị phân; hoà điểm theo chỉ số nút -> tiền định.
+      const heap = [[0, source]];
+      const push = (d, v) => {
+        heap.push([d, v]);
+        let i = heap.length - 1;
+        while (i > 0) {
+          const p = (i - 1) >> 1;
+          if (heap[p][0] < heap[i][0]
+            || (heap[p][0] === heap[i][0] && heap[p][1] <= heap[i][1])) break;
+          const tmp = heap[p]; heap[p] = heap[i]; heap[i] = tmp;
+          i = p;
+        }
+      };
+      const pop = () => {
+        const top = heap[0];
+        const last = heap.pop();
+        if (heap.length > 0) {
+          heap[0] = last;
+          let i = 0;
+          for (;;) {
+            const l = 2 * i + 1;
+            const r = l + 1;
+            let m = i;
+            if (l < heap.length && (heap[l][0] < heap[m][0]
+              || (heap[l][0] === heap[m][0] && heap[l][1] < heap[m][1]))) m = l;
+            if (r < heap.length && (heap[r][0] < heap[m][0]
+              || (heap[r][0] === heap[m][0] && heap[r][1] < heap[m][1]))) m = r;
+            if (m === i) break;
+            const tmp = heap[m]; heap[m] = heap[i]; heap[i] = tmp;
+            i = m;
+          }
+        }
+        return top;
+      };
+
+      while (heap.length > 0) {
+        const [d, u] = pop();
+        if (done[u]) continue;
+        done[u] = 1;
+        const arcs = this.adj[u];
+        for (let k = 0; k < arcs.length; k++) {
+          const e = arcs[k];
+          if (this.cap[e] <= 0) continue;
+          const v = this.to[e];
+          if (done[v]) continue;
+          const nd = d + this.cost[e] + pot[u] - pot[v];
+          if (nd < dist[v]) {
+            dist[v] = nd;
+            prevEdge[v] = e;
+            push(nd, v);
+          }
+        }
+      }
+
+      if (!(dist[sink] < Infinity)) break;
+      for (let i = 0; i < n; i++) {
+        if (dist[i] < Infinity) pot[i] += dist[i];
+      }
+
+      let bottleneck = Infinity;
+      for (let v = sink; v !== source;) {
+        const e = prevEdge[v];
+        if (this.cap[e] < bottleneck) bottleneck = this.cap[e];
+        v = this.to[e ^ 1];
+      }
+      for (let v = sink; v !== source;) {
+        const e = prevEdge[v];
+        this.cap[e] -= bottleneck;
+        this.cap[e ^ 1] += bottleneck;
+        totalCost += bottleneck * this.cost[e];
+        v = this.to[e ^ 1];
+      }
+      totalFlow += bottleneck;
+    }
+
+    return { flow: totalFlow, cost: totalCost };
+  };
+
+  /**
+   * Chi phí của ca thứ `t` (tính cả ca lũy kế trước đó) của một người.
+   * Phải KHÔNG GIẢM theo t để mạng luồng dùng đúng thứ tự các cung đơn vị
+   * (tính lồi là điều kiện để successive shortest paths cho nghiệm tối ưu).
+   */
+  function flowUnitCost(role, t, groupPriority, priorityLimit) {
+    const starved = t > 1 ? W_FLOW_STARVED : 0;
+    const favored = groupPriority === 'balance'
+      || (role === groupPriority && t <= priorityLimit);
+    return starved + (favored ? 0 : W_FLOW_GROUP) + (2 * t - 1);
+  }
+
+  const FLOW_DAY_KEYS = ['T2', 'T3', 'T4', 'T5', 'T6'];
+
+  /**
+   * Dựng và giải mạng luồng cho cả chu kỳ, rồi trả về "bản kế hoạch" mà các
+   * hàm xếp ca bên dưới đọc thay cho vòng lặp greedy.
+   *
+   * @param {object} spec
+   *   students        {Array} đã normalize
+   *   numWeeks        {number}
+   *   availForWeek    {(student, week) => string[]} ca rảnh của đúng tuần
+   *   seatsFor        {(week, shiftId) => Array<{role: 'old'|'new'|null, cap: number}>}
+   *   blockedDays     {{[week]: {[studentId]: string[]}}} ngày đã bị ca gán tay chiếm
+   *   baseCounts      {{[studentId]: number}} ca đã có trước (gán tay + tháng trước)
+   *   groupPriority   'balance' | 'new' | 'old'
+   *   priorityLimit   {number}
+   *   perPersonCap    {(student) => number} trần số ca cả chu kỳ của một người
+   * @returns {{byWeek: object, sameDay: Set<string>, flow: number, cost: number}}
+   *   byWeek[week][shiftId] = { old, new, generic: [] }
+   *   sameDay chứa `${week}|${shiftId}|${studentId}` của các ca BUỘC trùng ngày.
+   */
+  function solveFlowPlan(spec) {
+    const students = spec.students || [];
+    const numWeeks = Math.max(1, spec.numWeeks || 1);
+    const byWeek = {};
+    const sameDay = new Set();
+    for (let w = 1; w <= numWeeks; w++) byWeek[w] = {};
+    if (students.length === 0) return { byWeek, sameDay, flow: 0, cost: 0 };
+
+    const groupPriority = normalizeGroupPriority(spec.groupPriority);
+    const priorityLimit = (Number.isFinite(spec.priorityLimit) && spec.priorityLimit > 0)
+      ? spec.priorityLimit
+      : Infinity;
+
+    // --- 1. Liệt kê chỗ trực của từng ca trong từng tuần -------------------
+    const seatList = []; // { week, shiftId, role, cap, node }
+    for (let w = 1; w <= numWeeks; w++) {
+      SHIFTS.forEach(shift => {
+        const seats = spec.seatsFor(w, shift.id) || [];
+        seats.forEach(seat => {
+          seatList.push({
+            week: w,
+            shiftId: shift.id,
+            dayKey: shift.dayKey,
+            role: seat.role || null,
+            cap: seat.cap || 1,
+            node: -1
+          });
+        });
+      });
+    }
+    if (seatList.length === 0) return { byWeek, sameDay, flow: 0, cost: 0 };
+
+    // --- 2. Ca rảnh theo tuần + các chỗ mà mỗi người đủ điều kiện ----------
+    const availByWeek = students.map(s => {
+      const perWeek = [];
+      for (let w = 1; w <= numWeeks; w++) {
+        perWeek.push(new Set(spec.availForWeek(s, w) || []));
+      }
+      return perWeek;
+    });
+    const blocked = spec.blockedDays || {};
+    const eligibleSeats = students.map((s, i) => {
+      const role = s.role === 'old' ? 'old' : 'new';
+      return seatList.map((seat, seatIdx) => {
+        if (seat.role && seat.role !== role) return -1;
+        if (!availByWeek[i][seat.week - 1].has(seat.shiftId)) return -1;
+        const blockedList = (blocked[seat.week] || {})[s.id];
+        if (Array.isArray(blockedList) && blockedList.includes(seat.dayKey)) return -1;
+        return seatIdx;
+      }).filter(idx => idx >= 0);
+    });
+
+    // --- 3. Dựng mạng ------------------------------------------------------
+    // Chỉ tạo nút cho những người/ngày thật sự có chỗ trực khả dĩ.
+    let nodeCount = 2; // 0 = nguồn, 1 = đích
+    const SOURCE = 0;
+    const SINK = 1;
+    const personNode = [];
+    const dayNode = []; // dayNode[i][week-1][dayIdx]
+    students.forEach((s, i) => {
+      if (eligibleSeats[i].length === 0) {
+        personNode.push(-1);
+        dayNode.push(null);
+        return;
+      }
+      personNode.push(nodeCount++);
+      const perWeek = [];
+      for (let w = 1; w <= numWeeks; w++) perWeek.push(FLOW_DAY_KEYS.map(() => -1));
+      dayNode.push(perWeek);
+      eligibleSeats[i].forEach(seatIdx => {
+        const seat = seatList[seatIdx];
+        const dayIdx = FLOW_DAY_KEYS.indexOf(seat.dayKey);
+        if (dayIdx < 0) return;
+        if (perWeek[seat.week - 1][dayIdx] === -1) {
+          perWeek[seat.week - 1][dayIdx] = nodeCount++;
+        }
+      });
+    });
+    seatList.forEach(seat => { seat.node = nodeCount++; });
+
+    const net = new FlowNetwork(nodeCount);
+    const personUnitEdges = []; // personUnitEdges[i] = [edgeIdx...] theo thứ tự ca 1,2,3...
+    const baseCounts = spec.baseCounts || {};
+    students.forEach((s, i) => {
+      personUnitEdges.push([]);
+      if (personNode[i] === -1) return;
+      const role = s.role === 'old' ? 'old' : 'new';
+      const hardCap = spec.perPersonCap ? spec.perPersonCap(s) : Infinity;
+      const maxUnits = Math.min(eligibleSeats[i].length, hardCap);
+      const base = baseCounts[s.id] || 0;
+      for (let k = 1; k <= maxUnits; k++) {
+        personUnitEdges[i].push(net.addEdge(
+          SOURCE, personNode[i], 1,
+          flowUnitCost(role, base + k, groupPriority, priorityLimit)
+        ));
+      }
+    });
+
+    // Cung "người -> người×ngày": một suất miễn phí (không trùng ngày) và một
+    // suất phạt rất nặng (buộc trùng ngày, chỉ dùng khi không còn cách khác).
+    const dayPenaltyEdge = {}; // `${i}|${w}|${dayIdx}` -> edgeIdx của cung bị phạt
+    students.forEach((s, i) => {
+      if (personNode[i] === -1) return;
+      for (let w = 1; w <= numWeeks; w++) {
+        FLOW_DAY_KEYS.forEach((_, dayIdx) => {
+          const node = dayNode[i][w - 1][dayIdx];
+          if (node === -1) return;
+          net.addEdge(personNode[i], node, 1, 0);
+          dayPenaltyEdge[`${i}|${w}|${dayIdx}`] = net.addEdge(
+            personNode[i], node, 1, W_FLOW_SAMEDAY
+          );
+        });
+      }
+    });
+
+    // Cung "người×ngày -> chỗ trực" và "chỗ trực -> đích".
+    const seatInEdges = seatList.map(() => []); // { edge, studentIdx }
+    students.forEach((s, i) => {
+      if (personNode[i] === -1) return;
+      eligibleSeats[i].forEach(seatIdx => {
+        const seat = seatList[seatIdx];
+        const dayIdx = FLOW_DAY_KEYS.indexOf(seat.dayKey);
+        if (dayIdx < 0) return;
+        const node = dayNode[i][seat.week - 1][dayIdx];
+        if (node === -1) return;
+        const edge = net.addEdge(node, seat.node, 1, 0);
+        seatInEdges[seatIdx].push({ edge, studentIdx: i });
+      });
+    });
+    seatList.forEach(seat => { net.addEdge(seat.node, SINK, seat.cap, 0); });
+
+    // --- 4. Giải -----------------------------------------------------------
+    const flowResult = net.minCostMaxFlow(SOURCE, SINK);
+
+    // --- 5. Đọc nghiệm -----------------------------------------------------
+    const slotOf = (week, shiftId) => {
+      if (!byWeek[week][shiftId]) {
+        byWeek[week][shiftId] = { old: null, new: null, generic: [] };
+      }
+      return byWeek[week][shiftId];
+    };
+    seatList.forEach((seat, seatIdx) => {
+      seatInEdges[seatIdx].forEach(({ edge, studentIdx }) => {
+        // Cung xuôi có sức chứa 1; đã dùng thì cap còn 0.
+        if (net.cap[edge] > 0) return;
+        // Bản kế hoạch chỉ lưu MÃ ĐỊNH DANH, không lưu object sinh viên: mỗi
+        // tuần sẽ tự tra lại trong danh sách CTV đã chuẩn hoá của chính nó, nên
+        // object nằm trong bảng phân công vẫn là object của đúng tuần đó.
+        const id = students[studentIdx].id;
+        const target = slotOf(seat.week, seat.shiftId);
+        if (seat.role === 'old') target.old = id;
+        else if (seat.role === 'new') target.new = id;
+        else target.generic.push(id);
+      });
+    });
+    // Ca nào BUỘC trùng ngày thì ghi lại để cảnh báo đúng như bản cũ.
+    Object.entries(dayPenaltyEdge).forEach(([key, edge]) => {
+      if (net.cap[edge] > 0) return;
+      const [iStr, wStr, dayStr] = key.split('|');
+      const student = students[Number(iStr)];
+      const week = Number(wStr);
+      const dayKey = FLOW_DAY_KEYS[Number(dayStr)];
+      // Chỉ cảnh báo MỘT lần cho mỗi lần buộc trùng ngày: gắn cờ vào ca muộn
+      // hơn trong ngày (đúng như bản greedy — ca thứ hai mới là ca bị buộc).
+      const hits = SHIFTS.filter(sh => {
+        if (sh.dayKey !== dayKey) return false;
+        const slot = byWeek[week][sh.id];
+        return !!slot && (slot.old === student.id || slot.new === student.id
+          || slot.generic.indexOf(student.id) >= 0);
+      });
+      if (hits.length > 0) {
+        sameDay.add(`${week}|${hits[hits.length - 1].id}|${student.id}`);
+      }
+    });
+
+    return { byWeek, sameDay, flow: flowResult.flow, cost: flowResult.cost };
+  }
+
+  /**
+   * Chế độ 'random' là chế độ DUY NHẤT không đi qua bộ giải luồng.
+   * `options.useFlow === false` giữ lại đường greedy cũ — CHỈ dùng để bộ kiểm
+   * thử đối chiếu "greedy cũ vs luồng mới"; giao diện không bao giờ truyền nó.
+   */
+  function flowApplies(options) {
+    if (options && options.useFlow === false) return false;
+    return !(options && options.schedulingMode === 'random');
+  }
+
+  /**
+   * Dựng bản kế hoạch tối ưu cho cả chu kỳ từ options của bộ xếp ca.
+   * Dịch chế độ xếp lịch sang cấu hình "chỗ trực" của mạng luồng.
+   */
+  function buildCycleFlowPlan(safeStudents, numWeeks, options, extra) {
+    const opt = options || {};
+    const info = extra || {};
+    const cap = opt.peoplePerShift === 1 ? 1 : 2;
+    const genericMode = !!(opt.anyRole || opt.schedulingMode === 'any-role'
+      || opt.schedulingMode === 'new-first');
+    const newFirst = cap === 1 && opt.schedulingMode === 'new-first';
+    const thirdSet = new Set(Array.isArray(opt.thirdShifts) ? opt.thirdShifts : []);
+    const fixedSlots = info.fixedSlots || new Set();
+
+    const seatsFor = (week, shiftId) => {
+      if (fixedSlots.has(`${week}:${shiftId}`)) return [];
+      if (genericMode) return [{ role: null, cap }];
+      if (cap === 1) {
+        // Ca đặc biệt 3 người ở mức nền 1: auto chỉ xếp 1 Cũ + 1 Mới, người
+        // thứ 3 do admin gán tay (giữ đúng hành vi cũ).
+        return thirdSet.has(shiftId)
+          ? [{ role: 'old', cap: 1 }, { role: 'new', cap: 1 }]
+          : [{ role: null, cap: 1 }];
+      }
+      // 2 người/ca kiểu "1 Mới + 1 Cũ" (kể cả ca đặc biệt 3 người).
+      return [{ role: 'old', cap: 1 }, { role: 'new', cap: 1 }];
+    };
+
+    // 'new-first' = luật ưu tiên riêng: mỗi người Mới ĐÚNG 1 ca trong cả chu
+    // kỳ (trần số ca = 1) và được chọn trước người Cũ (ưu tiên nhóm 'new' với
+    // trần 1). Mạng luồng tái hiện đúng kết quả của bước ghép cặp cực đại cũ,
+    // nhưng tối ưu cho CẢ THÁNG thay vì từng tuần.
+    return solveFlowPlan({
+      students: safeStudents,
+      numWeeks,
+      availForWeek: info.availForWeek
+        || ((student, week) => getAvailableShiftsForWeek(student, week)),
+      seatsFor,
+      blockedDays: info.blockedDays || {},
+      baseCounts: info.baseCounts || {},
+      groupPriority: newFirst ? 'new' : opt.groupPriority,
+      priorityLimit: newFirst ? 1 : opt.priorityLimit,
+      perPersonCap: newFirst
+        ? (student => (student.role === 'new' ? 1 : Infinity))
+        : null
+    });
+  }
+
+  /** Cắt bản kế hoạch cả chu kỳ xuống đúng một tuần, dạng mà các hàm xếp đọc. */
+  function narrowFlowPlanToWeek(plan, week) {
+    const result = { old: {}, new: {}, generic: {}, sameDay: new Set() };
+    if (!plan) return result;
+    Object.entries((plan.byWeek && plan.byWeek[week]) || {}).forEach(([shiftId, slot]) => {
+      if (slot.old) result.old[shiftId] = slot.old;
+      if (slot.new) result.new[shiftId] = slot.new;
+      if (slot.generic && slot.generic.length > 0) result.generic[shiftId] = slot.generic;
+    });
+    (plan.sameDay || new Set()).forEach(key => {
+      const parts = String(key).split('|');
+      if (Number(parts[0]) === week) result.sameDay.add(`${parts[1]}|${parts[2]}`);
+    });
+    return result;
+  }
+
+  /**
    * Maximum Bipartite Matching bằng đường tăng luồng DFS (Augmenting Path)
    * Ghép cặp cực đại giữa tập sinh viên ưu tiên và tập ca trực khả dụng.
    * Xử lý an toàn:
@@ -111,7 +654,7 @@
    * 2. Greedy Heuristic đa trọng số (Fairness + Minimum Remaining Values MRV).
    * 3. Augmenting Swaps tối ưu hoán đổi chống đói ca.
    */
-  function scheduleGroupShifts(members, roleName, priorityStudentIds = [], historicalCounts = {}, shiftIdsOverride) {
+  function scheduleGroupShifts(members, roleName, priorityStudentIds = [], historicalCounts = {}, shiftIdsOverride, plan) {
     const safeMembers = Array.isArray(members) ? members.filter(Boolean) : [];
     const roleLabel = roleName === 'old' ? 'Người Cũ' : 'Người Mới';
     const shiftIds = (Array.isArray(shiftIdsOverride) && shiftIdsOverride.length > 0)
@@ -155,6 +698,35 @@
     if (totalAvailCount === 0) {
       shiftIds.forEach(id => result.unassigned.push(id));
       result.warnings.push(`Tất cả thành viên nhóm ${roleLabel} đều chưa đăng ký ca rảnh nào.`);
+      return result;
+    }
+
+    // BƯỚC 0: Nếu bộ giải luồng cả tháng đã cho sẵn phương án TỐI ƯU thì chỉ
+    // việc đọc lại — không chạy greedy nữa. Mọi cảnh báo/thống kê bên dưới vẫn
+    // giữ nguyên định dạng cũ.
+    if (plan && plan.assignments) {
+      const planned = plan.assignments;
+      const sameDaySet = plan.sameDay || new Set();
+      const byId = new Map(safeMembers.filter(m => m && m.id).map(m => [m.id, m]));
+      SHIFTS.filter(s => shiftIds.includes(s.id)).forEach(shift => {
+        const student = byId.get(planned[shift.id]) || null;
+        if (!student) {
+          result.unassigned.push(shift.id);
+          return;
+        }
+        result.assignments[shift.id] = student;
+        result.counts[student.id] = (result.counts[student.id] || 0) + 1;
+        if (sameDaySet.has(`${shift.id}|${student.id}`)) {
+          const siblingId = shift.id.endsWith('_S') ? `${shift.dayKey}_C` : `${shift.dayKey}_S`;
+          result.warnings.push(
+            `Ca ${shift.id}: không còn ứng viên nào rảnh khác — buộc phải xếp `
+            + `${student.fullName || student.id} dù đã có ca ${siblingId} cùng ngày `
+            + '(trùng ngày). Hãy thêm CTV hoặc cập nhật ca rảnh.');
+        }
+      });
+      if (result.unassigned.length > 0 && safeMembers.length > 0) {
+        result.warnings.push(`Có ${result.unassigned.length} ca trực chưa tìm được ${roleLabel} phù hợp (${result.unassigned.join(', ')}).`);
+      }
       return result;
     }
 
@@ -381,7 +953,7 @@
    * Xếp lịch 1 tuần tiêu chuẩn (solveWeeklySchedule / runAutoSchedule)
    * Tuân thủ quy chuẩn: mỗi ca đúng 1 Người Cũ (7h30-11h30 / 13h00-16h30) + 1 Người Mới
    */
-  function solveWeeklyScheduleLegacy(allStudents, priorityStudentIds = [], historicalCounts = {}) {
+  function solveWeeklyScheduleLegacy(allStudents, priorityStudentIds = [], historicalCounts = {}, weekPlan) {
     const normalizeWarnings = [];
     const safeStudents = normalizeStudents(allStudents, normalizeWarnings);
     const oldMembers = safeStudents.filter(s => s.role === 'old');
@@ -403,8 +975,14 @@
       warnings.push('Thiếu nhóm Người Mới (Tập sự). Các ca trực chỉ có Người Cũ (chưa đạt chuẩn 1 Cũ + 1 Mới).');
     }
 
-    const oldResult = scheduleGroupShifts(oldMembers, 'old', priorityStudentIds, historicalCounts);
-    const newResult = scheduleGroupShifts(newMembers, 'new', priorityStudentIds, historicalCounts);
+    const oldResult = scheduleGroupShifts(
+      oldMembers, 'old', priorityStudentIds, historicalCounts, undefined,
+      weekPlan ? { assignments: weekPlan.old, sameDay: weekPlan.sameDay } : null
+    );
+    const newResult = scheduleGroupShifts(
+      newMembers, 'new', priorityStudentIds, historicalCounts, undefined,
+      weekPlan ? { assignments: weekPlan.new, sameDay: weekPlan.sameDay } : null
+    );
 
     const scheduleTable = {};
     let fullCount = 0;
@@ -475,7 +1053,7 @@
    * vai trò. Người đã có ca đặc biệt trong tuần vẫn có thể nhận ca khác ngày,
    * nhưng bị chặn đúng ngày đó (một người không trực 2 ca cùng ngày).
    */
-  function scheduleSingleShifts(allStudents, shiftIds, priorityStudentIds, historicalCounts, blockedDays, initialCounts, initialRoleCounts) {
+  function scheduleSingleShifts(allStudents, shiftIds, priorityStudentIds, historicalCounts, blockedDays, initialCounts, initialRoleCounts, options = {}) {
     const safeMembers = Array.isArray(allStudents) ? allStudents.filter(Boolean) : [];
     const ids = Array.isArray(shiftIds) ? shiftIds.slice() : [];
     const safeHist = historicalCounts || {};
@@ -485,6 +1063,12 @@
       old: (initialRoleCounts && initialRoleCounts.old) || 0,
       new: (initialRoleCounts && initialRoleCounts.new) || 0
     };
+    const scoreOf = makeFairnessScorer(
+      options.groupPriority,
+      Number.isFinite(options.priorityLimit)
+        ? options.priorityLimit
+        : computePriorityLimit(ids.length, safeMembers)
+    );
     const result = { assignments: {}, counts: {}, unassigned: [], warnings: [] };
     if (safeMembers.length === 0) {
       ids.forEach(id => result.unassigned.push(id));
@@ -502,6 +1086,33 @@
     });
 
     const shifts = SHIFTS.filter(s => ids.includes(s.id));
+
+    // Bộ giải luồng cả tháng đã cho phương án tối ưu -> chỉ đọc lại.
+    if (options.plan && options.plan.assignments) {
+      const planned = options.plan.assignments;
+      const sameDaySet = options.plan.sameDay || new Set();
+      const byId = new Map(safeMembers.map(m => [m.id, m]));
+      shifts.forEach(shift => {
+        const chosen = byId.get((planned[shift.id] || [])[0]) || null;
+        if (!chosen) {
+          result.unassigned.push(shift.id);
+          return;
+        }
+        result.assignments[shift.id] = chosen;
+        result.counts[chosen.id] = (result.counts[chosen.id] || 0) + 1;
+        if (sameDaySet.has(`${shift.id}|${chosen.id}`)) {
+          result.warnings.push(
+            `Ca ${shift.id}: không còn CTV rảnh khác ngày — buộc xếp `
+            + `${chosen.fullName || chosen.id} dù đã có ca cùng ngày (trùng ngày).`
+          );
+        }
+      });
+      if (result.unassigned.length > 0) {
+        result.warnings.push(`Có ${result.unassigned.length} ca 1 người chưa tìm được CTV phù hợp (${result.unassigned.join(', ')}).`);
+      }
+      return result;
+    }
+
     const candidatesFor = (shift) => safeMembers.filter(m => {
       const set = availMap.get(m.id);
       return set && set.has(shift.id);
@@ -528,11 +1139,9 @@
         const base = baseCounts[cand.id] || 0;
         const hist = safeHist[cand.id] || 0;
         const role = cand.role === 'old' ? 'old' : 'new';
-        // Cân bằng tổng ca cả tháng > ca trong tuần > vai trò Cũ/Mới > số ca rảnh.
-        const score = ((hist + base + current) * 5000)
-          + (current * 1000)
-          + (roleCounts[role] * 200)
-          + (cand.availableShifts?.length || 0);
+        // Chống đói ca > nhóm ưu tiên (có trần) > tổng ca cả tháng > ca trong
+        // tuần > vai trò Cũ/Mới > số ca rảnh. Xem makeFairnessScorer.
+        const score = scoreOf(cand, hist + base + current, current, roleCounts[role]);
         const sameDay = assignedDays[cand.id] && assignedDays[cand.id].has(dayKey);
         if (!sameDay) {
           if (score < bestScore) { bestScore = score; best = cand; }
@@ -574,7 +1183,17 @@
     const safeMembers = Array.isArray(allStudents) ? allStudents.filter(Boolean) : [];
     const ids = Array.isArray(shiftIds) ? shiftIds.slice() : [];
     const random = options.schedulingMode === 'random';
-    const newFirst = cap === 1 && options.schedulingMode === 'new-first';
+    // Khi đã có bản kế hoạch của bộ giải luồng thì không cần bước ghép cặp
+    // dành ca cho người Mới nữa (mạng luồng đã lo, tối ưu cho cả tháng).
+    const newFirst = cap === 1 && options.schedulingMode === 'new-first'
+      && !(options.plan && options.plan.assignments);
+    // Ưu tiên nhóm không áp dụng cho random (phải thật sự ngẫu nhiên).
+    const scoreOf = makeFairnessScorer(
+      random ? 'balance' : options.groupPriority,
+      Number.isFinite(options.priorityLimit)
+        ? options.priorityLimit
+        : computePriorityLimit(ids.length * cap, safeMembers)
+    );
     // Lịch tháng đã dành trước đúng một ca cho mỗi người Mới bằng matching.
     // Khi gọi riêng một tuần, dành ca ngay trong tuần đó.
     const reserved = newFirst ? (options.reservedNewAssignments
@@ -601,6 +1220,37 @@
     });
 
     const shifts = SHIFTS.filter(s => ids.includes(s.id));
+
+    // Bộ giải luồng cả tháng đã cho phương án tối ưu -> chỉ đọc lại.
+    if (options.plan && options.plan.assignments) {
+      const planned = options.plan.assignments;
+      const sameDaySet = options.plan.sameDay || new Set();
+      const byId = new Map(safeMembers.map(m => [m.id, m]));
+      shifts.forEach(shift => {
+        const chosen = (planned[shift.id] || []).map(id => byId.get(id)).filter(Boolean);
+        if (chosen.length > 0) result.assignments[shift.id] = chosen;
+        chosen.forEach(member => {
+          result.counts[member.id] = (result.counts[member.id] || 0) + 1;
+          if (sameDaySet.has(`${shift.id}|${member.id}`)) {
+            result.warnings.push(
+              `Ca ${shift.id}: không còn CTV rảnh khác ngày — buộc xếp `
+              + `${member.fullName || member.id} dù đã có ca cùng ngày (trùng ngày).`
+            );
+          }
+        });
+        if (chosen.length < cap) {
+          result.unassigned.push(shift.id);
+          result.shortShifts[shift.id] = chosen.length;
+        }
+      });
+      if (result.unassigned.length > 0) {
+        result.warnings.push(
+          `Có ${result.unassigned.length} ca chưa đủ ${cap} người (${result.unassigned.join(', ')}).`
+        );
+      }
+      return result;
+    }
+
     const candidatesFor = (shift) => safeMembers.filter(m => {
       const set = availMap.get(m.id);
       const reservedShift = reservedByStudent.get(m.id);
@@ -643,9 +1293,9 @@
           const hist = safeHist[cand.id] || 0;
           // Random chọn đều trong nhóm ứng viên hợp lệ, không ưu tiên vai trò
           // hay số ca. Vẫn tránh trùng ngày khi còn người rảnh khác.
-          const score = random ? Math.random() : ((hist + base + current) * 5000)
-            + (current * 1000)
-            + (cand.availableShifts?.length || 0);
+          const score = random
+            ? Math.random()
+            : scoreOf(cand, hist + base + current, current);
           const sameDay = assignedDays[cand.id] && assignedDays[cand.id].has(dayKey);
           if (!sameDay) {
             if (score < bestScore) { bestScore = score; best = cand; }
@@ -693,15 +1343,28 @@
       warnings.push('Danh sách sinh viên rỗng. Không có ca trực nào được phân bổ.');
     }
 
+    // Ô đã gán tay (do bộ xếp tháng truyền xuống) PHẢI được loại khỏi danh
+    // sách ca cần xếp: giao diện sẽ ghi lại người đã gán tay lên đúng ô đó,
+    // nên nếu auto vẫn điền thì (a) suất trực đó bị bỏ đi một cách im lặng,
+    // (b) người được gán tay có thể bị auto xếp thêm một ca khác CÙNG NGÀY.
+    const fixedShiftIds = new Set(Array.isArray(options.fixedShiftIds) ? options.fixedShiftIds : []);
+    const openShiftIds = SHIFTS.map(s => s.id).filter(id => !fixedShiftIds.has(id));
     const flexible = scheduleAnyRoleShifts(
       safeStudents,
-      SHIFTS.map(s => s.id),
+      openShiftIds,
       cap,
       priorityStudentIds,
       historicalCounts,
-      {},
-      {},
-      options
+      options.blockedDays || {},
+      options.preassignedCounts || {},
+      Object.assign({}, options, {
+        priorityLimit: Number.isFinite(options.priorityLimit)
+          ? options.priorityLimit
+          : computePriorityLimit(openShiftIds.length * cap, safeStudents),
+        plan: options.weekPlan
+          ? { assignments: options.weekPlan.generic, sameDay: options.weekPlan.sameDay }
+          : null
+      })
     );
 
     const scheduleTable = {};
@@ -777,7 +1440,7 @@
   }
 
   /** Toàn bộ ca trong tháng là 1 người, trừ các ca đặc biệt 3 người. */
-  function solveWeeklyScheduleSingle(allStudents, priorityStudentIds, historicalCounts, thirdShifts) {
+  function solveWeeklyScheduleSingle(allStudents, priorityStudentIds, historicalCounts, thirdShifts, options = {}) {
     const normalizeWarnings = [];
     const safeStudents = normalizeStudents(allStudents, normalizeWarnings);
     const oldMembers = safeStudents.filter(s => s.role === 'old');
@@ -793,19 +1456,27 @@
       if (newMembers.length === 0) warnings.push('Thiếu nhóm Người Mới cho các ca đặc biệt 3 người.');
     }
 
-    const specialIds = SHIFTS.filter(s => thirdSet.has(s.id)).map(s => s.id);
-    const singleIds = SHIFTS.filter(s => !thirdSet.has(s.id)).map(s => s.id);
+    // Ô đã gán tay bị loại khỏi danh sách ca cần xếp (xem solveMultiWeekSchedule).
+    const fixedSet = new Set(Array.isArray(options.fixedShiftIds) ? options.fixedShiftIds : []);
+    const specialIds = SHIFTS.filter(s => thirdSet.has(s.id) && !fixedSet.has(s.id)).map(s => s.id);
+    const singleIds = SHIFTS.filter(s => !thirdSet.has(s.id) && !fixedSet.has(s.id)).map(s => s.id);
     const emptyGroup = { assignments: {}, counts: {}, unassigned: [], warnings: [] };
 
+    const weekPlan = options.weekPlan || null;
     const oldResult = specialIds.length
-      ? scheduleGroupShifts(oldMembers, 'old', priorityStudentIds, historicalCounts, specialIds)
+      ? scheduleGroupShifts(oldMembers, 'old', priorityStudentIds, historicalCounts, specialIds,
+        weekPlan ? { assignments: weekPlan.old, sameDay: weekPlan.sameDay } : null)
       : emptyGroup;
     const newResult = specialIds.length
-      ? scheduleGroupShifts(newMembers, 'new', priorityStudentIds, historicalCounts, specialIds)
+      ? scheduleGroupShifts(newMembers, 'new', priorityStudentIds, historicalCounts, specialIds,
+        weekPlan ? { assignments: weekPlan.new, sameDay: weekPlan.sameDay } : null)
       : emptyGroup;
 
-    const initialCounts = {};
+    const initialCounts = Object.assign({}, options.preassignedCounts || {});
     const blockedDays = {};
+    Object.entries(options.blockedDays || {}).forEach(([id, days]) => {
+      blockedDays[id] = Array.isArray(days) ? days.slice() : [];
+    });
     const roleCounts = { old: 0, new: 0 };
     specialIds.forEach(id => {
       const shift = SHIFT_MAP[id] || { id, dayKey: String(id).split('_')[0] };
@@ -821,7 +1492,12 @@
     const singleResult = singleIds.length
       ? scheduleSingleShifts(
         safeStudents, singleIds, priorityStudentIds, historicalCounts,
-        blockedDays, initialCounts, roleCounts
+        blockedDays, initialCounts, roleCounts,
+        Object.assign({}, options, {
+          plan: weekPlan
+            ? { assignments: weekPlan.generic, sameDay: weekPlan.sameDay }
+            : null
+        })
       )
       : emptyGroup;
 
@@ -906,8 +1582,8 @@
   }
 
   /** Chế độ 2 người/ca nhưng một số ca đặc biệt được nâng lên 3 (người 3 thủ công). */
-  function solveWeeklyScheduleWithThird(allStudents, priorityStudentIds, historicalCounts, thirdShifts) {
-    const base = solveWeeklyScheduleLegacy(allStudents, priorityStudentIds, historicalCounts);
+  function solveWeeklyScheduleWithThird(allStudents, priorityStudentIds, historicalCounts, thirdShifts, weekPlan) {
+    const base = solveWeeklyScheduleLegacy(allStudents, priorityStudentIds, historicalCounts, weekPlan);
     const thirdSet = new Set(Array.isArray(thirdShifts) ? thirdShifts : []);
     let full = 0;
     let partial = 0;
@@ -946,24 +1622,51 @@
    * options = { peoplePerShift: 1|2, anyRole: true, thirdShifts: ['T2_S', ...] }
    */
   function solveWeeklySchedule(allStudents, priorityStudentIds = [], historicalCounts = {}, options) {
-    if (options && (options.anyRole || options.schedulingMode === 'random'
-      || options.schedulingMode === 'new-first')) {
+    let opts = options;
+    // Gọi trực tiếp API 1 tuần (không có bản kế hoạch của bộ xếp tháng) thì
+    // giải luôn một mạng luồng cho đúng tuần đó — vẫn là nghiệm tối ưu, chỉ
+    // khác là phạm vi tối ưu là 1 tuần.
+    if (flowApplies(opts) && !(opts && opts.weekPlan)) {
+      const normalized = normalizeStudents(allStudents, []);
+      if (normalized.length > 0) {
+        const fixedIds = (opts && Array.isArray(opts.fixedShiftIds)) ? opts.fixedShiftIds : [];
+        const cyclePlan = buildCycleFlowPlan(normalized, 1, opts || {}, {
+          availForWeek: (student) => student.availableShifts || [],
+          fixedSlots: new Set(fixedIds.map(id => `1:${id}`)),
+          blockedDays: { 1: (opts && opts.blockedDays) || {} },
+          baseCounts: Object.assign(
+            {}, historicalCounts || {}, (opts && opts.preassignedCounts) || {}
+          )
+        });
+        opts = Object.assign({}, opts, { weekPlan: narrowFlowPlanToWeek(cyclePlan, 1) });
+      }
+    }
+    const weekPlan = (opts && opts.weekPlan) || null;
+
+    if (opts && (opts.anyRole || opts.schedulingMode === 'random'
+      || opts.schedulingMode === 'new-first')) {
       return solveWeeklyScheduleAnyRole(
         allStudents,
         priorityStudentIds,
         historicalCounts,
-        options.peoplePerShift === 1 ? 1 : 2,
-        options
+        opts.peoplePerShift === 1 ? 1 : 2,
+        opts
       );
     }
-    if (options && options.peoplePerShift === 1) {
-      return solveWeeklyScheduleSingle(allStudents, priorityStudentIds, historicalCounts, options.thirdShifts);
+    if (opts && opts.peoplePerShift === 1) {
+      return solveWeeklyScheduleSingle(
+        allStudents, priorityStudentIds, historicalCounts, opts.thirdShifts, opts
+      );
     }
-    const thirdShifts = options && Array.isArray(options.thirdShifts) ? options.thirdShifts : [];
+    const thirdShifts = opts && Array.isArray(opts.thirdShifts) ? opts.thirdShifts : [];
     if (thirdShifts.length > 0) {
-      return solveWeeklyScheduleWithThird(allStudents, priorityStudentIds, historicalCounts, thirdShifts);
+      return solveWeeklyScheduleWithThird(
+        allStudents, priorityStudentIds, historicalCounts, thirdShifts, weekPlan
+      );
     }
-    return solveWeeklyScheduleLegacy(allStudents, priorityStudentIds, historicalCounts);
+    return solveWeeklyScheduleLegacy(
+      allStudents, priorityStudentIds, historicalCounts, weekPlan
+    );
   }
 
   // Bí danh tương thích ngược
@@ -1034,22 +1737,88 @@
     // Dành trước một ca trong CẢ THÁNG cho mỗi người Mới. Ghép cặp cực đại
     // có thể dời người rảnh nhiều ca để nhường ca duy nhất của người khác.
     // Không lặp lại quota này mỗi tuần; các ca còn lại ưu tiên người Cũ.
-    let newMemberMatches = null;
-    if (options && options.peoplePerShift === 1 && options.schedulingMode === 'new-first') {
-      const fixedSlots = new Set();
-      const alreadyAssigned = new Set();
-      const knownIds = new Set(safeStudents.map(s => s.id));
-      Object.entries(options.manualSlots || {}).forEach(([week, slots]) => {
-        if (!/^\d+$/.test(week) || Number(week) < 1 || Number(week) > numWeeks) return;
-        Object.entries(slots || {}).forEach(([shiftId, record]) => {
-          if (!SHIFT_MAP[shiftId] || !record) return;
-          const ids = [record.oldId, record.newId, record.thirdId].filter(Boolean);
-          // Cùng quy tắc với admin: bỏ ô tham chiếu người đã bị xoá.
-          if (ids.some(id => !knownIds.has(id))) return;
-          fixedSlots.add(`${Number(week)}:${shiftId}`);
-          ids.forEach(id => alreadyAssigned.add(id));
+    // ----------------------------------------------------------------------
+    // Ô ĐÃ GÁN TAY ("gán tay") — thu thập MỘT LẦN cho MỌI chế độ.
+    //
+    // ⚠️ BUG ĐÃ SỬA: trước đây chỉ chế độ 'new-first' biết tới options.manualSlots.
+    // Mọi chế độ khác (kể cả toàn bộ đường 1 người/ca) xếp auto vào CẢ những ô
+    // mà ngay sau đó giao diện ghi đè lại bằng người đã gán tay
+    // (reapplyManualSlots). Hậu quả thật:
+    //   (a) suất trực auto ở ô đó bị bỏ đi trong im lặng -> có người lẽ ra
+    //       được 1 ca lại thành 0 ca dù vẫn còn chỗ,
+    //   (b) người được gán tay bị auto xếp thêm một ca khác CÙNG NGÀY (bộ xếp
+    //       không biết họ đã trực ngày đó) -> trực cả sáng + chiều,
+    //   (c) cân bằng số ca tính trên các chỗ không thật sự được dùng.
+    // Nay mọi chế độ đều coi ô gán tay là ĐÃ XẾP: không xếp lại, khoá ngày đó
+    // cho người được gán, và tính số ca ấy vào cân bằng cả tuần và cả tháng.
+    //
+    // Chỉ công nhận ô mà MỌI id còn trong danh sách CTV — đúng quy tắc của
+    // reapplyManualSlots (ô tham chiếu người đã bị xoá sẽ bị bỏ qua, nên auto
+    // vẫn phải điền ô ấy). Ô gán tay rỗng (admin cố ý để trống) vẫn là ô cố
+    // định, vì reapply cũng sẽ xoá sạch ô đó.
+    // ----------------------------------------------------------------------
+    const knownIds = new Set(safeStudents.map(s => s.id));
+    const fixedSlots = new Set();
+    const alreadyAssigned = new Set();
+    const manualByWeek = {};
+    Object.entries((options && options.manualSlots) || {}).forEach(([week, slots]) => {
+      if (!/^\d+$/.test(week) || Number(week) < 1 || Number(week) > numWeeks) return;
+      const w = Number(week);
+      Object.entries(slots || {}).forEach(([shiftId, record]) => {
+        if (!SHIFT_MAP[shiftId] || !record) return;
+        const ids = [record.oldId, record.newId, record.thirdId].filter(Boolean);
+        if (ids.some(id => !knownIds.has(id))) return;
+        fixedSlots.add(`${w}:${shiftId}`);
+        if (!manualByWeek[w]) manualByWeek[w] = { shiftIds: [], blockedDays: {}, counts: {} };
+        manualByWeek[w].shiftIds.push(shiftId);
+        const dayKey = SHIFT_MAP[shiftId].dayKey;
+        ids.forEach(id => {
+          alreadyAssigned.add(id);
+          if (!manualByWeek[w].blockedDays[id]) manualByWeek[w].blockedDays[id] = [];
+          if (!manualByWeek[w].blockedDays[id].includes(dayKey)) {
+            manualByWeek[w].blockedDays[id].push(dayKey);
+          }
+          manualByWeek[w].counts[id] = (manualByWeek[w].counts[id] || 0) + 1;
         });
       });
+    });
+
+    // Trần ưu tiên nhóm tính trên số chỗ trực auto THẬT CÒN LẠI của cả tháng.
+    const capPerShift = (options && options.peoplePerShift === 1) ? 1 : 2;
+    const autoPlaces = Math.max(
+      0, (numWeeks * SHIFTS.length - fixedSlots.size) * capPerShift
+    );
+    const monthPriorityLimit = Number.isFinite(options && options.priorityLimit)
+      ? options.priorityLimit
+      : computePriorityLimit(autoPlaces, safeStudents);
+
+    // Bản kế hoạch TỐI ƯU cho CẢ CHU KỲ: giải một mạng luồng duy nhất cho mọi
+    // tuần cùng lúc, nên việc xếp tuần 1 đã tính tới hệ quả ở tuần 4 (greedy
+    // theo tuần trước đây không làm được điều này).
+    const manualMonthCounts = {};
+    Object.values(manualByWeek).forEach(weekInfo => {
+      Object.entries(weekInfo.counts).forEach(([id, n]) => {
+        manualMonthCounts[id] = (manualMonthCounts[id] || 0) + n;
+      });
+    });
+    const cycleFlowPlan = flowApplies(options)
+      ? buildCycleFlowPlan(
+        safeStudents,
+        numWeeks,
+        Object.assign({}, options, { priorityLimit: monthPriorityLimit }),
+        {
+          availForWeek: (student, week) => getAvailableShiftsForWeek(student, week),
+          fixedSlots,
+          blockedDays: Object.fromEntries(
+            Object.entries(manualByWeek).map(([w, info]) => [w, info.blockedDays])
+          ),
+          baseCounts: manualMonthCounts
+        }
+      )
+      : null;
+
+    let newMemberMatches = null;
+    if (!cycleFlowPlan && options && options.peoplePerShift === 1 && options.schedulingMode === 'new-first') {
       const monthSlotIds = Array.from({ length: numWeeks }, (_, i) =>
         SHIFTS.map(s => `${i + 1}:${s.id}`)).flat().filter(id => !fixedSlots.has(id));
       const newMembers = safeStudents.filter(s => s.role === 'new' && !alreadyAssigned.has(s.id)).map(s => ({
@@ -1078,21 +1847,32 @@
         })
         .map(s => s.id);
 
-      const weekOptions = newMemberMatches ? {
+      const weekManual = manualByWeek[w] || { shiftIds: [], blockedDays: {}, counts: {} };
+      const weekOptions = {
         ...options,
-        reservedNewAssignments: Object.fromEntries(Object.entries(newMemberMatches)
+        priorityLimit: monthPriorityLimit,
+        fixedShiftIds: weekManual.shiftIds,
+        blockedDays: weekManual.blockedDays,
+        preassignedCounts: weekManual.counts,
+        weekPlan: cycleFlowPlan ? narrowFlowPlanToWeek(cycleFlowPlan, w) : null
+      };
+      if (newMemberMatches) {
+        weekOptions.reservedNewAssignments = Object.fromEntries(Object.entries(newMemberMatches)
           .filter(([key]) => key.startsWith(`${w}:`))
-          .map(([key, id]) => [key.split(':')[1], id]))
-      } : options;
+          .map(([key, id]) => [key.split(':')[1], id]));
+      }
       const weekSchedule = solveWeeklySchedule(weekStudents, priorityIds, historicalCounts, weekOptions);
       weekSchedule.weekNumber = w;
       weekSchedule.calendarInfo = calendarWeeks[w - 1] || null;
       weeks.push(weekSchedule);
 
-      // Cập nhật số ca lũy kế sau tuần này
+      // Cập nhật số ca lũy kế sau tuần này. Ca gán tay của tuần này cũng được
+      // cộng vào: nó không nằm trong studentStats (auto đã bỏ qua ô đó) nhưng
+      // vẫn là ca người đó phải trực, nên phải tính khi cân bằng tuần sau.
       safeStudents.forEach(s => {
         const assignedInWeek = weekSchedule.studentStats[s.id]?.assignedCount || 0;
-        historicalCounts[s.id] = (historicalCounts[s.id] || 0) + assignedInWeek;
+        historicalCounts[s.id] = (historicalCounts[s.id] || 0)
+          + assignedInWeek + (weekManual.counts[s.id] || 0);
       });
     }
 
@@ -1242,7 +2022,11 @@
     runTwoWeekSchedule,
     runMonthSchedule,
     scheduleGroupShifts,
-    maxBipartiteMatch
+    maxBipartiteMatch,
+    // Trục "ưu tiên nhóm" — dùng chung với js/admin.js và bộ kiểm thử.
+    GROUP_PRIORITY_VALUES,
+    normalizeGroupPriority,
+    computePriorityLimit
   };
 
   // Xuất ra phạm vi toàn cục Browser và môi trường Node.js

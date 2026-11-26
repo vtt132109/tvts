@@ -452,6 +452,461 @@ runTest('Dữ liệu cũ chưa có cấu trúc tuần vẫn dùng availableShift
   }
 });
 
+// ============================================================================
+// TEST GROUP 9: ƯU TIÊN NHÓM (Cân bằng / Ưu tiên Mới / Ưu tiên Cũ)
+// ============================================================================
+const ALL_SHIFTS = SHIFTS.map(s => s.id);
+
+/** Danh sách CTV mẫu: n người, k người đầu là Cũ, tất cả rảnh mọi ca mọi tuần. */
+function makeRoster(countOld, countNew, shifts = ALL_SHIFTS) {
+  const monthly = { 1: shifts, 2: shifts, 3: shifts, 4: shifts };
+  return [
+    ...Array.from({ length: countOld }, (_, i) => ({
+      id: `o${i}`, studentId: `210000${i}`, fullName: `Cu ${i}`, role: 'old',
+      availableShifts: shifts, monthlyAvailableShifts: monthly
+    })),
+    ...Array.from({ length: countNew }, (_, i) => ({
+      id: `n${i}`, studentId: `220000${i}`, fullName: `Moi ${i}`, role: 'new',
+      availableShifts: shifts, monthlyAvailableShifts: monthly
+    }))
+  ];
+}
+
+/** Số ca mỗi người trong cả tháng, đọc từ chính bảng phân công (không tin stats). */
+function countsFromSchedule(result) {
+  const counts = {};
+  (result.weeks || []).forEach(week => {
+    Object.values(week.scheduleTable || {}).forEach(slot => {
+      [slot.oldMember, slot.newMember, slot.thirdMember].filter(Boolean).forEach(m => {
+        counts[m.id] = (counts[m.id] || 0) + 1;
+      });
+    });
+  });
+  return counts;
+}
+
+function shareOf(result, role) {
+  const counts = countsFromSchedule(result);
+  return Object.entries(counts)
+    .filter(([id]) => (role === 'old' ? id.startsWith('o') : id.startsWith('n')))
+    .reduce((sum, [, n]) => sum + n, 0);
+}
+
+runTest('Cân bằng: chênh lệch số ca max-min ≤ 1 và tỉ lệ Cũ/Mới theo quy mô nhóm', () => {
+  const students = makeRoster(4, 2);
+  const result = runMonthSchedule(students, 2026, 11, {
+    peoplePerShift: 1, anyRole: true, groupPriority: 'balance'
+  });
+  const counts = countsFromSchedule(result);
+  const values = students.map(s => counts[s.id] || 0);
+  assert.strictEqual(values.reduce((a, b) => a + b, 0), 40, 'Phải lấp đủ 40 ca');
+  assert.ok(Math.max(...values) - Math.min(...values) <= 1,
+    `Cân bằng phải chia đều: ${JSON.stringify(values)}`);
+  // 6 người chia 40 ca -> mỗi người 6 hoặc 7 ca, nên nhóm 2 người Mới phải
+  // nhận xấp xỉ 2/6 tổng số ca (12..14), tức tỉ lệ theo quy mô nhóm.
+  const newShare = shareOf(result, 'new');
+  assert.ok(newShare >= 12 && newShare <= 14,
+    `Nhóm Mới (2/6 người) phải nhận ~1/3 số ca, thực tế ${newShare}`);
+});
+
+runTest('Ưu tiên người Mới: nhóm Mới nhận nhiều ca hơn chế độ Cân bằng, trong trần công bằng + 1', () => {
+  // 2 Cũ + 2 Mới, 40 chỗ -> suất công bằng 10, trần ưu tiên 11.
+  const students = makeRoster(2, 2);
+  const balanced = runMonthSchedule(students, 2026, 11, {
+    peoplePerShift: 1, anyRole: true, groupPriority: 'balance'
+  });
+  const newFirst = runMonthSchedule(students, 2026, 11, {
+    peoplePerShift: 1, anyRole: true, groupPriority: 'new'
+  });
+  assert.ok(shareOf(newFirst, 'new') > shareOf(balanced, 'new'),
+    `Ưu tiên Mới phải cho nhóm Mới nhiều ca hơn Cân bằng `
+    + `(${shareOf(newFirst, 'new')} vs ${shareOf(balanced, 'new')})`);
+
+  // Trần ưu tiên = floor(40 chỗ / 4 người đăng ký) + 1 = 11.
+  const limit = window.SchedulerEngine.computePriorityLimit(40, students);
+  assert.strictEqual(limit, 11, 'Trần ưu tiên của bộ dữ liệu này phải là 11');
+  const counts = countsFromSchedule(newFirst);
+  students.filter(s => s.role === 'new').forEach(s => {
+    assert.ok(counts[s.id] <= limit,
+      `${s.id} nhận ${counts[s.id]} ca, vượt trần ${limit}`);
+  });
+  // Và không ai bị đói ca: nhóm Cũ vẫn phải có ca.
+  students.forEach(s => {
+    assert.ok((counts[s.id] || 0) >= 1, `${s.id} không có ca nào dù vẫn còn chỗ`);
+  });
+});
+
+runTest('Ưu tiên người Cũ: đối xứng với ưu tiên Mới, vẫn không ai bị đói ca', () => {
+  const students = makeRoster(2, 2);
+  const balanced = runMonthSchedule(students, 2026, 11, {
+    peoplePerShift: 1, anyRole: true, groupPriority: 'balance'
+  });
+  const oldFirst = runMonthSchedule(students, 2026, 11, {
+    peoplePerShift: 1, anyRole: true, groupPriority: 'old'
+  });
+  assert.ok(shareOf(oldFirst, 'old') > shareOf(balanced, 'old'),
+    `Ưu tiên Cũ phải cho nhóm Cũ nhiều ca hơn Cân bằng `
+    + `(${shareOf(oldFirst, 'old')} vs ${shareOf(balanced, 'old')})`);
+  const counts = countsFromSchedule(oldFirst);
+  students.forEach(s => {
+    assert.ok((counts[s.id] || 0) >= 1, `${s.id} không có ca nào dù vẫn còn chỗ`);
+  });
+  students.filter(s => s.role === 'old').forEach(s => {
+    assert.ok(counts[s.id] <= 11, `${s.id} nhận ${counts[s.id]} ca, vượt trần 11`);
+  });
+});
+
+runTest('Chống đói ca thắng mọi ưu tiên: thiếu chỗ thì mỗi người tối đa 1 ca', () => {
+  // 50 người đăng ký, chỉ 40 chỗ (1 người/ca). Không ai được nhận ca thứ 2
+  // trong khi vẫn còn người chưa có ca nào — kể cả nhóm được ưu tiên.
+  const students = makeRoster(25, 25);
+  for (const groupPriority of ['balance', 'new', 'old']) {
+    const result = runMonthSchedule(students, 2026, 11, {
+      peoplePerShift: 1, anyRole: true, groupPriority
+    });
+    const counts = countsFromSchedule(result);
+    const values = Object.values(counts);
+    assert.strictEqual(values.reduce((a, b) => a + b, 0), 40, `${groupPriority}: phải lấp đủ 40 ca`);
+    assert.strictEqual(Math.max(...values), 1,
+      `${groupPriority}: không ai được 2 ca khi còn người chưa có ca nào`);
+    assert.strictEqual(values.length, 40, `${groupPriority}: phải phủ đúng 40 người khác nhau`);
+  }
+});
+
+runTest('Ưu tiên nhóm 2 người/ca không phân biệt: vẫn đủ 2 người mỗi ca và đúng ca rảnh', () => {
+  const students = makeRoster(3, 3);
+  for (const groupPriority of ['balance', 'new', 'old']) {
+    const result = runMonthSchedule(students, 2026, 11, {
+      peoplePerShift: 2, anyRole: true, groupPriority
+    });
+    result.weeks.forEach(week => {
+      const seen = new Set();
+      Object.entries(week.scheduleTable).forEach(([shiftId, slot]) => {
+        const members = [slot.oldMember, slot.newMember].filter(Boolean);
+        assert.strictEqual(members.length, 2, `${groupPriority}/${shiftId}: phải đủ 2 người`);
+        members.forEach(m => {
+          assert.ok(m.availableShifts.includes(shiftId), 'Không được xếp ngoài ca rảnh');
+          const key = `${m.id}@${shiftId.split('_')[0]}`;
+          assert.ok(!seen.has(key), `${m.id} bị xếp 2 ca cùng ngày`);
+          seen.add(key);
+        });
+      });
+    });
+  }
+});
+
+runTest('Ưu tiên nhóm không đổi luật 1 Mới + 1 Cũ khi chế độ là cặp vai trò', () => {
+  const students = makeRoster(3, 3);
+  for (const groupPriority of ['balance', 'new', 'old']) {
+    const result = runMonthSchedule(students, 2026, 11, { peoplePerShift: 2, groupPriority });
+    result.weeks.forEach(week => {
+      Object.values(week.scheduleTable).forEach(slot => {
+        assert.strictEqual(slot.oldMember.role, 'old', 'Vị trí 1 vẫn phải là Người Cũ');
+        assert.strictEqual(slot.newMember.role, 'new', 'Vị trí 2 vẫn phải là Người Mới');
+      });
+    });
+  }
+});
+
+runTest('normalizeGroupPriority: giá trị lạ hoặc thiếu đều về Cân bằng', () => {
+  const norm = window.SchedulerEngine.normalizeGroupPriority;
+  assert.deepStrictEqual(window.SchedulerEngine.GROUP_PRIORITY_VALUES, ['balance', 'new', 'old']);
+  ['balance', 'new', 'old'].forEach(v => assert.strictEqual(norm(v), v));
+  [undefined, null, '', 'any-role', 'new-first', 'balanced', 0, {}].forEach(v => {
+    assert.strictEqual(norm(v), 'balance', `Giá trị ${JSON.stringify(v)} phải về 'balance'`);
+  });
+});
+
+// ============================================================================
+// TEST GROUP 10: BỘ GIẢI LUỒNG TỐI ƯU (min-cost max-flow) — tính tối ưu,
+// tính tiền định, hiệu năng và so sánh với thuật toán greedy cũ
+// ============================================================================
+
+function seededRng(seed) {
+  let value = seed >>> 0;
+  return () => { value = (Math.imul(value, 1664525) + 1013904223) >>> 0; return value / 4294967296; };
+}
+
+/** Thước đo của một lịch tháng, đọc trực tiếp từ bảng phân công. */
+function scheduleMetrics(result, students) {
+  let filled = 0;
+  let sameDay = 0;
+  const counts = {};
+  students.forEach(s => { counts[s.id] = 0; });
+  (result.weeks || []).forEach(week => {
+    const perDay = {};
+    Object.entries(week.scheduleTable || {}).forEach(([shiftId, slot]) => {
+      const day = shiftId.split('_')[0];
+      [slot.oldMember, slot.newMember, slot.thirdMember].filter(Boolean).forEach(m => {
+        filled++;
+        counts[m.id] = (counts[m.id] || 0) + 1;
+        const key = `${m.id}|${day}`;
+        perDay[key] = (perDay[key] || 0) + 1;
+        if (perDay[key] >= 2) sameDay++;
+      });
+    });
+  });
+  const registered = students.filter(
+    s => Object.values(s.monthlyAvailableShifts || {}).some(a => (a || []).length > 0)
+  );
+  const values = registered.map(s => counts[s.id] || 0);
+  return {
+    filled,
+    sameDay,
+    coverage: values.filter(v => v > 0).length,
+    spread: values.length > 0 ? Math.max(...values) - Math.min(...values) : 0,
+    sumSquares: values.reduce((sum, v) => sum + v * v, 0),
+    counts
+  };
+}
+
+function randomRoster(seed, sparse) {
+  const rnd = seededRng(seed);
+  const size = 3 + Math.floor(rnd() * 16);
+  return Array.from({ length: size }, (_, i) => {
+    const monthly = {};
+    for (let w = 1; w <= 4; w++) {
+      const p = sparse ? 0.12 : 0.15 + rnd() * 0.5;
+      monthly[w] = ALL_SHIFTS.filter(() => rnd() < p);
+    }
+    return {
+      id: `r${i}`, studentId: `23${String(i).padStart(5, '0')}`, fullName: `CTV ${i}`,
+      role: rnd() < 0.45 ? 'old' : 'new',
+      availableShifts: ALL_SHIFTS, monthlyAvailableShifts: monthly
+    };
+  });
+}
+
+const FLOW_COMPARE_MODES = [
+  { peoplePerShift: 2 },
+  { peoplePerShift: 1, anyRole: true },
+  { peoplePerShift: 2, anyRole: true }
+];
+
+/**
+ * Khoá so sánh ĐÚNG hàm mục tiêu của mạng luồng, theo thứ tự từ vựng
+ * (số càng nhỏ càng tốt):
+ *   1. −số chỗ lấp được      (lấp nhiều nhất)
+ *   2. +số ca buộc trùng ngày (ít nhất)
+ *   3. −số người có ≥ 1 ca    (phủ nhiều nhất)
+ *   4. +tổng bình phương số ca (công bằng nhất)
+ * Lưu ý: độ lệch max-min KHÔNG phải một bậc riêng — nó là hệ quả của bậc 4.
+ * Tránh một ca trùng ngày được xếp TRƯỚC việc san bằng số ca, nên có trường
+ * hợp lịch tối ưu lệch nhiều hơn một chút mà vẫn tốt hơn về tổng thể.
+ */
+function objectiveKey(metrics) {
+  return [-metrics.filled, metrics.sameDay, -metrics.coverage, metrics.sumSquares];
+}
+
+function compareKeys(a, b) {
+  for (let i = 0; i < a.length; i++) {
+    if (a[i] !== b[i]) return a[i] < b[i] ? -1 : 1;
+  }
+  return 0;
+}
+
+runTest('Bộ giải luồng KHÔNG BAO GIỜ kém hơn greedy cũ trên 200 danh sách ngẫu nhiên', () => {
+  // Đối chiếu trực tiếp: cùng đầu vào, `useFlow: false` chạy đường greedy cũ.
+  const summary = [];
+  FLOW_COMPARE_MODES.forEach(mode => {
+    let better = 0;
+    let spreadBetter = 0;
+    let sameDayBetter = 0;
+    let spreadGreedy = 0;
+    let spreadFlow = 0;
+    for (let seed = 1; seed <= 200; seed++) {
+      const students = randomRoster(seed * 97, false);
+      const greedy = runMonthSchedule(students, 2026, 11, { ...mode, useFlow: false });
+      const flow = runMonthSchedule(students, 2026, 11, mode);
+      const g = scheduleMetrics(greedy, students);
+      const f = scheduleMetrics(flow, students);
+      const label = `${JSON.stringify(mode)} seed=${seed}`;
+      const cmp = compareKeys(objectiveKey(f), objectiveKey(g));
+      assert.ok(cmp <= 0,
+        `${label}: lịch của bộ giải luồng kém hơn greedy. `
+        + `luồng=${JSON.stringify(objectiveKey(f))} greedy=${JSON.stringify(objectiveKey(g))}`);
+      assert.ok(f.filled >= g.filled,
+        `${label}: luồng lấp ít chỗ hơn greedy (${f.filled} < ${g.filled})`);
+      if (cmp < 0) better++;
+      if (f.spread < g.spread) spreadBetter++;
+      if (f.sameDay < g.sameDay) sameDayBetter++;
+      spreadGreedy += g.spread;
+      spreadFlow += f.spread;
+    }
+    summary.push(`${JSON.stringify(mode)}: tốt hơn ${better}/200 `
+      + `(lệch ca ${spreadFlow} vs ${spreadGreedy}, bớt trùng ngày ${sameDayBetter} lần)`);
+    assert.ok(better > 0, `${JSON.stringify(mode)}: luồng phải tốt hơn greedy ở ít nhất một danh sách`);
+  });
+  console.log(`      · ${summary.join('\n      · ')}`);
+});
+
+runTest('Bộ giải luồng tiền định: cùng đầu vào cho ra cùng một lịch', () => {
+  const signature = (result) => JSON.stringify((result.weeks || []).map(
+    w => Object.entries(w.scheduleTable).map(([id, slot]) => [
+      id, slot.oldMember?.id || null, slot.newMember?.id || null
+    ])
+  ));
+  for (const mode of FLOW_COMPARE_MODES.concat([{ peoplePerShift: 1, anyRole: true, groupPriority: 'new' }])) {
+    const students = randomRoster(4242, false);
+    const first = signature(runMonthSchedule(students, 2026, 11, mode));
+    assert.strictEqual(signature(runMonthSchedule(students, 2026, 11, mode)), first,
+      `${JSON.stringify(mode)}: lần chạy thứ 2 khác lần 1`);
+    assert.strictEqual(signature(runMonthSchedule(students, 2026, 11, mode)), first,
+      `${JSON.stringify(mode)}: lần chạy thứ 3 khác lần 1`);
+  }
+});
+
+runTest('Hiệu năng: 60 CTV × 4 tuần xếp xong dưới 200 ms ở mọi chế độ', () => {
+  const students = Array.from({ length: 60 }, (_, i) => {
+    const monthly = {};
+    for (let w = 1; w <= 4; w++) monthly[w] = ALL_SHIFTS;
+    return {
+      id: `p${i}`, studentId: `24${String(i).padStart(5, '0')}`, fullName: `CTV ${i}`,
+      role: i % 3 === 0 ? 'old' : 'new',
+      availableShifts: ALL_SHIFTS, monthlyAvailableShifts: monthly
+    };
+  });
+  const modes = FLOW_COMPARE_MODES.concat([
+    { peoplePerShift: 1, anyRole: true, groupPriority: 'new' },
+    { peoplePerShift: 1, schedulingMode: 'new-first' }
+  ]);
+  modes.forEach(mode => {
+    const started = Date.now();
+    runMonthSchedule(students, 2026, 11, mode);
+    const elapsed = Date.now() - started;
+    assert.ok(elapsed < 200, `${JSON.stringify(mode)} mất ${elapsed} ms (ngưỡng 200 ms)`);
+  });
+});
+
+/**
+ * Tìm kiếm VÉT CẠN cho mô hình 1 người/ca, không phân biệt vai trò, 1 tuần.
+ * Hàm mục tiêu xếp theo thứ tự từ vựng, GIỐNG HỆT hàm mục tiêu của mạng luồng:
+ *   nhiều chỗ lấp nhất → ít ca trùng ngày nhất → nhiều người có ca nhất →
+ *   tổng bình phương số ca nhỏ nhất.
+ */
+function bruteForceSingleWeek(students) {
+  const candidates = SHIFTS.map(shift => students.filter(
+    s => (s.availableShifts || []).includes(shift.id)
+  ));
+  const usable = SHIFTS.map((shift, i) => i).filter(i => candidates[i].length > 0);
+  let best = null;
+  const pick = new Array(SHIFTS.length).fill(null);
+
+  const evaluate = () => {
+    const counts = {};
+    const perDay = {};
+    let filled = 0;
+    let sameDay = 0;
+    pick.forEach((student, i) => {
+      if (!student) return;
+      filled++;
+      counts[student.id] = (counts[student.id] || 0) + 1;
+      const key = `${student.id}|${SHIFTS[i].dayKey}`;
+      perDay[key] = (perDay[key] || 0) + 1;
+      if (perDay[key] >= 2) sameDay++;
+    });
+    const values = Object.values(counts);
+    const key = [
+      -filled, sameDay, -values.length, values.reduce((sum, v) => sum + v * v, 0)
+    ];
+    if (!best || key.join(',') < best.key.join(',')) {
+      // So sánh từ vựng trên số, không dùng chuỗi.
+    }
+    if (!best) { best = { key, filled, sameDay, coverage: values.length }; return; }
+    for (let i = 0; i < key.length; i++) {
+      if (key[i] < best.key[i]) { best = { key, filled, sameDay, coverage: values.length }; return; }
+      if (key[i] > best.key[i]) return;
+    }
+  };
+
+  const recurse = (idx) => {
+    if (idx >= usable.length) { evaluate(); return; }
+    const shiftIdx = usable[idx];
+    pick[shiftIdx] = null;
+    recurse(idx + 1);
+    candidates[shiftIdx].forEach(student => {
+      pick[shiftIdx] = student;
+      recurse(idx + 1);
+    });
+    pick[shiftIdx] = null;
+  };
+  recurse(0);
+  return best;
+}
+
+runTest('Tối ưu chứng minh được: trùng khớp tìm kiếm vét cạn trên các danh sách nhỏ', () => {
+  // Giới hạn để vét cạn khả thi: ≤ 4 ca có ứng viên, ≤ 3 ứng viên mỗi ca.
+  const cases = [
+    [['T2_S', 'T2_C'], ['T2_S'], ['T2_C', 'T3_S']],
+    [['T2_S'], ['T2_S'], ['T2_S', 'T3_C']],
+    [['T2_S', 'T3_S', 'T4_S'], ['T3_S'], ['T4_S'], ['T2_S', 'T4_S']],
+    [['T2_S', 'T2_C'], ['T2_S', 'T2_C'], ['T2_S', 'T2_C']],
+    [['T5_S', 'T5_C', 'T6_S'], ['T5_S'], ['T6_S'], ['T5_C']],
+    [['T2_S'], ['T3_S'], ['T4_S'], ['T5_S']]
+  ];
+  cases.forEach((availList, caseIdx) => {
+    const students = availList.map((shifts, i) => ({
+      id: `b${i}`, studentId: `25${i}`, fullName: `B${i}`,
+      role: i % 2 === 0 ? 'old' : 'new', availableShifts: shifts
+    }));
+    const optimal = bruteForceSingleWeek(students);
+    const week = window.SchedulerEngine.solveWeeklySchedule(students, [], {}, {
+      peoplePerShift: 1, anyRole: true, groupPriority: 'balance'
+    });
+    const counts = {};
+    const perDay = {};
+    let filled = 0;
+    let sameDay = 0;
+    Object.entries(week.scheduleTable).forEach(([shiftId, slot]) => {
+      const member = slot.oldMember;
+      if (!member) return;
+      filled++;
+      counts[member.id] = (counts[member.id] || 0) + 1;
+      assert.ok(students.find(s => s.id === member.id).availableShifts.includes(shiftId),
+        `Case ${caseIdx}: xếp ngoài ca rảnh`);
+      const key = `${member.id}|${shiftId.split('_')[0]}`;
+      perDay[key] = (perDay[key] || 0) + 1;
+      if (perDay[key] >= 2) sameDay++;
+    });
+    assert.strictEqual(filled, optimal.filled,
+      `Case ${caseIdx}: lấp ${filled} chỗ, vét cạn tìm được ${optimal.filled}`);
+    assert.strictEqual(sameDay, optimal.sameDay,
+      `Case ${caseIdx}: ${sameDay} ca trùng ngày, vét cạn chỉ cần ${optimal.sameDay}`);
+    assert.strictEqual(Object.keys(counts).length, optimal.coverage,
+      `Case ${caseIdx}: phủ ${Object.keys(counts).length} người, vét cạn phủ ${optimal.coverage}`);
+  });
+});
+
+runTest('Ô gán tay: bộ xếp không chiếm ô đó, không xếp trùng ngày với người đã gán tay', () => {
+  // T2_S tuần 1 đã gán tay cho o0. Bộ xếp phải (a) để trống ô T2_S (giao diện
+  // sẽ ghi lại người đã gán), (b) KHÔNG xếp o0 vào T2_C tuần 1 (cùng ngày T2).
+  const students = makeRoster(2, 2);
+  const result = runMonthSchedule(students, 2026, 11, {
+    peoplePerShift: 1, anyRole: true, groupPriority: 'balance',
+    manualSlots: { 1: { T2_S: { oldId: 'o0', newId: null, thirdId: null } } }
+  });
+  const week1 = result.weeks[0].scheduleTable;
+  assert.strictEqual(week1.T2_S.oldMember, null, 'Ô đã gán tay phải để trống cho giao diện ghi lại');
+  assert.notStrictEqual(week1.T2_C.oldMember && week1.T2_C.oldMember.id, 'o0',
+    'Không được xếp người đã gán tay vào ca còn lại CÙNG NGÀY');
+  // Và ca gán tay vẫn được tính vào cân bằng: o0 nhận ít ca auto hơn.
+  const counts = countsFromSchedule(result);
+  const total = Object.values(counts).reduce((a, b) => a + b, 0);
+  assert.strictEqual(total, 39, '39 ca auto + 1 ca gán tay = 40');
+  assert.ok((counts.o0 || 0) <= Math.min(...students.filter(s => s.id !== 'o0').map(s => counts[s.id] || 0)),
+    `o0 đã có 1 ca gán tay nên phải nhận ít ca auto nhất: ${JSON.stringify(counts)}`);
+});
+
+runTest('Ô gán tay tham chiếu CTV đã bị xoá thì bộ xếp vẫn phải điền ô đó', () => {
+  const students = makeRoster(2, 2);
+  const result = runMonthSchedule(students, 2026, 11, {
+    peoplePerShift: 1, anyRole: true,
+    manualSlots: { 1: { T2_S: { oldId: 'nguoi_da_bi_xoa', newId: null, thirdId: null } } }
+  });
+  assert.ok(result.weeks[0].scheduleTable.T2_S.oldMember,
+    'Ô gán tay không còn hợp lệ -> auto phải xếp người cho ô đó');
+});
+
 console.log('\n================================================================');
 console.log(`📊 TỔNG KẾT KIỂM THỬ: ${passedTests}/${totalTests} TESTS ĐẠT CHUẨN (${Math.round((passedTests/totalTests)*100)}%)`);
 console.log('================================================================\n');

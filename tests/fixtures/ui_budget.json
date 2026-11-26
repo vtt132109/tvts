@@ -1,0 +1,72 @@
+{
+  "_note": "Ngân sách (ratchet) cho giao diện, đo ngày 2026-11-26 ở bước 0.3. Quy tắc: số đếm chỉ được GIẢM. Khi giảm thì hạ mức trong file này ở CÙNG commit, để không còn chỗ dư cho một lần tụt lùi không ai thấy.",
+  "inlineStyleAttributes": {
+    "_regex": "/style=\"/g",
+    "max": {
+      "admin.html": 406,
+      "index.html": 81,
+      "js/admin.js": 272,
+      "js/student.js": 36
+    }
+  },
+  "cssImportant": {
+    "_file": "css/style.css",
+    "_regex": "/!important/g",
+    "_scope": "CHỈ đếm ngoài các khối @media print cấp cao nhất, và CHỈ trên phần CSS đã bỏ comment. §3.1 và §3.6 cho phép khối in dùng !important (nó phải thắng cả quy tắc gốc lẫn bản vá chế độ tối), nên nếu gộp chung thì mỗi lần vá bản in lại phải nới ratchet — đúng kiểu tụt lùi mà ratchet sinh ra để chặn. Bỏ comment vì một dòng chú thích viết \"KHÔNG dùng !important\" không phải là một khai báo.",
+    "max": 240,
+    "_insidePrintAtBaseline": 64,
+    "_totalIncludingCommentsAtBaseline": 307
+  },
+  "darkThemePatches": {
+    "_file": "css/style.css",
+    "_regex": "/\\[data-theme=\"dark\"\\]\\s+[^{\\s]/g",
+    "_scope": "CHỈ đếm ngoài các khối @media print, và chỉ trên phần CSS đã bỏ comment. Selector [data-theme=\"dark\"] trong khối in không phải bản vá chế độ tối — nó là thứ GỠ chế độ tối khỏi tờ giấy (bước 1.2).",
+    "max": 170,
+    "_insidePrintAfterStep12": 27
+  },
+  "rawHexOutsideTokens": {
+    "_file": "css/style.css",
+    "_regex": "/#[0-9a-fA-F]{3,8}\\b/g",
+    "_scope": "Mọi dòng NGOÀI hai khối token cấp cao nhất :root { ... } và [data-theme=\"dark\"] { ... }, ngoài các khối @media print (màu bản in là màu GIẤY và MỰC, cố ý không đi qua token theme — xem §3.6), và chỉ trên phần CSS đã bỏ comment.",
+    "max": 560,
+    "_insidePrintAtBaseline": 15,
+    "_totalIncludingPrintAtBaseline": 575
+  },
+  "jsModalsMissingA11y": {
+    "_scope": "Mỗi chỗ gán className chứa modal-overlay / modal-backdrop trong js/*.js mà trong 20 dòng kế tiếp KHÔNG có đủ bộ H4: setAttribute('role','dialog'), setAttribute('aria-modal','true'), setAttribute('tabindex','-1'), setAttribute('aria-labelledby'...).",
+    "_expect": "Về 0 sau bước A11.",
+    "max": 3
+  },
+  "fontUrl": "https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap",
+  "cacheToken": {
+    "_scope": "Mọi thẻ <script src=\"js/....js?v=TOKEN\"> và <link href=\"css/....css?v=TOKEN\"> của hai trang phải dùng CÙNG một token.",
+    "internalScriptTags": 19,
+    "internalStylesheetTags": 2
+  },
+  "studentRoleBanList": {
+    "_scope": "H24 — quét index.html và js/student.js",
+    "caseSensitive": [
+      "role-old",
+      "role-new",
+      "member-old",
+      "member-new",
+      "member-role-tag",
+      "data-student-role",
+      "student-role-badge",
+      "badge-old",
+      "badge-new"
+    ],
+    "caseInsensitive": [
+      "tập sự"
+    ],
+    "_notBanned": "\"chính thức\" — đang có trong văn xuôi bình thường (index.html, js/student.js: \"Lịch trực chính thức...\")."
+  },
+  "firstCssRule": {
+    "_file": "css/style.css",
+    "_scope": "Quy tắc đầu tiên sau comment phải là @media print ẩn .student-role-badge và #schedule-coverage-summary.",
+    "mustContain": [
+      ".student-role-badge",
+      "#schedule-coverage-summary"
+    ]
+  }
+}

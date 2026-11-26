@@ -1,29 +1,11 @@
 const { test, expect } = require('@playwright/test');
 const fixtures = require('./fixtures');
-
-async function seed(page, { local, session, testFlag = true, claim = null }) {
-  await page.addInitScript(({ local, session, testFlag, claim }) => {
-    if (testFlag) window.__TVTS_AUTH_TEST__ = true;
-    // Chỉ seed một lần cho mỗi tab. Nếu seed lại ở mỗi reload, các bài test
-    // kiểm tra lưu/xoá sẽ luôn thấy dữ liệu fixture cũ và không bắt được lỗi.
-    if (sessionStorage.getItem('tvts_e2e_seeded') === '1') return;
-    Object.entries(local || {}).forEach(([key, value]) => localStorage.setItem(key, value));
-    Object.entries(session || {}).forEach(([key, value]) => sessionStorage.setItem(key, value));
-    if (claim) {
-      localStorage.setItem('ts_scheduler_claim_requests_v1', JSON.stringify([claim]));
-    }
-    sessionStorage.setItem('tvts_e2e_seeded', '1');
-  }, { local, session, testFlag, claim });
-}
+// seed() và bộ chặn request ngoài miền đã tách sang ./seed.js để ui.spec.js
+// dùng chung đúng một bản. Hành vi không đổi.
+const { seed, blockExternalRequests } = require('./seed');
 
 test.beforeEach(async ({ page }) => {
-  await page.route('**/*', route => {
-    const url = route.request().url();
-    if (url.startsWith('http://127.0.0.1:8137') || url.startsWith('data:')) {
-      return route.continue();
-    }
-    return route.abort();
-  });
+  await blockExternalRequests(page);
 });
 
 test('admin: cờ sessionStorage giả không mở được dashboard', async ({ page }) => {

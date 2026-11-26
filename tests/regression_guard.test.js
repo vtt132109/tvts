@@ -798,7 +798,12 @@ runTest('6.5: CSS không tham chiếu @keyframes chưa định nghĩa', () => {
   for (const m of css.matchAll(/animation(?:-name)?\s*:\s*([^;]+)/g)) {
     m[1].split(',').forEach(part => {
       part.trim().split(/\s+/)
-        .filter(t => t && !/^[\d.s]/.test(t)
+        // Bỏ qua CHỈ token bắt đầu bằng số (thời lượng 0.3s, hệ số 1.5). Bản cũ
+        // bỏ qua cả token bắt đầu bằng "s", nên mọi tên keyframes vần "s"
+        // (slideIn, shakeError, slotCheckBounce, securityWarningPulse) lọt khỏi
+        // guard: gõ sai tên một animation như vậy vẫn xanh. Làm CHẶT hơn ở bước
+        // 0.3 của kế hoạch thiết kế lại giao diện.
+        .filter(t => t && !/^[\d.]/.test(t)
           && !/^ease|^linear|^step|^cubic-bezier/.test(t)
           && !/infinite|alternate|both|forwards|backwards|normal|reverse|none|running|paused/.test(t)
           && !/^!/.test(t))
