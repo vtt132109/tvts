@@ -4392,21 +4392,24 @@ function buildWeeklyAvailabilityEditor() {
     { key: 'T5', label: 'T5' }, { key: 'T6', label: 'T6' }
   ];
   const periods = [{ key: 'S', label: 'Sáng' }, { key: 'C', label: 'Chiều' }];
+  // Bước A9: thẻ tuần và bảng ca lấy hình từ css/style.css (khối GĐ4b) thay cho
+  // style inline. Hàng tiêu đề PHẢI giữ đúng chuỗi `Ca,T2,T3,T4,T5,T6` và id
+  // `admin-cb-w*` — H18 / smoke.spec.js:160-172 đọc cả hai.
   host.innerHTML = [1, 2, 3, 4].map(week => `
-    <div style="border: 1px solid var(--border-color); border-radius: var(--radius-sm); padding: 0.55rem 0.65rem; background: var(--bg-card);">
-      <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.4rem; margin-bottom: 0.35rem;">
-        <strong style="font-size: 0.84rem;">Tuần ${week}</strong>
-        <span id="admin-week-count-${week}" style="font-size: 0.72rem; color: #64748b; font-weight: 600;">0 ca</span>
+    <div class="week-slot-card">
+      <div class="week-slot-head">
+        <strong class="week-slot-name">Tuần ${week}</strong>
+        <span id="admin-week-count-${week}" class="week-slot-count">0 ca</span>
       </div>
-      <table class="matrix-table" style="width: 100%;" aria-label="Ca rảnh tuần ${week}">
-        <thead><tr><th style="font-size: 0.72rem;">Ca</th>${days.map(d => `<th style="font-size: 0.72rem;">${d.label}</th>`).join('')}</tr></thead>
+      <table class="matrix-table week-slot-table" aria-label="Ca rảnh tuần ${week}">
+        <thead><tr><th>Ca</th>${days.map(d => `<th>${d.label}</th>`).join('')}</tr></thead>
         <tbody>
           ${periods.map(period => `
             <tr>
-              <td style="font-size: 0.72rem; font-weight: 700;">${period.label}</td>
+              <td>${period.label}</td>
               ${days.map(day => {
                 const id = `${day.key}_${period.key}`;
-                return `<td style="text-align:center;"><input type="checkbox" id="admin-cb-w${week}-${id}" class="admin-slot-cb" data-week="${week}" value="${id}" aria-label="Tuần ${week}, ${period.label} ${day.label}"></td>`;
+                return `<td><input type="checkbox" id="admin-cb-w${week}-${id}" class="admin-slot-cb" data-week="${week}" value="${id}" aria-label="Tuần ${week}, ${period.label} ${day.label}"></td>`;
               }).join('')}
             </tr>
           `).join('')}

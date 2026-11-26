@@ -1077,13 +1077,13 @@
       <div class="modal-header">
         <div>
           <h3 class="modal-title" id="reassign-modal-title">🔄 Điều Chỉnh Phân Công Ca Trực</h3>
-          <p style="font-size: 0.8rem; color: var(--text-muted);" id="modal-slot-title">Ca trực</p>
+          <p class="modal-subtitle" id="modal-slot-title">Ca trực</p>
         </div>
         <button class="modal-close-btn" id="btn-close-modal" aria-label="Đóng hộp thoại">&times;</button>
       </div>
       <div class="modal-body">
-        <div style="margin-bottom: 1rem;">
-          <span style="font-size: 0.82rem; color: var(--text-muted);">Vị trí cần gán:</span>
+        <div class="modal-meta-row">
+          <span>Vị trí cần gán:</span>
           <span id="modal-role-badge" class="badge"></span>
         </div>
 
@@ -1110,19 +1110,19 @@
        MODAL 2: THÊM / SỬA SINH VIÊN (DÀNH CHO ADMIN)
        ==================================================================== -->
   <div class="modal-overlay" id="student-form-modal" role="dialog" aria-modal="true" aria-labelledby="student-modal-title" tabindex="-1">
-    <div class="modal-box" style="max-width: 980px;">
+    <div class="modal-box modal-size-lg">
       <div class="modal-header">
         <div>
           <h3 class="modal-title" id="student-modal-title">Thêm Sinh Viên Mới</h3>
-          <p style="font-size: 0.8rem; color: var(--text-muted);">Nhập thông tin và chọn ca rảnh</p>
+          <p class="modal-subtitle">Nhập thông tin và chọn ca rảnh</p>
         </div>
         <button class="modal-close-btn" id="btn-close-student-modal" aria-label="Đóng hộp thoại">&times;</button>
       </div>
-      <div class="modal-body" style="max-height: 75vh; overflow-y: auto;">
+      <div class="modal-body">
         <form id="admin-student-form">
           <input type="hidden" id="admin-edit-student-id">
 
-          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
+          <div class="modal-form-grid">
             <div class="form-group">
               <label class="form-label" for="admin-input-fullname">
                 Họ và Tên <span class="required">*</span>
@@ -1137,7 +1137,7 @@
             </div>
           </div>
 
-          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
+          <div class="modal-form-grid">
             <div class="form-group">
               <label class="form-label" for="admin-input-phone">Số Điện Thoại</label>
               <input type="tel" id="admin-input-phone" class="form-input" inputmode="numeric" pattern="[0-9]{9,11}" maxlength="11" placeholder="0912345678" aria-label="Số Điện Thoại">
@@ -1161,7 +1161,7 @@
               <div style="display: flex; gap: 0.35rem; align-items: center;">
                 <button type="button" class="btn-chip" id="btn-admin-quick-all">Cả 4 tuần</button>
                 <button type="button" class="btn-chip" id="btn-admin-quick-clear">Xóa hết</button>
-                <button type="button" class="btn btn-warning-outline btn-sm" id="btn-admin-modal-clear-shifts" style="padding: 0.2rem 0.6rem; font-size: 0.8rem; border-color: #f59e0b; color: #d97706;">🧹 Đưa về 0 ca</button>
+                <button type="button" class="btn btn-warning-outline btn-sm" id="btn-admin-modal-clear-shifts">🧹 Đưa về 0 ca</button>
               </div>
             </div>
 
@@ -1171,7 +1171,7 @@
             </div>
           </div>
 
-          <div class="modal-footer" style="padding: 1rem 0 0; background: transparent; border: none;">
+          <div class="modal-footer modal-footer--inline">
             <button type="button" class="btn btn-secondary btn-sm" id="btn-cancel-student-modal">Hủy</button>
             <button type="submit" class="btn btn-primary btn-sm" id="btn-save-student-modal">Lưu Thông Tin</button>
           </div>
@@ -1184,15 +1184,15 @@
        MODAL 3: QUẢN LÝ QUYỀN TRUY CẬP & CẤP QUYỀN CÁN BỘ
        ==================================================================== -->
   <div class="modal-overlay" id="user-mgmt-modal" role="dialog" aria-modal="true" aria-labelledby="user-mgmt-modal-title" tabindex="-1">
-    <div class="modal-box" style="max-width: 680px;">
+    <div class="modal-box">
       <div class="modal-header">
         <div>
           <h3 class="modal-title" id="user-mgmt-modal-title">🔑 Quản Lý Quyền Truy Cập & Cán Bộ</h3>
-          <p style="font-size: 0.8rem; color: var(--text-muted);">Cấp quyền cho cán bộ tuyển sinh & quản lý mật khẩu bảo vệ</p>
+          <p class="modal-subtitle">Cấp quyền cho cán bộ tuyển sinh & quản lý mật khẩu bảo vệ</p>
         </div>
         <button class="modal-close-btn" id="btn-close-user-mgmt-modal" aria-label="Đóng hộp thoại">&times;</button>
       </div>
-      <div class="modal-body" style="max-height: 75vh; overflow-y: auto;">
+      <div class="modal-body">
         
         <!-- Tabs bên trong modal -->
         <div class="auth-tabs" style="margin-bottom: 1rem;">
@@ -1251,7 +1251,7 @@
             <label class="form-label" for="add-user-fullname">Họ và Tên Cán Bộ <span class="required">*</span></label>
             <input type="text" id="add-user-fullname" class="form-input" placeholder="Ví dụ: ThS. Hoàng Văn Nam" required aria-label="Họ và Tên Cán Bộ">
           </div>
-          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
+          <div class="modal-form-grid">
             <div class="form-group">
               <label class="form-label" for="add-user-username">Tên Đăng Nhập (Username) <span class="required">*</span></label>
               <input type="text" id="add-user-username" class="form-input" placeholder="Ví dụ: namhv" required aria-label="Tên Đăng Nhập Cán Bộ">
@@ -1265,7 +1265,7 @@
               </select>
             </div>
           </div>
-          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
+          <div class="modal-form-grid">
             <div class="form-group">
               <label class="form-label" for="add-user-pwd">Mật Khẩu <span class="required">*</span></label>
               <input type="password" id="add-user-pwd" class="form-input" placeholder="Tối thiểu 3 ký tự" required autocomplete="new-password" aria-label="Mật Khẩu Mới Cho Cán Bộ">
@@ -1310,7 +1310,7 @@
   <!-- ====================================================================
        MODAL 4: BẢNG TÍNH XUẤT EXCEL & SAO CHÉP GOOGLE SHEETS CHUẨN HCM-UTE
        ==================================================================== -->
-  <div class="modal-overlay excel-modal-overlay" id="excel-export-modal" role="dialog" aria-modal="true" aria-labelledby="excel-export-modal-title" tabindex="-1" style="z-index: 1050;">
+  <div class="modal-overlay excel-modal-overlay" id="excel-export-modal" role="dialog" aria-modal="true" aria-labelledby="excel-export-modal-title" tabindex="-1">
     <div class="modal-box excel-modal-dialog">
       <div class="modal-header" style="background: linear-gradient(135deg, #065f46, #047857); color: #ffffff;">
         <div style="display: flex; align-items: center; gap: 0.75rem;">
@@ -1399,7 +1399,7 @@
        MODAL NHẬP DANH SÁCH SINH VIÊN TỪ EXCEL / CSV (TASK 18)
        ==================================================================== -->
   <div class="modal-backdrop" id="import-excel-modal" role="dialog" aria-modal="true" aria-labelledby="import-excel-modal-title" tabindex="-1">
-    <div class="modal-content" style="max-width: 780px;">
+    <div class="modal-content modal-size-lg">
       <div class="modal-header">
         <h3 class="modal-title" id="import-excel-modal-title" style="display: flex; align-items: center; gap: 0.5rem;">
           <span>📥 Nhập Danh Sách Sinh Viên Từ File Excel / CSV</span>
@@ -1494,40 +1494,40 @@
        MODAL SỐ NGƯỜI MỖI CA (1 / 2 NGƯỜI, CA ĐẶC BIỆT 3 NGƯỜI)
        ==================================================================== -->
   <div class="modal-overlay modal-backdrop" id="modal-shift-capacity" role="dialog" aria-modal="true" aria-labelledby="modal-shift-capacity-title" tabindex="-1" style="display: none;">
-    <div class="modal-content" style="max-width: 620px; width: 92vw;">
+    <div class="modal-content">
       <div class="modal-header">
         <div>
           <h2 class="modal-title" id="modal-shift-capacity-title">👥 Số Người Mỗi Ca</h2>
-          <p style="font-size: 0.82rem; color: var(--text-muted); margin-top: 0.2rem;" id="shift-capacity-month-label"></p>
+          <p class="modal-subtitle" id="shift-capacity-month-label"></p>
         </div>
         <button type="button" class="modal-close" id="btn-shift-capacity-close" aria-label="Đóng">&times;</button>
       </div>
-      <div class="modal-body" style="padding: 1.1rem 1.25rem;">
-        <div style="font-weight: 700; font-size: 0.9rem; margin-bottom: 0.4rem;">Áp dụng cho toàn bộ ca trong tháng đang mở</div>
-        <label style="display: flex; align-items: center; gap: 0.5rem; font-size: 0.9rem; margin-bottom: 0.35rem; cursor: pointer;">
-          <input type="radio" name="shiftCapacityMode" value="1" style="accent-color: var(--primary);">
+      <div class="modal-body">
+        <div class="modal-section-title">Áp dụng cho toàn bộ ca trong tháng đang mở</div>
+        <label class="choice-card">
+          <input type="radio" name="shiftCapacityMode" value="1">
           <span><strong>1 người/ca</strong> — Xếp tự động xếp 1 người mỗi ca; vẫn thêm tay được người thứ 2/thứ 3 ở từng ca</span>
         </label>
-        <label style="display: flex; align-items: center; gap: 0.5rem; font-size: 0.9rem; margin-bottom: 0.75rem; cursor: pointer;">
-          <input type="radio" name="shiftCapacityMode" value="2" style="accent-color: var(--primary);">
+        <label class="choice-card">
+          <input type="radio" name="shiftCapacityMode" value="2">
           <span><strong>2 người/ca</strong> — Xếp 2 người theo chế độ đã chọn; vẫn thêm tay được người thứ 3</span>
         </label>
 
-        <div style="border-top: 1px solid var(--border-color); padding-top: 0.75rem; margin-top: 0.25rem;">
-          <div style="font-weight: 700; font-size: 0.9rem; margin-bottom: 0.25rem;">Thêm người cho từng ca</div>
-          <div class="form-hint" style="font-size: 0.78rem; margin-bottom: 0.55rem;">
+        <div class="choice-card-divider">
+          <div class="modal-section-title">Thêm người cho từng ca</div>
+          <div class="form-hint">
             Mức trên là số người <strong>cơ bản do auto xếp</strong>. Trên mỗi ca có nút
             <strong>➕ Thêm người</strong> để gán tay thêm người thứ 2/thứ 3 (tối đa 3 người/ca).
             Người thêm được giữ khi xếp tự động lại và tính vào công bằng, chấm công.
           </div>
-          <div class="form-hint" style="font-size: 0.78rem;">
+          <div class="form-hint">
             Cấu hình này chỉ áp dụng cho tháng đang mở và <strong>không dính sang tháng sau</strong>.
             Tháng mới mặc định 2 người/ca; mở lại nút này để chọn 1 nếu cần.
           </div>
         </div>
 
-        <label style="display: flex; align-items: center; gap: 0.5rem; font-size: 0.85rem; margin-top: 1rem; cursor: pointer;">
-          <input type="checkbox" id="shift-capacity-rerun" checked style="accent-color: var(--primary);">
+        <label class="choice-card">
+          <input type="checkbox" id="shift-capacity-rerun" checked>
           <span>Xếp lại lịch tự động sau khi lưu (giữ nguyên ca gán tay)</span>
         </label>
       </div>
@@ -1542,7 +1542,7 @@
        MODAL QUẢN LÝ & PHÊ DUYỆT ĐỔI CA (TASK 26)
        ==================================================================== -->
   <div class="modal-overlay modal-backdrop" id="modal-manage-swaps" role="dialog" aria-modal="true" aria-labelledby="modal-manage-swaps-title" tabindex="-1" style="display: none;">
-    <div class="modal-content" style="max-width: 900px;">
+    <div class="modal-content modal-size-lg">
       <div class="modal-header">
         <h3 class="modal-title" id="modal-manage-swaps-title" style="display: flex; align-items: center; gap: 0.5rem;">
           <span>🔄 Quản Lý & Phê Duyệt Đề Xuất Đổi Ca / Nhờ Trực Hộ</span>
@@ -1593,7 +1593,7 @@
        MODAL TRUNG TÂM SAO LƯU & PHỤC HỒI DỮ LIỆU (TASK 27)
        ==================================================================== -->
   <div class="modal-overlay modal-backdrop" id="modal-backup-center" role="dialog" aria-modal="true" aria-labelledby="modal-backup-center-title" tabindex="-1" style="display: none;">
-    <div class="modal-content" style="max-width: 820px;">
+    <div class="modal-content modal-size-lg">
       <div class="modal-header">
         <h3 class="modal-title" id="modal-backup-center-title" style="display: flex; align-items: center; gap: 0.5rem;">
           <span>💾 Trung Tâm Sao Lưu & Khôi Phục Dữ Liệu Tuyển Sinh</span>
@@ -1782,7 +1782,7 @@
        Tổng hợp ca trực văn phòng 4 tuần + các sự kiện ngoại kiểm đi tour
        ==================================================================== -->
   <div class="modal-overlay modal-backdrop" id="modal-month-payroll" role="dialog" aria-modal="true" aria-labelledby="month-payroll-title" tabindex="-1" style="display: none; z-index: 1060;">
-    <div class="modal-content payroll-modal-dialog" style="max-width: 1100px; width: 95vw; max-height: 92vh; display: flex; flex-direction: column;">
+    <div class="modal-content payroll-modal-dialog modal-size-xl">
       
       <!-- Modal Header -->
       <div class="modal-header payroll-modal-header" style="background: linear-gradient(135deg, #1e1b4b, #312e81); color: #ffffff; padding: 1.1rem 1.5rem; border-top-left-radius: var(--radius-lg); border-top-right-radius: var(--radius-lg);">
@@ -1920,7 +1920,7 @@
        MODAL 8: CHI TIẾT CÔNG TRỰC CỦA 1 CTV TRONG THÁNG
        ==================================================================== -->
   <div class="modal-overlay modal-backdrop" id="modal-payroll-student-detail" role="dialog" aria-modal="true" aria-labelledby="payroll-detail-student-name" tabindex="-1" style="display: none; z-index: 1080;">
-    <div class="modal-content" style="max-width: 580px; width: 90vw;">
+    <div class="modal-content">
       <div class="modal-header" style="background: var(--bg-card-hover); border-bottom: 1px solid var(--border-color);">
         <div>
           <h3 class="modal-title" id="payroll-detail-student-name" style="font-size: 1.1rem; color: var(--text-main);">
@@ -1932,7 +1932,7 @@
         </div>
         <button type="button" class="modal-close-btn" onclick="window.adminClosePayrollStudentDetail && window.adminClosePayrollStudentDetail()" aria-label="Đóng chi tiết">&times;</button>
       </div>
-      <div class="modal-body" style="padding: 1.25rem; max-height: 70vh; overflow-y: auto;">
+      <div class="modal-body">
         
         <div style="margin-bottom: 1.25rem;">
           <div style="font-weight: 700; font-size: 0.88rem; color: var(--text-main); margin-bottom: 0.4rem; display: flex; align-items: center; gap: 0.4rem;">
@@ -1967,7 +1967,7 @@
        MODAL TRUNG TÂM ĐỒNG BỘ ĐÁM MÂY (FIREBASE CLOUD SYNC CENTER)
        ==================================================================== -->
   <div class="modal-overlay modal-backdrop" id="modal-cloud-sync" role="dialog" aria-modal="true" aria-labelledby="modal-cloud-sync-title" tabindex="-1" style="display: none; z-index: 1070;">
-    <div class="modal-content" style="max-width: 780px; width: 92vw; max-height: 90vh; overflow-y: auto;">
+    <div class="modal-content modal-size-lg">
       <div class="modal-header">
         <div>
           <h2 class="modal-title" id="modal-cloud-sync-title" style="display: flex; align-items: center; gap: 0.5rem;">
@@ -2179,7 +2179,7 @@
        Lưu cục bộ trên máy đang dùng (localStorage), tối đa 200 dòng.
        ==================================================================== -->
   <div class="modal-overlay modal-backdrop" id="modal-audit-log" role="dialog" aria-modal="true" aria-labelledby="modal-audit-log-title" tabindex="-1" style="display: none;">
-    <div class="modal-content" style="max-width: 780px;">
+    <div class="modal-content modal-size-lg">
       <div class="modal-header">
         <h3 class="modal-title" id="modal-audit-log-title" style="display: flex; align-items: center; gap: 0.5rem;">
           <span>🧾 Nhật Ký Thao Tác Quản Trị</span>
@@ -2219,9 +2219,9 @@
   </div>
 
   <div class="modal-overlay modal-backdrop" id="modal-month-snapshot" role="dialog" aria-modal="true" aria-labelledby="month-snapshot-title" tabindex="-1" style="display: none;">
-    <div class="modal-content" style="width: 95vw; max-width: 1000px; max-height: 90vh; overflow-y: auto;">
+    <div class="modal-content modal-size-xl">
       <div class="modal-header">
-        <h3 id="month-snapshot-title">Hồ sơ tháng</h3>
+        <h3 class="modal-title" id="month-snapshot-title">Hồ sơ tháng</h3>
         <button type="button" class="modal-close-btn" aria-label="Đóng hồ sơ tháng" onclick="window.adminCloseMonthSnapshot()">&times;</button>
       </div>
       <div class="modal-body" id="month-snapshot-content"></div>

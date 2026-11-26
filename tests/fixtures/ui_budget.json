@@ -3,9 +3,9 @@
   "inlineStyleAttributes": {
     "_regex": "/style=\"/g",
     "max": {
-      "admin.html": 347,
+      "admin.html": 308,
       "index.html": 81,
-      "js/admin.js": 269,
+      "js/admin.js": 260,
       "js/student.js": 36
     }
   },
@@ -13,9 +13,9 @@
     "_file": "css/style.css",
     "_regex": "/!important/g",
     "_scope": "CHỈ đếm ngoài các khối @media print cấp cao nhất, và CHỈ trên phần CSS đã bỏ comment. §3.1 và §3.6 cho phép khối in dùng !important (nó phải thắng cả quy tắc gốc lẫn bản vá chế độ tối), nên nếu gộp chung thì mỗi lần vá bản in lại phải nới ratchet — đúng kiểu tụt lùi mà ratchet sinh ra để chặn. Bỏ comment vì một dòng chú thích viết \"KHÔNG dùng !important\" không phải là một khai báo.",
-    "max": 177,
+    "max": 152,
     "_insidePrintAtBaseline": 64,
-    "_log": "2.7h: 181 -> 180 khi xoá quy tắc hiệu ứng bentoModalIn (có dấu quan trọng) đặt trên .modal-box/.modal-content. Quy tắc đó chặn công thức modal M3 dùng dialogIn/sheetUp, mà §3.1 không cho thêm dấu quan trọng mới.",
+    "_log": "2.7h: 181 -> 180 khi xoá quy tắc hiệu ứng bentoModalIn (có dấu quan trọng) đặt trên .modal-box/.modal-content. Quy tắc đó chặn công thức modal M3 dùng dialogIn/sheetUp, mà §3.1 không cho thêm dấu quan trọng mới. | A9: 177 -> 152 khi xoá .payroll-modal-dialog, .excel-modal-dialog và .excel-modal-overlay (+ .active). Ba khối đó chỉ lặp lại cỡ, bề mặt và bóng mà .modal-box / .modal-overlay đã đặt, nhưng kèm dấu quan trọng nên chặn cả thang cỡ sm/md/lg/xl lẫn hiệu ứng dialogIn/sheetUp của 2.7h.",
     "_totalIncludingCommentsAtBaseline": 307
   },
   "darkThemePatches": {
