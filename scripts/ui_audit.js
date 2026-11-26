@@ -120,6 +120,9 @@ function findFreePort() {
 function httpGet(url) {
   return new Promise((resolve, reject) => {
     const req = http.get(url, res => {
+      // Như scripts/ui_capture.js: thiếu setEncoding thì ký tự UTF-8 nhiều byte
+      // bị cắt ngang ranh giới chunk sẽ thành U+FFFD, làm lệch số byte đo được.
+      res.setEncoding('utf8');
       let body = '';
       res.on('data', c => { body += c; });
       res.on('end', () => resolve({ status: res.statusCode, body }));
