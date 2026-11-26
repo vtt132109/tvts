@@ -1716,7 +1716,7 @@ select.form-input,
 .shift-progress-bar {
   width: 90px;
   height: 8px;
-  background: #e2e8f0;
+  background: var(--m3-surface-c-highest);
   border-radius: var(--radius-full);
   overflow: hidden;
 }
@@ -3083,12 +3083,10 @@ select.form-input,
   gap: 0.4rem;
 }
 
-.master-arrow-btn {
-  padding: 0.4rem 0.85rem !important;
-  font-size: var(--m3-label-l) !important;
-  font-weight: 700 !important;
-  border-radius: var(--radius-sm) !important;
-}
+/* Bốn khai báo !important của `.master-arrow-btn` đã bị xoá ở bước A6: chúng
+   chỉ tồn tại để thắng `.btn.btn-sm` (0,2,0) từ một selector 0,1,0, mà §3.1
+   cấm cách đó. Bản thay thế nằm trong khối GĐ4 dưới dạng
+   `.admin-page .master-arrow-btn` — cùng hạng 0,2,0 và đứng sau. */
 
 /* Master Month Container: Horizontal mode vs Vertical mode */
 .master-month-container {
@@ -11399,6 +11397,176 @@ label:not([class]):has(> input[type="radio"]) {
   background: var(--m3-surface-c-high);
   background: color-mix(in srgb, var(--m3-primary) var(--m3-state-hover), transparent);
   color: var(--m3-on-surface);
+}
+
+/* --------------------------------------------------------------------------
+   A6 · TOÀN CẢNH THÁNG VÀ THỐNG KÊ CÔNG BẰNG
+   --------------------------------------------------------------------------
+   - Mỗi tuần là một thẻ `surface-c-low` bo 28, pill trạng thái của tuần đọc
+     từ token thay cho hai cặp rgba/hex truyền tay trong template JS.
+   - Dòng công bằng: nền `surface-c`, bo bất đối xứng XEN KẼ (D21 — đây là bề
+     mặt trang trí, lặp 58 dòng nên nhịp so le giúp mắt bám hàng), thanh tiến
+     độ `primary`, dòng `--alert` dùng `warning-container` thay nền đỏ: "chưa
+     xếp ca" là việc CẦN LÀM, không phải lỗi, mà đỏ đã dành cho "ca trống".
+   - B3 — NHÃN VAI TRÒ KHÁC HÌNH DẠNG, CHỈ Ở TRANG QUẢN TRỊ: `Cũ` mang chấm
+     VUÔNG ĐẶC, `Mới` mang VÒNG RỖNG. Bản M3 chỉ phân biệt hai nhãn bằng màu
+     container, nên người không phân biệt màu đọc hai nhãn như nhau. Hình dạng
+     vẽ bằng `::before` trên chính nhãn, nên không thêm phần tử nào vào DOM và
+     không đụng `data-student-role` mà smoke.spec.js:441-454 đếm.
+     Neo `.admin-page`: H24 cấm mọi dấu vết vai trò ở cổng sinh viên.
+   - `.master-arrow-btn` mất 4 `!important` (xem ghi chú ở dòng ~3086).
+   -------------------------------------------------------------------------- */
+.admin-page .master-week-section {
+  background: var(--m3-surface-c-low);
+  border-color: transparent;
+  border-radius: var(--m3-shape-xl);
+  box-shadow: none;
+}
+
+.admin-page .master-week-header {
+  border-bottom-color: var(--m3-outline-variant);
+  gap: var(--sp-3);
+  flex-wrap: wrap;
+}
+
+.master-week-badge {
+  font-size: var(--m3-label-s);
+  border: 1px solid transparent;
+}
+
+.master-week-badge.is-full {
+  background: var(--m3-success-container);
+  color: var(--m3-on-success-container);
+}
+
+.master-week-badge.is-warning {
+  background: var(--m3-warning-container);
+  color: var(--m3-on-warning-container);
+}
+
+.master-week-open {
+  min-height: var(--touch-sm);
+  font-size: var(--m3-body-m);
+  font-weight: 700;
+}
+
+.admin-page .master-arrow-btn {
+  min-height: var(--touch-sm);
+  padding: 0 var(--sp-4);
+  font-size: var(--m3-body-m);
+  font-weight: 700;
+  border-radius: var(--m3-shape-full);
+}
+
+.admin-page .master-scroll-hint {
+  font-size: var(--m3-body-s);
+  color: var(--m3-on-surface-variant);
+}
+
+.admin-page .master-chip-btn {
+  min-height: var(--touch-sm);
+  padding: 0 var(--sp-4);
+  border-radius: var(--m3-shape-full);
+}
+
+/* --- Thống kê công bằng ------------------------------------------------- */
+.fairness-empty {
+  padding: var(--sp-2) 0;
+  font-size: var(--m3-body-m);
+  color: var(--m3-on-surface-variant);
+}
+
+.admin-page .fairness-item {
+  background: var(--m3-surface-c);
+  border-color: transparent;
+  border-radius: var(--m3-shape-lg) var(--m3-shape-xs) var(--m3-shape-lg) var(--m3-shape-xs);
+  padding: var(--sp-2) var(--sp-3);
+  min-height: var(--touch-sm);
+}
+
+/* Nhịp so le: dòng chẵn lật hướng bo góc. */
+.admin-page .fairness-item:nth-child(even) {
+  border-radius: var(--m3-shape-xs) var(--m3-shape-lg) var(--m3-shape-xs) var(--m3-shape-lg);
+}
+
+.admin-page .fairness-item--alert {
+  background: var(--m3-warning-container);
+  border-color: var(--m3-warning);
+  color: var(--m3-on-warning-container);
+}
+
+.admin-page .fairness-item--alert .fairness-name,
+.admin-page .fairness-item--alert .fairness-id,
+.admin-page .fairness-item--alert .fairness-item-meta,
+.admin-page .fairness-item--alert .fairness-item-meta strong,
+.admin-page .fairness-item--alert .fairness-assigned,
+.admin-page .fairness-item--alert .fairness-unassigned {
+  color: var(--m3-on-warning-container);
+}
+
+.admin-page .fairness-item--alert .fairness-unassigned::before {
+  background: var(--m3-on-warning-container);
+}
+
+.admin-page .fairness-id,
+.admin-page .fairness-assigned {
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+.admin-page .shift-progress-fill {
+  background: var(--m3-primary);
+}
+
+/* --- B3: nhãn vai trò phân biệt bằng HÌNH DẠNG, không chỉ bằng màu ------- */
+.admin-page .badge-old,
+.admin-page .badge-new {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1);
+  border-color: transparent;
+}
+
+.admin-page .badge-old {
+  background: var(--m3-tertiary-container);
+  color: var(--m3-on-tertiary-container);
+}
+
+.admin-page .badge-new {
+  background: var(--m3-primary-container);
+  color: var(--m3-on-primary-container);
+}
+
+.admin-page .badge-old::before,
+.admin-page .badge-new::before {
+  content: "";
+  flex: none;
+  width: 8px;
+  height: 8px;
+  box-sizing: border-box;
+}
+
+/* Cũ = chấm vuông ĐẶC. */
+.admin-page .badge-old::before {
+  background: var(--m3-on-tertiary-container);
+}
+
+/* Mới = vòng RỖNG. */
+.admin-page .badge-new::before {
+  border: 2px solid var(--m3-on-primary-container);
+  border-radius: 50%;
+}
+
+@media (forced-colors: active) {
+  .admin-page .badge-old::before,
+  .admin-page .badge-new::before {
+    forced-color-adjust: none;
+    background: CanvasText;
+  }
+
+  .admin-page .badge-new::before {
+    background: transparent;
+    border-color: CanvasText;
+  }
 }
 
 /* === end GĐ4 === */

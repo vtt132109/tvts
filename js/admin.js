@@ -5024,9 +5024,9 @@ function renderStudentTable() {
       .sort((a, b) => String(a.fullName || '').localeCompare(String(b.fullName || ''), 'vi'));
     const maxAssigned = Math.max(1, ...allMembers.map(m => monthlyCounts[m.id] || 0));
 
-    function renderList(members, container, roleColor) {
+    function renderList(members, container) {
       if (members.length === 0) {
-        container.innerHTML = `<div style="color: var(--text-muted); font-size: 0.85rem; padding: 0.5rem 0;">Chưa có sinh viên nhóm này.</div>`;
+        container.innerHTML = `<div class="fairness-empty">Chưa có sinh viên nhóm này.</div>`;
         return;
       }
 
@@ -5035,6 +5035,9 @@ function renderStudentTable() {
         const registered = hasMonthData ? getRegisteredShiftCount(m) : 0;
         // Có đăng ký mà chưa được xếp ca nào trong tháng -> báo đỏ để admin xử lý.
         const needsAssignment = registered > 0 && assigned === 0;
+        // Chỉ `width` còn ở style inline cho .shift-progress-fill: đó là giá
+        // trị tính theo dữ liệu, không phải trình bày. Màu thanh đã về token
+        // --m3-primary trong khối GĐ4 (bỏ hex #6366f1 truyền qua tham số).
         const fillPercentage = Math.min(100, Math.round((assigned / maxAssigned) * 100));
 
         return `
@@ -5052,7 +5055,7 @@ function renderStudentTable() {
             </div>
             <div class="fairness-item-count">
               <div class="shift-progress-bar">
-                <div class="shift-progress-fill" style="width: ${fillPercentage}%; background: ${roleColor};"></div>
+                <div class="shift-progress-fill" style="width: ${fillPercentage}%;"></div>
               </div>
               <strong class="fairness-assigned${needsAssignment ? ' is-danger' : ''}">${assigned} ca</strong>
             </div>
@@ -5061,7 +5064,7 @@ function renderStudentTable() {
       }).join('');
     }
 
-    renderList(allMembers, elements.fairnessListOld, '#6366f1');
+    renderList(allMembers, elements.fairnessListOld);
     if (elements.fairnessListNew) elements.fairnessListNew.innerHTML = '';
   }
 
@@ -6121,11 +6124,11 @@ window.adminDeleteStudent = async function(studentId) {
           <div class="master-week-header">
             <div class="master-week-title">
               <span>🗓️ Tuần ${weekNum}${dateRangeStr} (10 Ca Trực)</span>
-              <span class="badge" style="background: ${fullCount === 10 ? 'rgba(16, 185, 129, 0.2)' : 'rgba(245, 158, 11, 0.2)'}; color: ${fullCount === 10 ? '#10b981' : '#f59e0b'}; font-size: 0.75rem;">
+              <span class="badge master-week-badge ${fullCount === 10 ? 'is-full' : 'is-warning'}">
                 ${fullCount === 10 ? '✓ Đủ 10/10 ca' : `⚠️ Đã lấp đầy ${fullCount}/10 ca`}
               </span>
             </div>
-            <button type="button" class="btn btn-secondary btn-sm" onclick="window.adminQuickSwitchToSingleWeek(${weekNum})" style="font-size: 0.78rem;">
+            <button type="button" class="btn btn-secondary btn-sm master-week-open" onclick="window.adminQuickSwitchToSingleWeek(${weekNum})">
               <span>Xem riêng tuần ${weekNum} →</span>
             </button>
           </div>
