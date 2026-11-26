@@ -13,6 +13,11 @@
  *                  scripts/ui_capture.js).
  *   --inline       In thêm bảng kiểm kê style inline kèm cột phân nhóm A/B/C
  *                  theo §3.8 của kế hoạch.
+ *   --forced-colors  Chạy thêm một lượt với `forcedColors: 'active'` và đếm
+ *                  các bề mặt KHÔNG còn ranh giới nhìn thấy (viền / outline /
+ *                  box-shadow). Bắt buộc sau lô 2.7d: bề mặt tonal M3 bỏ bóng
+ *                  và để `border-color: transparent`, mà chế độ màu cưỡng bức
+ *                  giữ nguyên `transparent` là trong suốt.
  *
  * ĐO NHỮNG GÌ
  *   1. Tương phản WCAG 2.x cho MỌI nút văn bản đang hiển thị, KHÔNG gộp trùng.
@@ -78,7 +83,7 @@ const REG_CONFIG_UNPUBLISHED = JSON.stringify({
 // 1. Tham số
 // ---------------------------------------------------------------------------
 function parseArgs(argv) {
-  const out = { label: '', theme: 'both', port: 0, inline: false };
+  const out = { label: '', theme: 'both', port: 0, inline: false, forcedColors: false };
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
     const next = argv[i + 1];
@@ -86,8 +91,10 @@ function parseArgs(argv) {
     else if (arg === '--theme') { out.theme = String(next || '').toLowerCase(); i++; }
     else if (arg === '--port') { out.port = Number(next); i++; }
     else if (arg === '--inline') { out.inline = true; }
+    else if (arg === '--forced-colors') { out.forcedColors = true; }
     else throw new Error(`Cờ không hiểu: ${arg}`);
   }
+  if (!out.label && out.forcedColors) out.label = 'forced-colors';
   if (!out.label) throw new Error('Thiếu --label <mã bước>. Ví dụ: --label baseline');
   if (!/^[A-Za-z0-9._-]+$/.test(out.label)) throw new Error('--label chỉ nhận chữ, số, dấu . _ -');
   if (!['both', 'light', 'dark'].includes(out.theme)) throw new Error('--theme chỉ nhận both | light | dark');
@@ -113,6 +120,9 @@ function findFreePort() {
 function httpGet(url) {
   return new Promise((resolve, reject) => {
     const req = http.get(url, res => {
+      // Như scripts/ui_capture.js: thiếu setEncoding thì ký tự UTF-8 nhiều byte
+      // bị cắt ngang ranh giới chunk sẽ thành U+FFFD, làm lệch số byte đo được.
+      res.setEncoding('utf8');
       let body = '';
       res.on('data', c => { body += c; });
       res.on('end', () => resolve({ status: res.statusCode, body }));
@@ -348,8 +358,13 @@ const IN_PAGE_AUDIT = function () {
 // ---------------------------------------------------------------------------
 // 4. Chạy audit cho một trang / một theme
 // ---------------------------------------------------------------------------
-async function openPage(browser, base, { viewport, local, session, testFlag, hasTouch }) {
-  const ctx = await browser.newContext({ viewport, deviceScaleFactor: 1, hasTouch: !!hasTouch });
+async function openPage(browser, base, { viewport, local, session, testFlag, hasTouch, forcedColors }) {
+  const ctx = await browser.newContext({
+    viewport,
+    deviceScaleFactor: 1,
+    hasTouch: !!hasTouch,
+    ...(forcedColors ? { forcedColors: 'active' } : {})
+  });
   const page = await ctx.newPage();
   const consoleErrors = [];
   page.on('console', msg => { if (msg.type() === 'error') consoleErrors.push(msg.text().slice(0, 200)); });
@@ -519,6 +534,84 @@ async function auditPage(browser, base, pageSpec, theme) {
 }
 
 // ---------------------------------------------------------------------------
+// 4b. Chế độ màu cưỡng bức (--forced-colors)
+// ---------------------------------------------------------------------------
+/* Bề mặt tonal của M3 bỏ bóng và để `border-color: transparent`. Ở chế độ màu
+   cưỡng bức, `transparent` được GIỮ NGUYÊN là trong suốt và nền bị ép về
+   Canvas, nên thẻ có thể mất hẳn ranh giới. Hàm này đo đúng một việc: mỗi bề
+   mặt đang hiển thị có còn ranh giới nhìn thấy được hay không — viền, outline,
+   hoặc box-shadow. */
+const SURFACE_SELECTORS = [
+  '.card', '.summary-card', '.admin-config-panel', '.personal-duty-card',
+  '.backup-stat-card', '.payroll-stat-card', '.personal-shift-card',
+  '.mode-radio-card', '.swap-type-card', '.reg-status-banner', '.hero-cluster',
+  '.app-footer', '.auth-error-box', '.matrix-gate-notice',
+  '.admin-blank-month-notice', '.mssv-detected-card',
+  '#schedule-coverage-summary', '#student-schedule-pending-notice'
+];
+
+/* eslint-disable */
+const IN_PAGE_FORCED_COLORS = (selectors) => {
+  const isNone = v => !v || v === 'none' || v === 'transparent' ||
+    /^rgba\(\s*0,\s*0,\s*0,\s*0\s*\)$/.test(v.replace(/\s+/g, ' '));
+  const sides = ['Top', 'Right', 'Bottom', 'Left'];
+  const rows = [];
+  selectors.forEach(sel => {
+    let nodes = [];
+    try { nodes = Array.from(document.querySelectorAll(sel)); } catch (e) { return; }
+    let shown = 0;
+    let borderless = 0;
+    const samples = [];
+    nodes.forEach(el => {
+      const box = el.getBoundingClientRect();
+      const cs = getComputedStyle(el);
+      if (cs.display === 'none' || cs.visibility === 'hidden') return;
+      if (box.width < 2 || box.height < 2) return;
+      shown++;
+      const hasBorder = sides.some(s =>
+        parseFloat(cs['border' + s + 'Width']) > 0 && !isNone(cs['border' + s + 'Color']));
+      const hasOutline = parseFloat(cs.outlineWidth) > 0 && !isNone(cs.outlineColor);
+      const hasShadow = !isNone(cs.boxShadow);
+      if (!hasBorder && !hasOutline && !hasShadow) {
+        borderless++;
+        if (samples.length < 3) {
+          samples.push({
+            id: el.id || '',
+            className: String(el.className || '').slice(0, 80),
+            borderTop: cs.borderTopWidth + ' ' + cs.borderTopColor
+          });
+        }
+      }
+    });
+    if (shown) rows.push({ selector: sel, shown: shown, withoutBoundary: borderless, samples: samples });
+  });
+  return rows;
+};
+/* eslint-enable */
+
+async function auditForcedColors(browser, base, pageSpec, theme) {
+  const { ctx, page } = await openPage(browser, base, {
+    viewport: { width: 1440, height: 900 },
+    local: pageSpec.local,
+    session: pageSpec.session,
+    testFlag: pageSpec.testFlag,
+    forcedColors: true
+  });
+  await page.goto(base + pageSpec.file, { waitUntil: 'load' });
+  if (pageSpec.ready) await page.waitForSelector(pageSpec.ready, { state: 'visible', timeout: 15000 }).catch(() => {});
+  await page.waitForTimeout(1500);
+  await setTheme(page, theme);
+  const rows = await page.evaluate(IN_PAGE_FORCED_COLORS, SURFACE_SELECTORS);
+  await ctx.close();
+  return {
+    page: pageSpec.label || pageSpec.file,
+    theme: theme,
+    surfaces: rows,
+    surfacesWithoutBoundary: rows.reduce((n, r) => n + r.withoutBoundary, 0)
+  };
+}
+
+// ---------------------------------------------------------------------------
 // 5. Kiểm kê style inline (§3.8)
 // ---------------------------------------------------------------------------
 function inlineInventory() {
@@ -597,6 +690,7 @@ async function main() {
 
     const browser = await chromium.launch({ headless: true });
     const results = [];
+    const forcedColorsResults = [];
     try {
       for (const theme of themes) {
         for (const spec of pages) {
@@ -612,6 +706,19 @@ async function main() {
           console.log(`  lỗi console:             ${r.consoleErrorsReal.length} thật / ${r.consoleErrors.length} kể cả request bị chặn`);
           console.log(`  cuộn ngang:              ${overflowing.length}/${r.overflow.length} tổ hợp`);
           overflowing.forEach(o => console.log(`     • ${o.width}px · ${o.view}: dư ${o.overflowBy}px`));
+        }
+      }
+      if (args.forcedColors) {
+        console.log('\n=== forced-colors: active (ranh giới của bề mặt không viền) ===');
+        for (const theme of themes) {
+          for (const spec of pages) {
+            const fc = await auditForcedColors(browser, base, spec, theme);
+            forcedColorsResults.push(fc);
+            console.log(`  ${fc.page} · ${theme}: ${fc.surfacesWithoutBoundary} bề mặt KHÔNG còn ranh giới`);
+            fc.surfaces
+              .filter(r => r.withoutBoundary > 0)
+              .forEach(r => console.log(`     • ${r.selector}: ${r.withoutBoundary}/${r.shown}`));
+          }
         }
       }
     } finally {
@@ -638,6 +745,7 @@ async function main() {
       results: results
     };
     if (args.inline) report.inlineInventory = inlineInventory();
+    if (args.forcedColors) report.forcedColors = forcedColorsResults;
 
     const outFile = path.join(outDir, 'audit.json');
     fs.writeFileSync(outFile, JSON.stringify(report, null, 2), 'utf8');

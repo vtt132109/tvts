@@ -596,6 +596,17 @@
               </select>
               <p class="hero-cluster-hint" id="group-priority-hint">Cân bằng: chia đều số ca cho mọi CTV, tỉ lệ Cũ/Mới theo đúng quy mô mỗi nhóm. Ưu tiên người Mới / người Cũ: nhóm đó được chọn trước và được nhận tối đa suất công bằng + 1 ca trước khi nhóm kia nhận thêm — nhưng ai chưa có ca nào vẫn luôn được xếp trước, nên mọi CTV đăng ký đều có ít nhất 1 ca khi ca rảnh cho phép.</p>
             </div>
+            <!--
+              Công bằng LIÊN THÁNG. Lưu riêng cho từng tháng trong cấu hình số
+              người/ca (ts_scheduler_shift_capacity_v1), mặc định BẬT. Tắt đi thì
+              bộ xếp ca chạy y hệt như khi chưa có tính năng này.
+            -->
+            <div class="form-group" id="admin-history-fairness-group">
+              <label class="form-label" for="admin-history-fairness">
+                <input type="checkbox" id="admin-history-fairness" checked aria-describedby="scheduling-mode-hint">
+                Tính công bằng theo 3 tháng gần nhất
+              </label>
+            </div>
             <div class="action-group action-group--primary">
               <button class="btn btn-primary btn-hero-primary" id="btn-admin-auto-schedule" style="font-weight: 700;">
                 <span>⚡ TỰ ĐỘNG PHÂN BỔ LỊCH</span>
@@ -607,7 +618,7 @@
                 <span>📥 NHẬP GOOGLE FORM</span>
               </button>
             </div>
-            <p class="hero-cluster-hint" id="scheduling-mode-hint">1 Mới + 1 Cũ (chỉ 2 người/ca): mỗi ca đúng một người mỗi nhóm. Không phân biệt Cũ/Mới: chọn người bất kỳ, chia ca theo ô "Ưu tiên nhóm khi xếp" bên dưới. Bảo đảm mỗi người Mới 1 ca/tháng (chỉ 1 người/ca): dành trước cho mỗi người Mới đúng 1 ca, rồi nhường phần còn lại cho người Cũ. Random: chọn ngẫu nhiên, không xét vai trò. Mọi chế độ đều theo ca rảnh và giữ nguyên các ô gán tay.</p>
+            <p class="hero-cluster-hint" id="scheduling-mode-hint">1 Mới + 1 Cũ (chỉ 2 người/ca): mỗi ca đúng một người mỗi nhóm. Không phân biệt Cũ/Mới: chọn người bất kỳ, chia ca theo ô "Ưu tiên nhóm khi xếp" bên dưới. Bảo đảm mỗi người Mới 1 ca/tháng (chỉ 1 người/ca): dành trước cho mỗi người Mới đúng 1 ca, rồi nhường phần còn lại cho người Cũ. Random: chọn ngẫu nhiên, không xét vai trò. Mọi chế độ đều theo ca rảnh và giữ nguyên các ô gán tay. Khi bật "Tính công bằng theo 3 tháng gần nhất", bộ xếp ca còn xét số ca trung bình mỗi tháng của 3 tháng gần nhất (tháng gần hơn nặng hơn): ai trực nhiều gần đây thì tháng này nhường ca, ai nghỉ cả tháng không bị tính, CTV mới được coi như mức trung bình của nhóm. Riêng chế độ Random không xét lịch sử.</p>
           </section>
 
           <!-- NHÓM 2 · XUẤT & CHIA SẺ -->

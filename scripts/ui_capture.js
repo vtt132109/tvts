@@ -102,6 +102,12 @@ function findFreePort() {
 function httpGet(url) {
   return new Promise((resolve, reject) => {
     const req = http.get(url, res => {
+      // setEncoding (StringDecoder) BẮT BUỘC: `body += chunk` giải mã TỪNG
+      // chunk một, nên một ký tự UTF-8 nhiều byte bị cắt ngang ranh giới chunk
+      // sẽ thành U+FFFD và chuỗi phình ra vài byte. assertServedTreeMatchesDisk
+      // so đúng số byte, nên lỗi đó làm script tự tố "server phục vụ cây khác"
+      // chỉ vì admin.html dài tới một mức nhất định.
+      res.setEncoding('utf8');
       let body = '';
       res.on('data', chunk => { body += chunk; });
       res.on('end', () => resolve({ status: res.statusCode, body }));

@@ -2583,7 +2583,9 @@
       return {
         peoplePerShift: stored.peoplePerShift === 1 ? 1 : 2,
         schedulingMode,
-        groupPriority: normalizeGroupPriority(stored.groupPriority, stored.schedulingMode)
+        groupPriority: normalizeGroupPriority(stored.groupPriority, stored.schedulingMode),
+        // Mặc định BẬT, kể cả với bản ghi tháng cũ chưa có trường này.
+        historyFairness: stored.historyFairness !== false
       };
     }
 
@@ -2609,11 +2611,17 @@
         return {
           peoplePerShift: hasSingle ? 1 : 2,
           schedulingMode: hasSingle ? 'any-role' : 'balanced',
-          groupPriority: 'balance'
+          groupPriority: 'balance',
+          historyFairness: true
         };
       }
     }
-    return { peoplePerShift: 2, schedulingMode: 'balanced', groupPriority: 'balance' };
+    return {
+      peoplePerShift: 2,
+      schedulingMode: 'balanced',
+      groupPriority: 'balance',
+      historyFairness: true
+    };
   }
 
   /** Lưu cấu hình số người/ca của tháng và phát auto-push (nếu Cloud bật). */
@@ -2625,12 +2633,18 @@
     const schedulingMode = (config && config.schedulingMode) || (map[key] && map[key].schedulingMode);
     const previous = (map[key] && typeof map[key] === 'object') ? map[key] : null;
     const rawPriority = (config && config.groupPriority) || (previous && previous.groupPriority);
+    // Công bằng liên tháng: chỉ đổi khi lần gọi này nói rõ, nếu không thì giữ
+    // giá trị cũ. Thiếu cả hai -> BẬT (mặc định của tính năng).
+    const rawHistory = (config && Object.prototype.hasOwnProperty.call(config, 'historyFairness'))
+      ? config.historyFairness
+      : (previous ? previous.historyFairness : undefined);
     map[key] = {
       peoplePerShift: config && config.peoplePerShift === 1 ? 1 : 2,
       schedulingMode: normalizeSchedulingMode(schedulingMode, config && config.peoplePerShift),
       // Giữ nguyên ưu tiên nhóm khi chỉ đổi 1/2 người/ca; bản ghi cũ chưa có
       // trường này thì suy ra từ chế độ đang lưu (xem normalizeGroupPriority).
-      groupPriority: normalizeGroupPriority(rawPriority, previous && previous.schedulingMode)
+      groupPriority: normalizeGroupPriority(rawPriority, previous && previous.schedulingMode),
+      historyFairness: rawHistory !== false
     };
     try {
       localStorage.setItem(STORAGE_KEYS.SHIFT_CAPACITY, JSON.stringify(map));
@@ -2645,6 +2659,141 @@
     if (window.CloudSyncManager && typeof window.CloudSyncManager.triggerAutoPush === 'function') {
       window.CloudSyncManager.triggerAutoPush();
     }
+  }
+
+  /**
+   * ==========================================================================
+   * CÔNG BẰNG LIÊN THÁNG — CỬA SỔ 3 THÁNG CÓ GIẢM DẦN
+   * ==========================================================================
+   * Trọng số của tháng M-1 / M-2 / M-3 khi tính "số ca trung bình mỗi tháng"
+   * của một CTV. Tháng càng gần càng nặng; quá 3 tháng thì bỏ hẳn (đội ngũ
+   * thay đổi liên tục nên lịch sử xa không còn phản ánh công bằng hiện tại).
+   */
+  const HISTORY_FAIRNESS_WEIGHTS = [1, 0.5, 0.25];
+
+  /** Số ca CHỐT của từng CTV trong MỘT lịch tháng (gồm cả ca gán tay). */
+  function countAssignedShiftsByStudent(schedule) {
+    const counts = {};
+    ((schedule && schedule.weeks) || []).forEach(week => {
+      Object.values((week && week.scheduleTable) || {}).forEach(slot => {
+        if (!slot) return;
+        // Một ô 3 người vẫn chỉ tính 1 ca cho MỖI người (Set chống đếm đôi khi
+        // cùng một người nằm ở hai vai trò của cùng một ô).
+        const ids = new Set(
+          [slot.oldMember, slot.newMember, slot.thirdMember]
+            .filter(Boolean)
+            .map(member => member.id)
+            .filter(Boolean)
+        );
+        ids.forEach(id => { counts[id] = (counts[id] || 0) + 1; });
+      });
+    });
+    return counts;
+  }
+
+  /**
+   * Những CTV THỰC SỰ tham gia một tháng: có đăng ký ca rảnh trong hồ sơ tháng
+   * đó, hoặc đã được xếp/gán tay ít nhất 1 ca.
+   *
+   * Đây là mấu chốt để lịch sử không thưởng/phạt oan: người vắng cả tháng
+   * (0 đăng ký, 0 ca) KHÔNG được tính số 0 vào trung bình — nếu tính, tháng sau
+   * họ sẽ bị dồn ca vì "trung bình thấp"; còn người có đăng ký mà không được ca
+   * nào thì số 0 là thật và phải được tính.
+   *
+   * Tháng cũ chưa có `monthSnapshot` (dữ liệu trước khi có hồ sơ tháng) thì chỉ
+   * còn bảng phân công để suy luận: lấy đúng những người có ≥ 1 ca.
+   */
+  function collectMonthParticipants(schedule, counts) {
+    const ids = new Set();
+    const snapshot = schedule && schedule.monthSnapshot;
+    if (snapshot && Array.isArray(snapshot.students)) {
+      snapshot.students.forEach(s => {
+        if (s && s.id && getRegisteredShiftCount(s) > 0) ids.add(s.id);
+      });
+    }
+    Object.keys(counts || {}).forEach(id => {
+      if ((counts[id] || 0) > 0) ids.add(id);
+    });
+    return ids;
+  }
+
+  /**
+   * Dựng bản đồ "số ca TRUNG BÌNH MỖI THÁNG" của 3 tháng gần nhất để truyền cho
+   * bộ xếp ca (`options.historicalCounts`, xem js/scheduler.js).
+   *
+   * Cách tính, tiền định hoàn toàn (không ngẫu nhiên, không phụ thuộc thời gian):
+   *   1. Đọc lịch CHỐT của M-1, M-2, M-3 trong kho lịch ALL_MONTHS.
+   *   2. Mỗi tháng có trọng số 1.0 / 0.5 / 0.25 (gần hơn thì nặng hơn).
+   *   3. CHUẨN HOÁ VỀ "CA MỖI THÁNG": chia tổng có trọng số cho tổng trọng số
+   *      của CHÍNH những tháng mà người đó có tham gia. Nhờ vậy người nghỉ một
+   *      tháng không bị kéo trung bình xuống (bị dồn ca) cũng không được kéo lên.
+   *   4. CTV MỚI (không có tháng nào trong cửa sổ) nhận TRUNG BÌNH CỦA NHÓM,
+   *      không phải 0 — nếu nhận 0 họ sẽ bị dồn ca ngay tháng đầu tiên.
+   *
+   * @param {number} month Tháng đang xếp (1-12)
+   * @param {number} year  Năm đang xếp
+   * @param {Array} students Danh sách CTV của tháng đang xếp
+   * @returns {{counts: Object, monthsUsed: string[], groupAverage: number}}
+   */
+  function buildHistoricalShiftCounts(month, year, students) {
+    const result = { counts: {}, monthsUsed: [], groupAverage: 0 };
+    const roster = Array.isArray(students) ? students.filter(s => s && s.id) : [];
+    if (roster.length === 0) return result;
+
+    let archive = {};
+    try {
+      const raw = JSON.parse(localStorage.getItem(STORAGE_KEYS.ALL_MONTHS) || '{}') || {};
+      if (raw && typeof raw === 'object' && !Array.isArray(raw)) archive = raw;
+    } catch (e) {
+      archive = {};
+    }
+
+    const pad2 = (n) => String(n).padStart(2, '0');
+    const m = parseInt(month, 10) || state.currentMonth || 10;
+    const y = parseInt(year, 10) || state.currentYear || 2026;
+
+    const weightedSum = {};  // id -> Σ (trọng số × số ca)
+    const weightTotal = {};  // id -> Σ trọng số của các tháng người đó tham gia
+    HISTORY_FAIRNESS_WEIGHTS.forEach((weight, idx) => {
+      // Date tự lùi năm khi tháng âm (tháng 1 lùi 3 -> tháng 10 năm trước).
+      const cursor = new Date(y, m - 1 - (idx + 1), 1);
+      const key = `${cursor.getFullYear()}-${pad2(cursor.getMonth() + 1)}`;
+      const schedule = archive[key];
+      if (!schedule || !Array.isArray(schedule.weeks) || schedule.weeks.length === 0) return;
+      const counts = countAssignedShiftsByStudent(schedule);
+      const participants = collectMonthParticipants(schedule, counts);
+      if (participants.size === 0) return;
+      result.monthsUsed.push(key);
+      participants.forEach(id => {
+        weightedSum[id] = (weightedSum[id] || 0) + weight * (counts[id] || 0);
+        weightTotal[id] = (weightTotal[id] || 0) + weight;
+      });
+    });
+    if (result.monthsUsed.length === 0) return result;
+
+    const round3 = (n) => Math.round(n * 1000) / 1000;
+    const averages = {};
+    let sum = 0;
+    let people = 0;
+    roster.forEach(s => {
+      if (!weightTotal[s.id]) return;
+      const avg = round3(weightedSum[s.id] / weightTotal[s.id]);
+      averages[s.id] = avg;
+      sum += avg;
+      people += 1;
+    });
+    // Không ai trong danh sách hiện tại có lịch sử -> không có gì để so sánh,
+    // trả về bản đồ rỗng để bộ xếp ca chạy y như khi tắt tính năng.
+    if (people === 0) return { counts: {}, monthsUsed: result.monthsUsed, groupAverage: 0 };
+
+    const groupAverage = round3(sum / people);
+    roster.forEach(s => {
+      result.counts[s.id] = Object.prototype.hasOwnProperty.call(averages, s.id)
+        ? averages[s.id]
+        : groupAverage;
+    });
+    result.groupAverage = groupAverage;
+    return result;
   }
 
   /** Đọc thô sổ tay gán ca: { 'YYYY-MM': { '1': { T2_S: {...} } } }. */
@@ -2870,6 +3019,12 @@ function runFullSchedule() {
     const monthEngine = window.SchedulerEngine?.runMonthSchedule || window.SchedulerEngine?.runTwoWeekSchedule;
     // 1/2 người mỗi ca + danh sách ca đặc biệt 3 người của tháng đang mở.
     const capacityConfig = getMonthCapacity(curM, curY, state.monthSchedule);
+    // Công bằng LIÊN THÁNG: số ca trung bình mỗi tháng của 3 tháng gần nhất.
+    // Tắt công tắc -> bản đồ rỗng -> bộ xếp ca chạy y hệt như trước khi có
+    // tính năng này (xem buildHistoricalShiftCounts + js/scheduler.js).
+    const history = capacityConfig.historyFairness === false
+      ? { counts: {}, monthsUsed: [], groupAverage: 0 }
+      : buildHistoricalShiftCounts(curM, curY, state.students);
     const monthResult = monthEngine
       ? monthEngine(state.students, curY, curM, {
         peoplePerShift: capacityConfig.peoplePerShift,
@@ -2880,7 +3035,8 @@ function runFullSchedule() {
         groupPriority: groupPriorityApplies(capacityConfig)
           ? capacityConfig.groupPriority
           : 'balance',
-        manualSlots: getManualSlotBucket(readManualSlotMap(), curM, curY)
+        manualSlots: getManualSlotBucket(readManualSlotMap(), curM, curY),
+        historicalCounts: history.counts
       })
       : null;
 
@@ -3031,6 +3187,16 @@ function runFullSchedule() {
       prioritySelect.disabled = !applies;
     }
     if (priorityBox) priorityBox.hidden = !applies;
+    // Công bằng liên tháng: không áp dụng cho chế độ Random (phải thật sự
+    // ngẫu nhiên), nên ô chọn bị khoá và ẩn ở chế độ đó.
+    const historyBox = document.getElementById('admin-history-fairness-group');
+    const historyToggle = document.getElementById('admin-history-fairness');
+    const historyApplies = cfg.schedulingMode !== 'random';
+    if (historyToggle) {
+      historyToggle.checked = cfg.historyFairness !== false;
+      historyToggle.disabled = !historyApplies;
+    }
+    if (historyBox) historyBox.hidden = !historyApplies;
     [1, 2].forEach(value => {
       const btn = document.getElementById(`btn-month-capacity-${value}`);
       if (!btn) return;
@@ -3619,6 +3785,20 @@ async function switchAdminMonth(targetMonth, targetYear, autoBackup = true) {
       });
       updateShiftCapacityButtonLabel();
       showToast('Đã lưu ưu tiên nhóm cho tháng này. Bấm Tự động phân bổ lịch để áp dụng.', 'info');
+    });
+
+    document.getElementById('admin-history-fairness')?.addEventListener('change', (e) => {
+      const cfg = getMonthCapacity(state.currentMonth, state.currentYear);
+      saveMonthCapacity(state.currentMonth, state.currentYear, {
+        ...cfg, historyFairness: e.target.checked === true
+      });
+      updateShiftCapacityButtonLabel();
+      showToast(
+        e.target.checked === true
+          ? 'Đã bật công bằng theo 3 tháng gần nhất cho tháng này. Bấm Tự động phân bổ lịch để áp dụng.'
+          : 'Đã tắt công bằng theo 3 tháng gần nhất cho tháng này. Bấm Tự động phân bổ lịch để áp dụng.',
+        'info'
+      );
     });
 
 
@@ -8283,6 +8463,10 @@ async function handleDeleteEvent(id) {
     normalizeGroupPriority,
     groupPriorityApplies,
     updateShiftCapacityButtonLabel,
+    // Dùng cho kiểm thử: công bằng liên tháng (cửa sổ 3 tháng có giảm dần).
+    HISTORY_FAIRNESS_WEIGHTS,
+    buildHistoricalShiftCounts,
+    countAssignedShiftsByStudent,
     // Dùng cho kiểm thử giao diện: dựng lại lưới tháng / lưới tuần.
     renderMasterMonthGrid,
     renderTimetable,

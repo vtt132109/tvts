@@ -187,7 +187,9 @@
    *   4. Công bằng: chi phí LỒI (2t-1) cho ca thứ t của một người — tổng của
    *      nó đúng bằng Σ(số ca)², nên tối thiểu hoá nó chính là tối thiểu hoá
    *      độ lệch; khi ca rảnh cho phép thì chênh lệch max-min ≤ 1. Có cộng cả
-   *      số ca của THÁNG TRƯỚC (historicalCounts) và số ca đã gán tay.
+   *      số ca đã gán tay (baseCounts) và số ca TRUNG BÌNH MỖI THÁNG của các
+   *      tháng trước (historyCounts — công bằng liên tháng, chỉ dịch BẬC 4 này
+   *      chứ không dịch bậc 2/bậc 3).
    *   5. Hoà điểm: thứ tự dựng cung cố định (theo thứ tự danh sách CTV, tuần
    *      tăng dần, ca theo thứ tự SHIFTS) + chỉ cải thiện khi NGẶT nhỏ hơn.
    *      Vì vậy cùng đầu vào luôn ra cùng một lịch (deterministic).
@@ -198,6 +200,106 @@
   const W_FLOW_STARVED = 1e9;  // bậc 2: chống đói ca
   const W_FLOW_GROUP = 1e6;    // bậc 3: ưu tiên nhóm
   // bậc 4: công bằng lồi, trọng số 1 — (2t-1) ≤ ~160 với 80 chỗ trực.
+
+  /**
+   * Trần của "số ca trung bình mỗi tháng" được cộng vào bậc 4 (xem
+   * normalizeHistoryBias). Bậc 4 phải luôn NHỎ HƠN bậc 3 (W_FLOW_GROUP = 1e6),
+   * nên độ lệch liên tháng không bao giờ được phép lật ngược ưu tiên nhóm hay
+   * chống đói ca dù kho lịch cũ có số liệu bất thường.
+   */
+  const MAX_FLOW_HISTORY_BIAS = 100;
+
+  /**
+   * Chuẩn hoá một giá trị lịch sử liên tháng: số thực KHÔNG ÂM, làm tròn 3 chữ
+   * số thập phân (tiền định) và chặn trần. Giá trị âm bị bỏ vì chi phí cung
+   * xuôi của mạng luồng phải ≥ 0 (Dijkstra + thế năng Johnson khởi tạo bằng 0).
+   */
+  function normalizeHistoryBias(value) {
+    const n = Number(value);
+    if (!Number.isFinite(n) || n <= 0) return 0;
+    return Math.min(MAX_FLOW_HISTORY_BIAS, Math.round(n * 1000) / 1000);
+  }
+
+  /**
+   * ==========================================================================
+   * GIẢM CHẤN CÔNG BẰNG LIÊN THÁNG (một tháng chỉ bù được một phần)
+   * ==========================================================================
+   * Trần của ĐỘ LỆCH lịch sử, tính theo phần của suất chia đều:
+   *   limit = HISTORY_BIAS_SHARE_RATIO × (tổng chỗ trực / số CTV đã đăng ký)
+   *
+   * Vì sao phải có trần: chi phí bậc 4 là 2(t + b) − 1, nên nghiệm tối ưu cân
+   * bằng CHI PHÍ BIÊN giữa mọi người, tức là t_i + b_i ≈ hằng số. Suy ra
+   *   t_i ≈ (tổng chỗ / số người) − (b_i − trung bình b)
+   * Nói cách khác: độ lệch lịch sử ĐƯỢC TRỪ THẲNG vào số ca tháng này, một ca
+   * lịch sử đổi một ca hiện tại. Không chặn thì một tháng bất thường (ai đó
+   * trực 20 ca còn người khác 5 ca) sẽ bị bù HẾT trong đúng một tháng và người
+   * đó gần như mất trắng ca — đổi một bất công thành một bất công ngược lại.
+   * Chặn ở 0.3 suất chia đều thì mỗi tháng chỉ dịch tối đa ±30% suất, phần dư
+   * tự chảy sang tháng sau (lịch sử tháng sau vẫn còn lệch).
+   */
+  const HISTORY_BIAS_SHARE_RATIO = 0.3;
+
+  /** Làm tròn 3 chữ số thập phân — mọi phép tính lịch sử đều tiền định. */
+  function round3(value) {
+    return Math.round(value * 1000) / 1000;
+  }
+
+  /**
+   * Giảm chấn bản đồ lịch sử liên tháng trước khi nó vào chi phí bậc 4.
+   *
+   * Các bước (tiền định hoàn toàn, không phụ thuộc thứ tự khoá của object):
+   *   1. Chuẩn hoá từng giá trị (normalizeHistoryBias: ≥ 0, chặn trần, 3 số lẻ).
+   *   2. Lấy ĐỘ LỆCH so với trung bình nhóm — chỉ độ lệch mới có ý nghĩa, cộng
+   *      cùng một hằng số cho mọi người không đổi nghiệm (xem công thức trên).
+   *   3. CHẶN độ lệch ở ±limit.
+   *   4. Dời về trung bình 0 rồi CO LẠI nếu cần, để bảo đảm điều kiện thật sự
+   *      cần: |b_i − trung bình b| ≤ limit. Bước 3 một mình chưa đủ — chặn xong
+   *      thì trung bình bị lệch đi, và chính (b_i − trung bình b) mới là phần
+   *      bị trừ vào số ca.
+   *   5. Dời lên +limit để mọi giá trị ≥ 0 (chi phí cung luồng phải ≥ 0). Dời
+   *      cùng một hằng số cho mọi người nên không đổi nghiệm.
+   *
+   * Không ai có lịch sử, hoặc mọi người cùng mức -> trả về bản đồ TOÀN 0, tức
+   * là chạy y hệt như khi tắt tính năng.
+   *
+   * @param {Object} rawCounts  { [studentId]: số ca trung bình mỗi tháng }
+   * @param {string[]} studentIds Danh sách CTV của tháng đang xếp (thứ tự cố định)
+   * @param {number} totalSeats Tổng số chỗ trực auto của cả chu kỳ
+   * @returns {Object} { [studentId]: độ lệch đã giảm chấn, ≥ 0 }
+   */
+  function dampenHistoryBias(rawCounts, studentIds, totalSeats) {
+    const ids = Array.isArray(studentIds) ? studentIds.filter(Boolean) : [];
+    const result = {};
+    if (ids.length === 0) return result;
+    ids.forEach(id => { result[id] = 0; });
+
+    const source = (rawCounts && typeof rawCounts === 'object') ? rawCounts : {};
+    const raw = ids.map(id => normalizeHistoryBias(source[id]));
+
+    const seats = Number(totalSeats);
+    const fairShare = (Number.isFinite(seats) && seats > 0) ? seats / ids.length : 0;
+    // Trần không bao giờ được để 2 × limit vượt trần chuẩn hoá, nếu không
+    // normalizeHistoryBias ở bước dựng cung sẽ cắt mất một phần độ lệch.
+    const limit = Math.min(
+      MAX_FLOW_HISTORY_BIAS / 2,
+      round3(HISTORY_BIAS_SHARE_RATIO * fairShare)
+    );
+    if (!(limit > 0)) return result;
+
+    const mean = raw.reduce((sum, v) => sum + v, 0) / ids.length;
+    const clamped = raw.map(v => Math.max(-limit, Math.min(limit, v - mean)));
+    const clampedMean = clamped.reduce((sum, v) => sum + v, 0) / ids.length;
+    const centered = clamped.map(v => v - clampedMean);
+    const peak = centered.reduce((max, v) => Math.max(max, Math.abs(v)), 0);
+    if (!(peak > 0)) return result; // cùng mức lịch sử -> không có gì để dịch
+    const scale = peak > limit ? limit / peak : 1;
+
+    ids.forEach((id, i) => {
+      // +limit để không âm; độ lệch thực tế vẫn là centered[i] × scale.
+      result[id] = round3(centered[i] * scale + limit);
+    });
+    return result;
+  }
 
   /** Mạng luồng chi phí nhỏ nhất, danh sách kề theo thứ tự chèn (deterministic). */
   function FlowNetwork(numNodes) {
@@ -319,11 +421,18 @@
    * Phải KHÔNG GIẢM theo t để mạng luồng dùng đúng thứ tự các cung đơn vị
    * (tính lồi là điều kiện để successive shortest paths cho nghiệm tối ưu).
    */
-  function flowUnitCost(role, t, groupPriority, priorityLimit) {
+  function flowUnitCost(role, t, groupPriority, priorityLimit, historyBias) {
     const starved = t > 1 ? W_FLOW_STARVED : 0;
     const favored = groupPriority === 'balance'
       || (role === groupPriority && t <= priorityLimit);
-    return starved + (favored ? 0 : W_FLOW_GROUP) + (2 * t - 1);
+    // `historyBias` (số ca trung bình mỗi tháng của các tháng trước) CHỈ dịch
+    // bậc 4. Nó KHÔNG được cộng vào `t`, vì `t` còn quyết định hai bậc trên:
+    // cờ chống đói ca (t > 1) và trần ưu tiên nhóm (t <= priorityLimit). Trộn
+    // lịch sử vào `t` sẽ khiến người có lịch sử dày bị coi như "đã có ca" ngay
+    // từ ca đầu tiên của tháng này, phá cả chống đói ca lẫn chế độ
+    // 'new-first' (trần ưu tiên = 1).
+    return starved + (favored ? 0 : W_FLOW_GROUP)
+      + (2 * (t + (historyBias || 0)) - 1);
   }
 
   const FLOW_DAY_KEYS = ['T2', 'T3', 'T4', 'T5', 'T6'];
@@ -338,7 +447,10 @@
    *   availForWeek    {(student, week) => string[]} ca rảnh của đúng tuần
    *   seatsFor        {(week, shiftId) => Array<{role: 'old'|'new'|null, cap: number}>}
    *   blockedDays     {{[week]: {[studentId]: string[]}}} ngày đã bị ca gán tay chiếm
-   *   baseCounts      {{[studentId]: number}} ca đã có trước (gán tay + tháng trước)
+   *   baseCounts      {{[studentId]: number}} ca đã có trước trong CHÍNH tháng
+   *                   này (ô đã gán tay)
+   *   historyCounts   {{[studentId]: number}} số ca TRUNG BÌNH MỖI THÁNG của
+   *                   các tháng trước (công bằng liên tháng, chỉ dịch bậc 4)
    *   groupPriority   'balance' | 'new' | 'old'
    *   priorityLimit   {number}
    *   perPersonCap    {(student) => number} trần số ca cả chu kỳ của một người
@@ -429,6 +541,7 @@
     const net = new FlowNetwork(nodeCount);
     const personUnitEdges = []; // personUnitEdges[i] = [edgeIdx...] theo thứ tự ca 1,2,3...
     const baseCounts = spec.baseCounts || {};
+    const historyCounts = spec.historyCounts || {};
     students.forEach((s, i) => {
       personUnitEdges.push([]);
       if (personNode[i] === -1) return;
@@ -436,10 +549,11 @@
       const hardCap = spec.perPersonCap ? spec.perPersonCap(s) : Infinity;
       const maxUnits = Math.min(eligibleSeats[i].length, hardCap);
       const base = baseCounts[s.id] || 0;
+      const historyBias = normalizeHistoryBias(historyCounts[s.id]);
       for (let k = 1; k <= maxUnits; k++) {
         personUnitEdges[i].push(net.addEdge(
           SOURCE, personNode[i], 1,
-          flowUnitCost(role, base + k, groupPriority, priorityLimit)
+          flowUnitCost(role, base + k, groupPriority, priorityLimit, historyBias)
         ));
       }
     });
@@ -574,6 +688,7 @@
       seatsFor,
       blockedDays: info.blockedDays || {},
       baseCounts: info.baseCounts || {},
+      historyCounts: info.historyCounts || {},
       groupPriority: newFirst ? 'new' : opt.groupPriority,
       priorityLimit: newFirst ? 1 : opt.priorityLimit,
       perPersonCap: newFirst
@@ -1692,6 +1807,26 @@
    * - Hỗ trợ đăng ký ca rảnh trọn tháng có ngày cụ thể (monthlyAvailableShifts)
    * - Người có ít ca ở các tuần trước được đẩy lên ưu tiên cao nhất ở tuần sau
    * - Đảm bảo mọi sinh viên đăng ký đều được phân công trực công bằng
+   *
+   * CÔNG BẰNG LIÊN THÁNG (`options.historicalCounts`)
+   * ------------------------------------------------
+   * `options.historicalCounts` = { [studentId]: số ca TRUNG BÌNH MỖI THÁNG của
+   * các tháng trước }. Bỏ trống (hoặc {}) thì kết quả GIỐNG HỆT bản không có
+   * tính năng này — đây là điều kiện để công tắc ở giao diện tắt được hoàn toàn.
+   * Giao diện dựng bản đồ này từ lịch CHỐT của các tháng đã lưu
+   * (xem buildHistoricalShiftCounts trong js/admin.js).
+   *
+   * Nó chỉ tác động vào BẬC 4 (công bằng lồi) của bộ giải luồng và vào thứ tự
+   * ưu tiên giữa các tuần, nên:
+   *   - vẫn lấp đủ số chỗ trực như cũ (bậc 0 = max-flow không đổi),
+   *   - vẫn chống đói ca trong tháng này trước (bậc 2),
+   *   - vẫn tôn trọng ưu tiên nhóm (bậc 3).
+   * Chế độ 'random' KHÔNG đi qua bộ giải luồng nên không xét lịch sử (bản chất
+   * của nó là ngẫu nhiên).
+   *
+   * Và nó được GIẢM CHẤN: xem dampenHistoryBias — độ lệch lịch sử của mỗi người
+   * bị chặn ở ±0.3 × (tổng chỗ trực / số CTV), nên một tháng bất thường không
+   * thể bị bù hết trong đúng một tháng (điều đó chỉ đổi chiều bất công).
    */
   function solveMultiWeekSchedule(allStudents, totalWeeks = 4, year = 2026, month = 10, options) {
     const numWeeks = Math.max(1, parseInt(totalWeeks, 10) || 4);
@@ -1792,6 +1927,21 @@
       ? options.priorityLimit
       : computePriorityLimit(autoPlaces, safeStudents);
 
+    // Công bằng LIÊN THÁNG — tách hẳn khỏi `historicalCounts` (số ca lũy kế
+    // TRONG tháng này). Hai đại lượng không được trộn: `historicalCounts` còn
+    // là đầu vào của cờ chống đói ca (total === 0) và trần ưu tiên nhóm bên
+    // makeFairnessScorer, nên cộng lịch sử vào đó sẽ khiến mọi người bị coi là
+    // "đã có ca" ngay từ đầu tháng.
+    //
+    // GIẢM CHẤN: độ lệch lịch sử bị chặn ở ±0.3 suất chia đều (suất chia đều =
+    // autoPlaces / số CTV), nên một tháng chỉ bù được một phần, phần dư chảy
+    // sang tháng sau. Xem dampenHistoryBias để biết vì sao phải chặn.
+    const monthHistoryBias = dampenHistoryBias(
+      (options && options.historicalCounts) || {},
+      safeStudents.map(s => s.id),
+      autoPlaces
+    );
+
     // Bản kế hoạch TỐI ƯU cho CẢ CHU KỲ: giải một mạng luồng duy nhất cho mọi
     // tuần cùng lúc, nên việc xếp tuần 1 đã tính tới hệ quả ở tuần 4 (greedy
     // theo tuần trước đây không làm được điều này).
@@ -1812,7 +1962,8 @@
           blockedDays: Object.fromEntries(
             Object.entries(manualByWeek).map(([w, info]) => [w, info.blockedDays])
           ),
-          baseCounts: manualMonthCounts
+          baseCounts: manualMonthCounts,
+          historyCounts: monthHistoryBias
         }
       )
       : null;
@@ -1838,9 +1989,12 @@
       }));
 
       // Ưu tiên những bạn có ít ca lũy kế nhất trong các tuần trước (chống đói ca)
+      // Cộng cả lịch sử liên tháng: người tháng trước trực nhiều thì tháng này
+      // xuống sau trong hàng đợi (bản đồ rỗng -> y hệt thứ tự cũ).
       const priorityIds = [...weekStudents]
         .sort((a, b) => {
-          const diff = (historicalCounts[a.id] || 0) - (historicalCounts[b.id] || 0);
+          const diff = ((historicalCounts[a.id] || 0) + (monthHistoryBias[a.id] || 0))
+            - ((historicalCounts[b.id] || 0) + (monthHistoryBias[b.id] || 0));
           if (diff !== 0) return diff;
           // Tie-breaker: ưu tiên người có ít lựa chọn ca hơn trước trong tuần này
           return (a.availableShifts?.length || 0) - (b.availableShifts?.length || 0);
@@ -2026,7 +2180,13 @@
     // Trục "ưu tiên nhóm" — dùng chung với js/admin.js và bộ kiểm thử.
     GROUP_PRIORITY_VALUES,
     normalizeGroupPriority,
-    computePriorityLimit
+    computePriorityLimit,
+    // Công bằng liên tháng — js/admin.js và bộ kiểm thử dùng chung trần/chuẩn hoá.
+    MAX_FLOW_HISTORY_BIAS,
+    normalizeHistoryBias,
+    // Giảm chấn: một tháng chỉ bù được tối đa ±30% suất chia đều.
+    HISTORY_BIAS_SHARE_RATIO,
+    dampenHistoryBias
   };
 
   // Xuất ra phạm vi toàn cục Browser và môi trường Node.js

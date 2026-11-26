@@ -4961,7 +4961,16 @@ button.btn,
   border-color: var(--danger, #ef4444) !important;
 }
 
-/* B. Modal Smooth Scale & Fade-In (Bento Entrance) */
+/* B. Modal Smooth Scale & Fade-In (Bento Entrance)
+   Keyframes giữ lại vì .admin-bulk-action-bar (dòng ~5117) vẫn gọi, nhưng
+   QUY TẮC đặt hiệu ứng này cho .modal-box / .modal-content thì đã xoá: nó
+   dùng `!important`, mà một khai báo `!important` chỉ bị `!important` khác đè,
+   nên công thức M3 ở lớp 04h không thể dùng `dialogIn` hay `sheetUp` — bottom
+   sheet trên điện thoại sẽ phóng to từ giữa màn hình thay vì trượt lên từ mép
+   dưới. §3.1 của kế hoạch: gặp quy tắc cũ ưu tiên cao hơn thì SỬA/XOÁ quy tắc
+   cũ, không thêm `!important` mới. `dialogIn` kế thừa đúng dáng cũ (mờ dần +
+   nhô lên), và `transform-origin: center center` vốn là giá trị mặc định nên
+   bỏ đi không mất gì. */
 @keyframes bentoModalIn {
   from {
     opacity: 0;
@@ -4971,12 +4980,6 @@ button.btn,
     opacity: 1;
     transform: scale(1) translateY(0);
   }
-}
-
-.modal-box,
-.modal-content {
-  animation: bentoModalIn 0.24s cubic-bezier(0.16, 1, 0.3, 1) forwards !important;
-  transform-origin: center center;
 }
 
 /* C. Counter Pulse / Pop on Shift Check */
@@ -7380,14 +7383,639 @@ input[type="checkbox"]:checked {
 /* Nút filled / tonal / outlined / text / danger / icon / FAB, lớp trạng thái
    color-mix() có fallback, :active morph bo góc (spring), disabled,
    .is-loading / [aria-busy], :focus-visible 3px offset 2, .sr-only.
-   Chưa có quy tắc nào: chờ lô 2.7a. */
+
+   VÌ SAO MỌI QUY TẮC NẰM GỌN TRONG KHỐI NÀY (§3.1): dự án không dùng @layer,
+   mà dùng THỨ TỰ NGUỒN. Các quy tắc dưới đây có cùng độ ưu tiên (0,1,0) với
+   quy tắc nút cũ ở lớp 03 nhưng đứng sau nên thắng — không cần sửa hay xoá
+   một dòng nào của lớp 03 (nhiều phiên đang sửa cùng file này).
+
+   BẪY ĐỘ ƯU TIÊN đã vấp một lần khi viết lô này: quy tắc nền tảng ở a2 gom
+   cả `button.btn` và `a.btn` nên với một <button> nó có độ ưu tiên (0,1,1),
+   CAO HƠN `.btn-primary` (0,1,0) — nền primary bị `background: transparent`
+   của a2 nuốt mất. Vì vậy MỌI biến thể dưới đây viết là `.btn.btn-primary`,
+   `.btn.btn-secondary`… (0,2,0): thắng a2 ở cả <button> lẫn <a>.
+   Hai ngoại lệ còn giữ dáng cũ vì quy tắc cũ dùng !important, mà bước này
+   KHÔNG được thêm !important mới: `.master-arrow-btn` (dòng ~3112, bo 8px)
+   và `.btn-view-payroll-highlight` (dòng ~4177, xanh lá cứng).
+   `.btn-chip-clear` (dòng ~4457) cũng vậy: đỏ #dc2626 !important, tương phản
+   4,41:1 — phải xoá quy tắc cũ mới sửa được, để lại cho bước dọn dẹp. */
+
+/* --- a1. Vòng focus toàn cục: 3px, offset 2 ------------------------------
+   Thay vòng 2px ở dòng ~368. Cố ý KHÔNG viết `:where(a,button,…)` như bản
+   dựng thử: `:where()` có độ ưu tiên 0 nên sẽ THUA `button:focus-visible`
+   (0,1,1) của quy tắc cũ. Liệt kê thẳng từng thẻ để cùng (0,1,1) và thắng
+   nhờ đứng sau. Cũng cố ý KHÔNG thêm `[tabindex]`: vỏ modal mang
+   tabindex="-1" (H4) và nhận focus bằng JS, sẽ viền quanh cả hộp thoại. */
+a:focus-visible,
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+summary:focus-visible {
+  outline: 3px solid var(--m3-primary);
+  outline-offset: 2px;
+}
+
+/* .sr-only đã đủ ở dòng ~3855 (đã có !important). Chỉ thêm clip-path cho
+   trình duyệt mới; không quy tắc nào khác đặt clip-path nên không cần
+   !important. */
+.sr-only {
+  clip-path: inset(50%);
+}
+
+/* --- a2. Nền tảng .btn: viên thuốc, sàn 44px, chữ 14/700 -----------------
+   D11/KC5: MỌI .btn và .btn-sm phải cao ít nhất 44px. Trước bước này
+   `#btn-header-admin-login` chỉ cao 43,58px: ở `(pointer: coarse)` quy tắc
+   `.btn-sm { min-height: 40px }` (dòng ~6532) hạ sàn, rồi chiều cao thật do
+   nội dung quyết định (0,6rem × 2 + 1,6 × 14px + 2px viền = 43,58px). Chú
+   thích ở dòng ~6529 cho rằng 40px là "mức thấp nhất còn dễ chạm" — sàn 44px
+   của kế hoạch (D11) thay cho lập luận đó. Khối (pointer: coarse) ở a9 đặt
+   lại sàn 44px vì nó phải đứng sau dòng ~6532 mới thắng.
+   Đệm ngang 20px (--sp-5) chỉ hơn 18,4px cũ 1,6px nên không làm tràn ngang
+   ở 320–390px (đã kiểm bằng ui_audit: 0/24 và 0/8 tổ hợp). */
+.btn,
+button.btn,
+a.btn {
+  min-height: var(--touch-sm);
+  padding: var(--sp-2) var(--sp-5);
+  border: 1px solid transparent;
+  border-radius: var(--m3-shape-full);
+  background: transparent;
+  color: var(--m3-on-surface);
+  font-size: var(--m3-label-l);
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: 0.01em;
+  box-shadow: none;
+  /* CỐ Ý KHÔNG chuyển động `color`: đổi theme làm chữ chạy 240ms qua một dải
+     màu trung gian không ai kiểm tương phản (ui_audit đo đúng lúc đó thấy
+     4,33:1 trên nền primary tối, trong khi màu cuối là 7,9:1). Bài học 12. */
+  transition:
+    background-color var(--m3-ease-standard),
+    border-color var(--m3-ease-standard),
+    box-shadow var(--m3-ease-standard),
+    border-radius var(--m3-spring-fast);
+}
+
+/* Giữ cỡ chữ 14px (--m3-label-l) cho .btn-sm: bước này chỉ nâng sàn chiều
+   cao, không hạ cỡ chữ. Đệm nhỏ hơn .btn nên hàng công cụ vẫn gọn. */
+.btn.btn-sm {
+  min-height: var(--touch-sm);
+  padding: var(--sp-1) var(--sp-4);
+  font-size: var(--m3-label-l);
+}
+
+/* Morph bo góc khi nhấn (D20: spring CHỈ cho border-radius/transform).
+   `.btn:active` cũ ở dòng ~5002 đặt transform: scale(.96) !important — vẫn
+   giữ, ở đây chỉ thêm bo góc. */
+.btn:active {
+  border-radius: var(--m3-shape-md);
+}
+
+/* --- a3. Nút filled: nền primary đặc, mỗi vùng chỉ một nút -----------------
+   Bỏ gradient `linear-gradient(135deg, var(--primary), #6366f1)` của quy tắc
+   cũ: ở chế độ tối nửa gradient là #6366f1 trong khi chữ là --m3-on-primary
+   (#2E1986), nên ui_audit không đo nổi tương phản (backgroundHasImage). */
+.btn.btn-primary,
+.btn.btn-hero-primary,
+.btn.btn--filled {
+  background: var(--m3-primary);
+  color: var(--m3-on-primary);
+  border-color: transparent;
+}
+
+.btn.btn-primary:hover,
+.btn.btn-hero-primary:hover,
+.btn.btn--filled:hover {
+  box-shadow: var(--m3-elev-1);
+  background: var(--m3-primary-hover);
+  background: color-mix(in srgb, var(--m3-on-primary) var(--m3-state-hover), var(--m3-primary));
+}
+
+.btn.btn-primary:active,
+.btn.btn-hero-primary:active,
+.btn.btn--filled:active {
+  background: var(--m3-primary-hover);
+  background: color-mix(in srgb, var(--m3-on-primary) var(--m3-state-pressed), var(--m3-primary));
+}
+
+/* --- a4. Nút tonal: định nghĩa trước, gắn vào markup ở S* và A* ------------- */
+.btn.btn--tonal {
+  background: var(--m3-secondary-container);
+  color: var(--m3-on-secondary-container);
+  border-color: transparent;
+}
+
+.btn.btn--tonal:hover {
+  box-shadow: var(--m3-elev-1);
+  background: var(--m3-secondary-container);
+  background: color-mix(in srgb, var(--m3-on-secondary-container) var(--m3-state-hover), var(--m3-secondary-container));
+}
+
+.btn.btn--tonal:active {
+  background: var(--m3-secondary-container);
+  background: color-mix(in srgb, var(--m3-on-secondary-container) var(--m3-state-pressed), var(--m3-secondary-container));
+}
+
+/* --- a5. Nút outlined (mặc định của hệ) ----------------------------------
+   Viền control dùng --m3-outline (≥3:1), KHÔNG dùng --m3-outline-variant
+   (chỉ để trang trí). .btn-success / .btn-warning giữ màu ngữ nghĩa ở viền
+   và chữ, KHÔNG tô nền (§3.4): nền xanh #059669 cũ cho chữ trắng chỉ đạt
+   3,77:1. Lớp trạng thái của nút nền trong suốt là một lớp màu mờ — fallback
+   là một nền đặc surface-c. */
+.btn.btn-secondary,
+.btn.btn--outlined {
+  background: transparent;
+  color: var(--m3-on-surface);
+  border: 1px solid var(--m3-outline);
+}
+
+.btn.btn-secondary:hover,
+.btn.btn--outlined:hover {
+  background: var(--m3-surface-c);
+  background: color-mix(in srgb, var(--m3-primary) var(--m3-state-hover), transparent);
+  border-color: var(--m3-outline);
+  color: var(--m3-on-surface);
+}
+
+.btn.btn-secondary:active,
+.btn.btn--outlined:active {
+  background: var(--m3-surface-c-high);
+  background: color-mix(in srgb, var(--m3-primary) var(--m3-state-pressed), transparent);
+}
+
+.btn.btn-success {
+  background: transparent;
+  color: var(--m3-on-success-container);
+  border: 1px solid var(--m3-success);
+}
+
+.btn.btn-success:hover {
+  box-shadow: none;
+  background: var(--m3-success-container);
+  background: color-mix(in srgb, var(--m3-success) var(--m3-state-hover), var(--m3-success-container));
+}
+
+.btn.btn-warning {
+  background: transparent;
+  color: var(--m3-on-warning-container);
+  border: 1px solid var(--m3-warning);
+}
+
+.btn.btn-warning:hover {
+  background: var(--m3-warning-container);
+  background: color-mix(in srgb, var(--m3-warning) var(--m3-state-hover), var(--m3-warning-container));
+}
+
+/* --- a6. Nút text: định nghĩa trước, gắn vào markup ở S* và A* -------------- */
+.btn.btn--text {
+  background: transparent;
+  color: var(--m3-primary);
+  border-color: transparent;
+  padding: var(--sp-2) var(--sp-4);
+}
+
+.btn.btn--text:hover {
+  background: var(--m3-surface-c);
+  background: color-mix(in srgb, var(--m3-primary) var(--m3-state-hover), transparent);
+}
+
+/* --- a7. Nút nguy hiểm ---------------------------------------------------
+   Viền --m3-error, chữ --m3-on-error-container (đọc được trên CẢ hai theme);
+   nền đặc --m3-error CHỈ dành cho nút xác nhận trong hộp thoại (.btn-danger). */
+.btn.btn-danger-outline,
+.btn.btn--danger-out {
+  background: transparent;
+  color: var(--m3-on-error-container);
+  border: 1px solid var(--m3-error);
+}
+
+.btn.btn-danger-outline:hover,
+.btn.btn--danger-out:hover {
+  background: var(--m3-error-container);
+  background: color-mix(in srgb, var(--m3-error) var(--m3-state-hover), var(--m3-error-container));
+  border-color: var(--m3-error);
+  color: var(--m3-on-error-container);
+}
+
+.btn.btn-warning-outline,
+.btn.btn--warn-out {
+  background: transparent;
+  color: var(--m3-on-warning-container);
+  border: 1px solid var(--m3-warning);
+}
+
+.btn.btn-warning-outline:hover,
+.btn.btn--warn-out:hover {
+  background: var(--m3-warning-container);
+  background: color-mix(in srgb, var(--m3-warning) var(--m3-state-hover), var(--m3-warning-container));
+}
+
+.btn.btn-danger,
+.btn.btn--danger {
+  background: var(--m3-error);
+  color: var(--m3-on-error);
+  border-color: transparent;
+}
+
+.btn.btn-danger:hover,
+.btn.btn--danger:hover {
+  box-shadow: var(--m3-elev-1);
+  background: var(--m3-error);
+  background: color-mix(in srgb, var(--m3-on-error) var(--m3-state-hover), var(--m3-error));
+}
+
+/* --- a8. Nút icon: vuông 44px, tròn, BẮT BUỘC aria-label hoặc .sr-only ---
+   Gom cả ba tên cũ đang có trong markup (.modal-close-btn 16 chỗ, .modal-close
+   1 chỗ ở hộp thoại lịch sử, .btn-close 1 chỗ) và tên mới .btn-icon. Alias
+   .btn--icon để markup chép từ bản dựng thử không bị lệch tên.
+   Hover xoay 90° của quy tắc cũ (dòng ~1802) được giữ nguyên.
+
+   Phải viết thêm `button.modal-close-btn` (0,1,1): admin.html có khối <style>
+   nội trang đặt .modal-close-btn 34x34 và khối đó nạp SAU style.css nên thắng
+   mọi selector (0,1,0) ở đây. Mọi nút đóng trong markup đều là <button>.
+   Khối <style> ấy sẽ dọn về style.css ở bước A2. */
+.btn-icon,
+.btn.btn-icon,
+.btn--icon,
+.btn.btn--icon,
+.modal-close-btn,
+button.modal-close-btn,
+.modal-close,
+button.modal-close,
+.btn-close,
+button.btn-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: var(--touch-sm);
+  height: var(--touch-sm);
+  min-width: var(--touch-sm);
+  min-height: var(--touch-sm);
+  padding: 0;
+  border-radius: var(--m3-shape-full);
+  cursor: pointer;
+  line-height: 1;
+}
+
+.btn-icon,
+.btn.btn-icon,
+.btn--icon,
+.btn.btn--icon {
+  background: transparent;
+  color: var(--m3-on-surface-variant);
+  border: 1px solid transparent;
+}
+
+/* Nút đóng giữ một nền tonal nhẹ để vẫn thấy vùng bấm; dùng token thay cho
+   rgba(0,0,0,.05) + #e2e8f0 của khối <style> nội trang admin.html. */
+.modal-close-btn,
+button.modal-close-btn,
+.modal-close,
+button.modal-close,
+.btn-close,
+button.btn-close {
+  background: var(--m3-surface-c-high);
+  color: var(--m3-on-surface-variant);
+  border: 1px solid transparent;
+}
+
+.btn-icon:hover,
+.btn.btn-icon:hover,
+.btn--icon:hover,
+.btn.btn--icon:hover {
+  background: var(--m3-surface-c-high);
+  background: color-mix(in srgb, var(--m3-primary) var(--m3-state-hover), transparent);
+  color: var(--m3-on-surface);
+}
+
+/* --- a9. Con trỏ thô: nới điểm chạm lên 48px -----------------------------
+   Khối này PHẢI đứng sau dòng ~6532 (`@media (pointer: coarse) .btn-sm`) mới
+   thắng được sàn 40px cũ — media query không cộng độ ưu tiên, chỉ thứ tự
+   nguồn quyết định. */
+@media (pointer: coarse) {
+  .btn,
+  button.btn,
+  a.btn,
+  .btn.btn-sm {
+    min-height: var(--touch-sm);
+  }
+
+  .btn-icon,
+  .btn.btn-icon,
+  .btn--icon,
+  .btn.btn--icon,
+  .modal-close-btn,
+  button.modal-close-btn,
+  .modal-close,
+  button.modal-close,
+  .btn-close,
+  button.btn-close {
+    width: var(--touch);
+    height: var(--touch);
+    min-width: var(--touch);
+    min-height: var(--touch);
+  }
+}
+
+/* --- a10. FAB mở rộng: nút gửi đăng ký của sinh viên ---------------------
+   Nền primary-container, bo --m3-shape-lg, elev-2, :active bo xl.
+   `#btn-submit-reg` còn style inline (font-size, padding, min-height: 48px,
+   flex, max-width) ở index.html:598 nên chiều cao vẫn là 48px chứ chưa đạt
+   56–60px của §3.4; bước S4 dọn style inline đó rồi mới nới cao được. */
+#btn-submit-reg {
+  background: var(--m3-primary-container);
+  color: var(--m3-on-primary-container);
+  border: 1px solid transparent;
+  border-radius: var(--m3-shape-lg);
+  box-shadow: var(--m3-elev-2);
+  min-height: var(--touch);
+  transition:
+    background-color var(--m3-ease-standard),
+    box-shadow var(--m3-ease-standard),
+    border-radius var(--m3-spring-fast);
+}
+
+#btn-submit-reg:hover {
+  box-shadow: var(--m3-elev-3);
+  background: var(--m3-primary-container);
+  background: color-mix(in srgb, var(--m3-on-primary-container) var(--m3-state-hover), var(--m3-primary-container));
+}
+
+#btn-submit-reg:active {
+  border-radius: var(--m3-shape-xl);
+}
+
+/* --- a11. Vô hiệu hoá ---------------------------------------------------
+   Nền surface-c-high, chữ on-surface-variant. KHÔNG hạ opacity của chữ (§3.4)
+   để vẫn đạt tương phản. Khối này đặt SAU mọi quy tắc :hover/:active ở trên
+   (cùng độ ưu tiên 0,2,0) nên nút bị vô hiệu hoá không đổi màu khi trỏ vào. */
+.btn:disabled,
+.btn[disabled],
+.btn[aria-disabled="true"],
+.btn:disabled:hover,
+.btn[disabled]:hover,
+.btn[aria-disabled="true"]:hover,
+.btn-icon:disabled,
+.btn--icon:disabled,
+.modal-close-btn:disabled,
+.modal-close:disabled,
+.btn-close:disabled {
+  background: var(--m3-surface-c-high);
+  color: var(--m3-on-surface-variant);
+  border-color: transparent;
+  box-shadow: none;
+  cursor: not-allowed;
+}
+
+/* --- a12. Đang xử lý: .is-loading / aria-busy ---------------------------
+   Vòng xoay dùng @keyframes spin đã có ở dòng ~7350 (test 6.5: mọi
+   khai báo animation phải có @keyframes ở cùng file). Chữ nhãn được GIỮ nguyên
+   để trình đọc màn hình và các test đọc textContent không bị ảnh hưởng.
+   Chưa chỗ nào trong js/*.js đặt class này — đây là công thức sẵn cho S* và A*. */
+.btn.is-loading,
+.btn[aria-busy="true"] {
+  cursor: progress;
+  pointer-events: none;
+}
+
+.btn.is-loading::after,
+.btn[aria-busy="true"]::after {
+  content: "";
+  flex: none;
+  width: 1em;
+  height: 1em;
+  border: 2px solid currentColor;
+  border-top-color: transparent;
+  border-radius: var(--m3-shape-full);
+  animation: spin 720ms linear infinite;
+}
+
+/* Tôn trọng prefers-reduced-motion mà KHÔNG thêm !important mới: quy tắc *
+   ở dòng ~5038 đã hạ animation-duration/iteration-count bằng !important,
+   còn `animation-name` thì chưa — đặt về none ở đây là đủ để vòng xoay đứng
+   yên (vẫn hiện thành một vòng tròn tĩnh). */
+@media (prefers-reduced-motion: reduce) {
+  .btn.is-loading::after,
+  .btn[aria-busy="true"]::after {
+    animation: none;
+  }
+
+  .btn,
+  button.btn,
+  a.btn,
+  #btn-submit-reg {
+    transition: none;
+  }
+}
 /* === end 04a === */
 
 
 
 /* === 04b BUTTON GROUP (2.7b) === */
-/* Thay segmented cho 8 nhóm. Chọn theo CẢ .active VÀ [aria-pressed="true"].
-   Chưa có quy tắc nào: chờ lô 2.7b. */
+/* Button group Material 3 Expressive, thay dáng "segmented" cũ của 8 nhóm.
+   Ba họ vỏ (đã đọc DOM từng nhóm, con trực tiếp đều là <button> thật nên
+   `> …:first-child` / `:last-child` dùng được):
+     .filter-group        -> #month-capacity-control (2 nút),
+                             #admin-week-selector (4), nhóm "Lọc theo đăng ký
+                             ca" (3, có aria-pressed), nhóm lọc bảng CTV (1),
+                             #student-week-selector (4)
+     .view-mode-toggle    -> #admin-view-mode-toggle (2), #master-layout-toggle (2)
+     .month-selector-tabs -> #student-month-selector (2) và #lookup-month-tabs
+                             (2, do js/student.js dựng — cùng họ nên nhận chung)
+   Công thức (§3.4): vỏ pill `surface-c-high` đệm 3px; nút trong bo `sm`, nút
+   đầu/cuối bo `full` ở mép ngoài; nút CHỌN thành pill đầy `primary`.
+   Trạng thái chọn đọc CẢ `.active` VÀ `[aria-pressed="true"]` (H17 — E2E kiểm
+   `.active` ở smoke.spec.js:49 và `aria-pressed` ở :300, :357 trên cùng nhóm).
+   Ghi chú độ ưu tiên: <style> của admin.html nằm SAU <link css/style.css>, nên
+   vỏ .view-mode-toggle phải kèm selector theo id để thắng
+   `[data-theme="dark"] .view-mode-toggle` của trang; .month-selector-tabs dùng
+   `[id]` để thắng bản vá tối cùng tên ở trên. Nền/đệm/bo của
+   #student-month-selector vẫn bị style inline đè — bước S5 dọn inline đó. */
+
+/* Vỏ nhóm. flex-wrap: wrap khai báo ở đây (không chỉ ở mobile) để nhóm dài
+   xuống dòng thay vì tràn ngang — H18 cần 0 tràn ở 320…1440. */
+.filter-group,
+.view-mode-toggle,
+#admin-view-mode-toggle,
+#master-layout-toggle,
+.month-selector-tabs[id] {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 3px;
+  padding: 3px;
+  background: var(--m3-surface-c-high);
+  border: 0;
+  border-radius: var(--m3-shape-full);
+}
+
+/* Nút trong nhóm. Spring chỉ cho border-radius và flex-grow (D20). */
+.filter-group > .filter-btn,
+.view-mode-toggle > .view-mode-btn,
+.month-selector-tabs > .month-sel-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-2);
+  min-height: var(--touch-sm);
+  min-width: 0;
+  padding: 0 var(--sp-4);
+  border: 0;
+  background: transparent;
+  color: var(--m3-on-surface-variant);
+  font-family: inherit;
+  font-size: var(--m3-label-l);
+  font-weight: 700;
+  line-height: 1.2;
+  white-space: nowrap;
+  cursor: pointer;
+  border-radius: var(--m3-shape-sm);
+  box-shadow: none;
+  transition: background-color var(--m3-ease-standard),
+              color var(--m3-ease-standard),
+              border-radius var(--m3-spring-fast),
+              flex-grow var(--m3-spring-slow);
+}
+
+/* Mép ngoài của vỏ: bo `full`, mép trong bo `sm`. */
+.filter-group > .filter-btn:first-child,
+.view-mode-toggle > .view-mode-btn:first-child,
+.month-selector-tabs > .month-sel-btn:first-child {
+  border-radius: var(--m3-shape-full) var(--m3-shape-sm) var(--m3-shape-sm) var(--m3-shape-full);
+}
+
+.filter-group > .filter-btn:last-child,
+.view-mode-toggle > .view-mode-btn:last-child,
+.month-selector-tabs > .month-sel-btn:last-child {
+  border-radius: var(--m3-shape-sm) var(--m3-shape-full) var(--m3-shape-full) var(--m3-shape-sm);
+}
+
+.filter-group > .filter-btn:only-child,
+.view-mode-toggle > .view-mode-btn:only-child,
+.month-selector-tabs > .month-sel-btn:only-child {
+  border-radius: var(--m3-shape-full);
+}
+
+/* Nút CHỌN: pill đầy. Đặt SAU các quy tắc mép ngoài (cùng độ ưu tiên) để nút
+   đầu/cuối khi được chọn vẫn bo `full` cả bốn góc. */
+.filter-group > .filter-btn.active,
+.filter-group > .filter-btn[aria-pressed="true"],
+.view-mode-toggle > .view-mode-btn.active,
+.view-mode-toggle > .view-mode-btn[aria-pressed="true"],
+.month-selector-tabs > .month-sel-btn.active,
+.month-selector-tabs > .month-sel-btn[aria-pressed="true"] {
+  background: var(--m3-primary);
+  color: var(--m3-on-primary);
+  border-radius: var(--m3-shape-full);
+  box-shadow: none;
+}
+
+/* Lớp trạng thái: khai báo đầu là fallback, color-mix() chỉ để tăng cường (D19). */
+@media (hover: hover) {
+  .filter-group > .filter-btn:hover,
+  .view-mode-toggle > .view-mode-btn:hover,
+  .month-selector-tabs > .month-sel-btn:hover {
+    background: var(--m3-surface-c-highest);
+    background: color-mix(in srgb, var(--m3-on-surface) var(--m3-state-hover), var(--m3-surface-c-high));
+    color: var(--m3-on-surface);
+  }
+
+  .filter-group > .filter-btn.active:hover,
+  .filter-group > .filter-btn[aria-pressed="true"]:hover,
+  .view-mode-toggle > .view-mode-btn.active:hover,
+  .view-mode-toggle > .view-mode-btn[aria-pressed="true"]:hover,
+  .month-selector-tabs > .month-sel-btn.active:hover,
+  .month-selector-tabs > .month-sel-btn[aria-pressed="true"]:hover {
+    background: var(--m3-primary-hover);
+    background: color-mix(in srgb, var(--m3-on-primary) var(--m3-state-hover), var(--m3-primary));
+    color: var(--m3-on-primary);
+  }
+}
+
+/* Nhấn: morph bo góc về `md` (spring). Chỉ đổi hình, không đổi màu. */
+.filter-group > .filter-btn:active,
+.view-mode-toggle > .view-mode-btn:active,
+.month-selector-tabs > .month-sel-btn:active {
+  border-radius: var(--m3-shape-md);
+}
+
+.filter-group > .filter-btn:focus-visible,
+.view-mode-toggle > .view-mode-btn:focus-visible,
+.month-selector-tabs > .month-sel-btn:focus-visible {
+  outline: 3px solid var(--m3-primary);
+  outline-offset: 2px;
+}
+
+/* Trên nút đã chọn (nền primary) quầng primary vô hình: vẽ vào trong bằng
+   màu "on-primary". */
+.filter-group > .filter-btn.active:focus-visible,
+.filter-group > .filter-btn[aria-pressed="true"]:focus-visible,
+.view-mode-toggle > .view-mode-btn.active:focus-visible,
+.view-mode-toggle > .view-mode-btn[aria-pressed="true"]:focus-visible,
+.month-selector-tabs > .month-sel-btn.active:focus-visible,
+.month-selector-tabs > .month-sel-btn[aria-pressed="true"]:focus-visible {
+  outline-color: var(--m3-on-primary);
+  outline-offset: -3px;
+}
+
+/* Disabled: đổi nền/chữ, KHÔNG dùng opacity cho chữ (§3.4). */
+.filter-group > .filter-btn:disabled,
+.view-mode-toggle > .view-mode-btn:disabled,
+.month-selector-tabs > .month-sel-btn:disabled {
+  background: transparent;
+  color: var(--m3-on-surface-variant);
+  cursor: not-allowed;
+  opacity: 1;
+}
+
+/* Màn hẹp: vỏ trải hết chiều ngang, các nút cùng chia một hàng và xuống dòng
+   khi hết chỗ (đệm ngang hẹp lại để nhóm 4 tuần vừa 2 nút mỗi hàng ở 390px). */
+@media (max-width: 768px) {
+  .filter-group,
+  .view-mode-toggle,
+  #admin-view-mode-toggle,
+  #master-layout-toggle,
+  .month-selector-tabs[id] {
+    display: flex;
+    width: 100%;
+  }
+
+  .filter-group > .filter-btn,
+  .view-mode-toggle > .view-mode-btn,
+  .month-selector-tabs > .month-sel-btn {
+    flex: 1 1 auto;
+    padding: 0 var(--sp-3);
+  }
+
+  /* Nhóm chỉ có MỘT nút (bộ lọc của thanh công cụ bảng CTV) thì không nên
+     kéo dài hết hàng — trông như nút hành động chính. flex-grow: 0 là khai
+     báo dự phòng; :has() chỉ thêm phần co vỏ lại (D19). */
+  .filter-group > .filter-btn:only-child,
+  .view-mode-toggle > .view-mode-btn:only-child,
+  .month-selector-tabs > .month-sel-btn:only-child {
+    flex-grow: 0;
+  }
+
+  .filter-group:has(> .filter-btn:only-child),
+  .view-mode-toggle:has(> .view-mode-btn:only-child),
+  .month-selector-tabs[id]:has(> .month-sel-btn:only-child) {
+    width: auto;
+    align-self: flex-start;
+  }
+}
+
+/* Tôn trọng prefers-reduced-motion: bỏ cả spring của nhóm (quy tắc * ở trên
+   đã hạ transition-duration; nhắc lại ở đây cho đúng phạm vi lô, không thêm
+   !important mới). */
+@media (prefers-reduced-motion: reduce) {
+  .filter-group > .filter-btn,
+  .view-mode-toggle > .view-mode-btn,
+  .month-selector-tabs > .month-sel-btn {
+    transition: none;
+  }
+}
 /* === end 04b === */
 
 
@@ -7395,7 +8023,318 @@ input[type="checkbox"]:checked {
 /* === 04c PILL TABS (2.7c) === */
 /* Thay tab gạch chân: .nav-tabs .tab-btn, .auth-tab-btn, .backup-tab-btn,
    thẻ tuần .month-week-tab. Chọn theo .active và [aria-selected="true"].
-   Chưa có quy tắc nào: chờ lô 2.7c. */
+   --------------------------------------------------------------------------
+   Nguồn hình: design-preview/m3-expressive/index.html dòng 421-435 (pill tab)
+   và 503-521 (nhóm pill thẻ tuần).
+
+   HỢP ĐỒNG PHẢI GIỮ (§4.1 H8, test 8.1e ở regression_guard.test.js:1170):
+   lô này CHỈ sửa CSS. Không đụng `role="tab"`, `aria-controls`, `aria-selected`
+   hay `tabindex` 0/-1 của `#reg-tab-week-*`; roving tabindex vẫn do
+   js/student.js:1374-1378 điều khiển. Vì JS đặt CẢ `.active` LẪN
+   `aria-selected`, mọi quy tắc chọn ở đây liệt kê cả hai (`.tab-btn` của admin
+   hiện chỉ có `.active`, nên `[aria-selected]` ở đó là dự phòng cho A7).
+
+   Vì sao không dùng `border: 0` mà chỉ đổi `border-color`: viền 1px cũ của
+   `.month-week-tab` và `.month-week-tabs` đang tính vào kích thước; xoá hẳn sẽ
+   làm 5 thẻ tuần hụt 2px mỗi chiều ở khổ 390px, nơi `.sv-week-tabs` (dòng
+   ~6398, khối ≤700px) đã bóp chúng vừa đúng bề rộng. Giữ viền, đổi màu thành
+   `transparent` là đủ.
+
+   Vì sao hầu hết selector gắn thêm lớp cha (`.nav-tabs .tab-btn`,
+   `.auth-tabs .auth-tab-btn`…): để thắng quy tắc cũ cùng tên ở dòng 594-618,
+   2444-2461, 3619-3638 mà KHÔNG cần `!important`.
+   -------------------------------------------------------------------------- */
+
+/* --- 1. Hàng tab: vỏ cuộn ngang, có snap và mép mờ ----------------------- */
+.nav-tabs,
+.auth-tabs,
+.backup-tabs-nav {
+  display: flex;
+  align-items: center;
+  /* BẮT BUỘC, không phải mặc định thừa: ở ≤480px quy tắc cũ
+     `.header-actions > * { justify-content: center }` cũng trúng `.nav-tabs`.
+     Khi nội dung dài hơn vùng cuộn, `center` đẩy phần dư ra CẢ HAI mép và
+     phần tràn bên trái không thể cuộn tới được — mốc merge-1 đang dính lỗi
+     này: ảnh detail-admin-header-mobile.png chỉ còn đọc được "& Xếp Ca".
+     `flex-start` trả tab đầu về đúng mép trái. */
+  justify-content: flex-start;
+  gap: var(--sp-2);
+  /* Là flex item trong .header-actions / .modal-body: phải cho co lại 0, nếu
+     không hàng tab sẽ đẩy cả trang tràn ngang ở 320-390px (H18). */
+  min-width: 0;
+  max-width: 100%;
+  /* Đệm ngang BẰNG độ dài dải mờ bên dưới: ở vị trí cuộn 0 dải mờ chỉ trùm
+     lên phần đệm (không có nội dung), nên pill đầu/cuối hiện rõ nguyên vẹn;
+     chỉ khi người dùng cuộn thì tab mới trôi vào vùng mờ. */
+  padding: var(--sp-1) var(--sp-3);
+  background: transparent;
+  /* Xoá đường gạch chân cũ của .auth-tabs (1,5px) và .backup-tabs-nav (2px). */
+  border: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+  /* `proximity` chứ không `mandatory`: ba hàng này có tab rộng rất lệch nhau
+     (nhãn 8 đến 28 ký tự), `mandatory` sẽ kéo giật về tab gần nhất ngay khi
+     người dùng vừa thả tay. */
+  scroll-snap-type: x proximity;
+  scroll-padding-inline: var(--sp-3);
+}
+
+.nav-tabs::-webkit-scrollbar,
+.auth-tabs::-webkit-scrollbar,
+.backup-tabs-nav::-webkit-scrollbar {
+  display: none;
+}
+
+/* Mép mờ. `mask-image` chỉ là lớp alpha (đen = giữ, trong = ẩn), không mang
+   nghĩa màu nên không đi qua token theme; dùng từ khoá màu thay vì hex trần.
+   Trình duyệt không hiểu `mask-image` sẽ bỏ cả khối @supports và rơi về quy
+   tắc trên: vẫn cuộn được, chỉ không có dải mờ (D19 — chỉ tăng cường). */
+@supports (mask-image: linear-gradient(to right, transparent, black)) {
+  .nav-tabs,
+  .auth-tabs,
+  .backup-tabs-nav {
+    -webkit-mask-image: linear-gradient(to right, transparent 0, black var(--sp-3), black calc(100% - var(--sp-3)), transparent 100%);
+    mask-image: linear-gradient(to right, transparent 0, black var(--sp-3), black calc(100% - var(--sp-3)), transparent 100%);
+  }
+}
+
+/* --- 2. Mỗi tab là một pill -------------------------------------------- */
+.nav-tabs .tab-btn,
+.auth-tabs .auth-tab-btn,
+.backup-tabs-nav .backup-tab-btn {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-2);
+  /* 48px: điểm chạm của KC5 là 44px, mốc merge-1 đang báo ba .tab-btn cao
+     34px. Pill cao 48 đưa cả ba ra khỏi danh sách lỗi. */
+  min-height: var(--touch);
+  padding: 0 var(--sp-5);
+  margin: 0;
+  border: 0;
+  border-radius: var(--m3-shape-full);
+  background: var(--m3-surface-c-high);
+  color: var(--m3-on-surface-variant);
+  font-family: inherit;
+  font-size: var(--m3-label-l);
+  font-weight: 700;
+  line-height: 1.25;
+  white-space: nowrap;
+  text-align: center;
+  cursor: pointer;
+  /* `start`, KHÔNG `center`: snap cũng chạy ở lần dựng khung đầu tiên, nên
+     `center` đẩy hàng tab cuộn sẵn một đoạn và cắt mất nửa pill đang chọn ở
+     khổ 390px (thấy rõ ở ảnh detail-admin-header-mobile). */
+  scroll-snap-align: start;
+  /* Spring CHỈ cho border-radius (D20); màu đi theo ease chuẩn. */
+  transition: background-color var(--m3-ease-standard), color var(--m3-ease-standard), border-radius var(--m3-spring-fast);
+}
+
+/* Hai (hoặc ba) tab xác thực giãn kín hàng khi còn chỗ, nhưng không co nhỏ
+   hơn nhãn — hết chỗ thì hàng cuộn, đúng như ba hàng tab còn lại. */
+.auth-tabs .auth-tab-btn {
+  flex: 1 0 auto;
+}
+
+.nav-tabs .tab-btn:hover,
+.auth-tabs .auth-tab-btn:hover,
+.backup-tabs-nav .backup-tab-btn:hover {
+  background: var(--m3-surface-c-highest);
+  color: var(--m3-on-surface);
+}
+
+/* Nhấn: bo góc morph về `md` rồi nhả ra pill (spring). */
+.nav-tabs .tab-btn:active,
+.auth-tabs .auth-tab-btn:active,
+.backup-tabs-nav .backup-tab-btn:active {
+  border-radius: var(--m3-shape-md);
+}
+
+.nav-tabs .tab-btn.active,
+.nav-tabs .tab-btn[aria-selected="true"],
+.auth-tabs .auth-tab-btn.active,
+.auth-tabs .auth-tab-btn[aria-selected="true"],
+.backup-tabs-nav .backup-tab-btn.active,
+.backup-tabs-nav .backup-tab-btn[aria-selected="true"] {
+  background: var(--m3-primary);
+  color: var(--m3-on-primary);
+}
+
+/* Lớp trạng thái của tab đang chọn: khai báo đầu là fallback cho trình duyệt
+   chưa có color-mix() (D19). */
+.nav-tabs .tab-btn.active:hover,
+.nav-tabs .tab-btn[aria-selected="true"]:hover,
+.auth-tabs .auth-tab-btn.active:hover,
+.auth-tabs .auth-tab-btn[aria-selected="true"]:hover,
+.backup-tabs-nav .backup-tab-btn.active:hover,
+.backup-tabs-nav .backup-tab-btn[aria-selected="true"]:hover {
+  background: var(--m3-primary-hover);
+  background: color-mix(in srgb, var(--m3-on-primary) var(--m3-state-hover), var(--m3-primary));
+  color: var(--m3-on-primary);
+}
+
+/* --- 3. Badge đếm nằm trong tab quản trị -------------------------------- */
+.nav-tabs .tab-btn .tab-badge {
+  flex: 0 0 auto;
+  min-width: 20px;
+  padding: 1px var(--sp-2);
+  border-radius: var(--m3-shape-full);
+  background: var(--m3-primary-container);
+  color: var(--m3-on-primary-container);
+  font-size: var(--m3-label-m);
+  font-weight: 700;
+  line-height: 1.5;
+}
+
+/* Trên nền `primary` thì badge phải đổi sang nền đặc `on-primary`, nếu không
+   `primary-container` nhạt nằm trên `primary` chỉ còn khoảng 1,5:1. */
+.nav-tabs .tab-btn.active .tab-badge,
+.nav-tabs .tab-btn[aria-selected="true"] .tab-badge {
+  background: var(--m3-on-primary);
+  color: var(--m3-primary);
+}
+
+/* --- 4. Nhóm pill expressive cho thẻ tuần (#reg-week-tabs) -------------- */
+.month-week-tabs {
+  gap: var(--sp-1);
+  padding: var(--sp-1);
+  background: var(--m3-surface-c-high);
+  border-color: transparent;
+  border-radius: var(--m3-shape-full);
+  scrollbar-width: none;
+  /* Khối ≤768px (dòng ~4873) đã đặt `x mandatory`; nhắc lại ở đây để mọi khổ
+     đều snap. Ở ≤700px `.sv-week-tabs` đặt `overflow: visible` nên không có
+     vùng cuộn và khai báo này tự vô hiệu — cố ý KHÔNG khai báo `overflow` ở
+     đây để không phá cách xếp 5 chip vừa khít của khổ điện thoại. */
+  scroll-snap-type: x mandatory;
+}
+
+.month-week-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.month-week-tab {
+  flex: 1 1 0;
+  min-width: 88px;
+  /* 68px: hai dòng chữ (tiêu đề + khoảng ngày) cộng badge số ca. Khối ≤700px
+     (`.sv-week-tabs .month-week-tab`, độ ưu tiên 0-2-0) hạ về 46px cho khổ
+     điện thoại và vẫn thắng dòng này. */
+  min-height: 68px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: var(--sp-2) var(--sp-1);
+  border-color: transparent;
+  border-radius: var(--m3-shape-sm);
+  background: transparent;
+  color: var(--m3-on-surface-variant);
+  scroll-snap-align: start;
+  transition: background-color var(--m3-ease-standard), color var(--m3-ease-standard), border-radius var(--m3-spring-fast), flex-grow var(--m3-spring-slow);
+}
+
+/* Hai đầu nhóm ôm theo vỏ pill (D21: bo bất đối xứng chỉ cho bề mặt trang
+   trí — nhóm chọn tuần là một dải trang trí, không phải ô dữ liệu). */
+.month-week-tab:first-child {
+  border-radius: var(--m3-shape-xxl) var(--m3-shape-sm) var(--m3-shape-sm) var(--m3-shape-xxl);
+}
+
+.month-week-tab:last-child {
+  border-radius: var(--m3-shape-sm) var(--m3-shape-xxl) var(--m3-shape-xxl) var(--m3-shape-sm);
+}
+
+/* Vạch phân cách cũ trước thẻ "Cả Tháng" không còn nghĩa trong một nhóm pill
+   tô kín: giữ đúng 1px để không đổi kích thước, bỏ màu. */
+.month-week-tab.tab-view-all,
+.month-week-tab.tab-view-all.active,
+.sv-week-tabs .month-week-tab.tab-view-all {
+  border-left: 1px solid transparent;
+}
+
+.month-week-tab:hover {
+  background: var(--m3-surface-c-highest);
+  border-color: transparent;
+  color: var(--m3-on-surface);
+}
+
+/* Đặt SAU hai quy tắc :first-child/:last-child (cùng độ ưu tiên 0-2-0) để thẻ
+   đang chọn luôn bo `xxl` đều bốn góc. */
+.month-week-tab.active,
+.month-week-tab[aria-selected="true"] {
+  background: var(--m3-primary);
+  border-color: transparent;
+  color: var(--m3-on-primary);
+  border-radius: var(--m3-shape-xxl);
+  flex-grow: 1.35;
+}
+
+.month-week-tab.active:hover,
+.month-week-tab[aria-selected="true"]:hover {
+  background: var(--m3-primary-hover);
+  background: color-mix(in srgb, var(--m3-on-primary) var(--m3-state-hover), var(--m3-primary));
+  color: var(--m3-on-primary);
+}
+
+/* Khoảng ngày: bỏ nền tím rgba cũ, cho chữ theo màu của thẻ (đang chọn thì là
+   `on-primary`) — hết một cặp màu phải tự đo tương phản. */
+.month-week-tab .tab-week-dates,
+.month-week-tab.active .tab-week-dates,
+.month-week-tab[aria-selected="true"] .tab-week-dates {
+  background: transparent;
+  color: inherit;
+}
+
+/* Badge số ca: mốc merge-1 báo cả 5 thẻ #badge-week-count-* lỗi AA 3,58:1
+   (#059669 trên #ecfdf5). Cặp success-container / on-success-container đạt ở
+   cả hai theme. */
+.month-week-tab .tab-week-count {
+  background: var(--m3-success-container);
+  border-color: var(--m3-success);
+  color: var(--m3-on-success-container);
+}
+
+.month-week-tab.active .tab-week-count,
+.month-week-tab[aria-selected="true"] .tab-week-count {
+  background: var(--m3-on-primary);
+  border-color: var(--m3-on-primary);
+  color: var(--m3-primary);
+}
+
+/* --- 5. Khổ hẹp: pill sát hơn cho đỡ phải cuộn -------------------------- */
+@media (max-width: 768px) {
+  .nav-tabs .tab-btn,
+  .auth-tabs .auth-tab-btn,
+  .backup-tabs-nav .backup-tab-btn {
+    padding: 0 var(--sp-4);
+  }
+}
+
+/* --- 6. Tôn trọng prefers-reduced-motion -------------------------------- */
+/* Quy tắc `*` ở dòng ~5028 đã hạ transition-duration cho cả trang; nhắc lại
+   cho riêng lô này để spring (có overshoot) và `flex-grow` không lọt qua.
+   KHÔNG cần `!important`: khối này đứng SAU các quy tắc gốc cùng độ ưu tiên,
+   nên thắng bằng thứ tự nguồn (§3.1 — không thêm !important mới). */
+@media (prefers-reduced-motion: reduce) {
+  .nav-tabs .tab-btn,
+  .auth-tabs .auth-tab-btn,
+  .backup-tabs-nav .backup-tab-btn,
+  .month-week-tab {
+    transition: none;
+  }
+
+  /* Snap làm vị trí cuộn nhảy nấc ngay khi thả tay; bỏ nấc, trả về cuộn trơn. */
+  .nav-tabs,
+  .auth-tabs,
+  .backup-tabs-nav,
+  .month-week-tabs {
+    scroll-snap-type: none;
+  }
+}
 /* === end 04c === */
 
 
@@ -7403,30 +8342,951 @@ input[type="checkbox"]:checked {
 /* === 04d SURFACES (2.7d) === */
 /* Card -> surface-c-low, bo 28, border-color: transparent, không bóng;
    thẻ lựa chọn :has(input:checked) + .active; banner/callout tonal.
-   Chưa có quy tắc nào: chờ lô 2.7d. */
+
+   NGUYÊN TẮC CỦA LÔ NÀY
+   • Độ nổi diễn tả bằng SẮC NỀN (tonal elevation), không bằng bóng: thẻ ở cấp
+     trang dùng surface-c-low, ô/hàng BÊN TRONG thẻ dùng surface-c-lowest.
+   • Viền giữ lại ở dạng `transparent` (không xoá khai báo `border`) để hộp
+     không đổi kích thước, và để khối in cùng forced-colors chỉ cần trả lại
+     `border-color` là bề mặt có ranh giới.
+   • Mọi màu đọc từ vai trò --m3-*, nên các bề mặt này KHÔNG cần (và không
+     được thêm) bản vá [data-theme="dark"] (§3.5).
+   • Vài selector lặp class (".x.x"): quy tắc cũ tương ứng có bản vá
+     [data-theme="dark"] .x ở độ ưu tiên (0,2,0). Lặp class cho quy tắc mới
+     đúng (0,2,0) và vì đứng SAU trong file nên thắng — không phải thêm
+     !important và cũng không sinh bản vá tối mới.
+   • Không quy tắc nào ở đây đặt `display`: `#schedule-coverage-summary` dùng
+     thuộc tính `hidden`, `.auth-error-box` và `#student-schedule-pending-notice`
+     được JS bật/tắt bằng `style.display` (H5).
+   ------------------------------------------------------------------------- */
+
+/* --- 1. Thẻ ở cấp trang ------------------------------------------------- */
+.card,
+.admin-config-panel,
+.personal-duty-card {
+  background: var(--m3-surface-c-low);
+  border: 1px solid transparent;
+  border-radius: var(--m3-shape-xl);
+  box-shadow: none;
+}
+
+/* Đầu thẻ hoà vào bề mặt thẻ; đường phân cách vẫn là outline-variant. */
+.card-header {
+  background: transparent;
+}
+
+/* Thẻ KPI đầu trang là bề mặt TRANG TRÍ nên được bo bất đối xứng (D21). */
+.summary-card {
+  background: var(--m3-surface-c-low);
+  border: 1px solid transparent;
+  border-radius: var(--m3-shape-xl) var(--m3-shape-sm) var(--m3-shape-xl) var(--m3-shape-sm);
+  box-shadow: none;
+}
+
+/* --- 2. Ô và hàng BÊN TRONG thẻ ---------------------------------------- */
+.backup-stat-card,
+.payroll-stat-card,
+.personal-shift-card {
+  background: var(--m3-surface-c-lowest);
+  border: 1px solid transparent;
+  border-radius: var(--m3-shape-lg-i);
+  box-shadow: none;
+}
+
+.payroll-stat-card:hover,
+.personal-shift-card:hover {
+  background: var(--m3-surface-c);
+  box-shadow: none;
+}
+
+/* --- 3. Thẻ lựa chọn ---------------------------------------------------- */
+.mode-radio-card,
+.swap-type-card {
+  background: var(--m3-surface-c);
+  border: 2px solid transparent;
+  border-radius: var(--m3-shape-lg-i);
+  box-shadow: none;
+  transition: background-color var(--m3-ease-standard), color var(--m3-ease-standard),
+              border-color var(--m3-ease-standard), border-radius var(--m3-spring-fast);
+}
+
+.mode-radio-card:hover,
+.swap-type-card:hover {
+  background: var(--m3-surface-c-high);
+  border-color: var(--m3-outline);
+}
+
+/* Trạng thái chọn: khai báo .active (do JS đặt) đứng TRƯỚC làm fallback,
+   :has(input:checked) chỉ để tăng cường (D19). Cả hai đặt SAU :hover nên thẻ
+   đang chọn giữ nguyên vẻ khi trỏ chuột vào. */
+.mode-radio-card.active,
+.swap-type-card.active {
+  background: var(--m3-primary-container);
+  color: var(--m3-on-primary-container);
+  border-color: var(--m3-primary);
+  border-radius: var(--m3-shape-xl) var(--m3-shape-sm) var(--m3-shape-xl) var(--m3-shape-sm);
+}
+
+.mode-radio-card:has(input:checked) {
+  background: var(--m3-primary-container);
+  color: var(--m3-on-primary-container);
+  border-color: var(--m3-primary);
+  border-radius: var(--m3-shape-xl) var(--m3-shape-sm) var(--m3-shape-xl) var(--m3-shape-sm);
+}
+
+.mode-radio-card.active .mode-info-title,
+.mode-radio-card.active .mode-info-sub,
+.mode-radio-card:has(input:checked) .mode-info-title,
+.mode-radio-card:has(input:checked) .mode-info-sub,
+.swap-type-card.active .swap-type-title,
+.swap-type-card.active .swap-type-desc {
+  color: var(--m3-on-primary-container);
+}
+
+.mode-radio-card:has(input:focus-visible) {
+  outline: 3px solid var(--m3-primary);
+  outline-offset: 2px;
+}
+
+/* --- 4. Banner / callout tonal ------------------------------------------
+   Nền *-container, chữ on-*-container. Không đụng role / aria-live (thuộc
+   HTML) và không đụng display. ----------------------------------------- */
+.reg-status-banner {
+  border: 1px solid transparent;
+  border-radius: var(--m3-shape-xl) var(--m3-shape-sm) var(--m3-shape-xl) var(--m3-shape-sm);
+  box-shadow: none;
+}
+
+.reg-status-banner.open {
+  background: var(--m3-success-container);
+  border-color: var(--m3-success);
+  color: var(--m3-on-success-container);
+}
+
+.reg-status-banner.closed {
+  background: var(--m3-warning-container);
+  border-color: var(--m3-warning);
+  color: var(--m3-on-warning-container);
+}
+
+.reg-status-banner.scheduled {
+  background: var(--m3-tertiary-container);
+  border-color: var(--m3-tertiary);
+  color: var(--m3-on-tertiary-container);
+}
+
+.reg-status-countdown {
+  background: var(--m3-surface-c-lowest);
+  color: var(--m3-on-surface);
+  box-shadow: none;
+}
+
+.auth-error-box {
+  background: var(--m3-error-container);
+  border: 1px solid var(--m3-error);
+  border-radius: var(--m3-shape-lg);
+  color: var(--m3-on-error-container);
+}
+
+.matrix-locked-notice {
+  background: var(--m3-error-container);
+  border: 1px solid var(--m3-error);
+  border-radius: var(--m3-shape-lg);
+  color: var(--m3-on-error-container);
+}
+
+/* .matrix-gate-notice và .admin-blank-month-notice: lặp class để đạt (0,2,0),
+   bằng độ ưu tiên với bản vá tối cũ và đứng sau nên thắng. */
+.matrix-gate-notice.matrix-gate-notice {
+  background: var(--m3-warning-container);
+  border: 1.5px dashed var(--m3-warning);
+  border-radius: var(--m3-shape-lg);
+  color: var(--m3-on-warning-container);
+}
+
+.admin-blank-month-notice.admin-blank-month-notice {
+  background: var(--m3-primary-container);
+  border: 1.5px solid var(--m3-primary);
+  border-radius: var(--m3-shape-lg);
+  color: var(--m3-on-primary-container);
+}
+
+.admin-blank-month-notice.admin-blank-month-notice strong {
+  color: var(--m3-on-primary-container);
+}
+
+.mssv-detected-card {
+  background: var(--m3-tertiary-container);
+  border: 1.5px solid var(--m3-tertiary);
+  border-radius: var(--m3-shape-xl) var(--m3-shape-sm) var(--m3-shape-xl) var(--m3-shape-sm);
+  box-shadow: none;
+  color: var(--m3-on-tertiary-container);
+}
+
+.mssv-detected-headline {
+  color: var(--m3-on-tertiary-container);
+}
+
+/* Thẻ "Kết quả phân bổ" (aria-live, mang class .card) là callout thông tin. */
+#schedule-coverage-summary {
+  background: var(--m3-primary-container);
+  border: 1px solid transparent;
+  border-radius: var(--m3-shape-xl) var(--m3-shape-sm) var(--m3-shape-xl) var(--m3-shape-sm);
+  box-shadow: none;
+  color: var(--m3-on-primary-container);
+}
+
+/* Trạng thái "đang chờ công bố lịch" của cổng sinh viên. Trước lô này nền là
+   #f8fafc viết thẳng trong style inline, nên ở chế độ tối thẻ vẫn trắng sáng
+   trong khi chữ đã sáng theo theme (1,24:1). Phần trình bày đã chuyển ra đây;
+   style inline chỉ còn `display` (H5) và margin. */
+#student-schedule-pending-notice {
+  background: var(--m3-surface-c);
+  border: 1.5px dashed var(--m3-outline-variant);
+  border-radius: var(--m3-shape-xl);
+  padding: 1.75rem 1.25rem;
+  text-align: center;
+}
+
+/* --- 5. Cụm thao tác trong hero quản trị -------------------------------- */
+.hero-cluster {
+  background: var(--m3-surface-c-lowest);
+  border: 1.5px solid transparent;
+  border-radius: var(--m3-shape-lg-i);
+}
+
+.hero-cluster--primary {
+  background: var(--m3-primary-container);
+  border-color: var(--m3-primary);
+  box-shadow: none;
+}
+
+.hero-cluster--danger {
+  background: var(--m3-error-container);
+  border-color: var(--m3-error);
+}
+
+.hero-cluster--danger .hero-cluster-label {
+  color: var(--m3-on-error-container);
+}
+
+/* Dòng cảnh báo "Xóa không hoàn tác được": trước lô này là #b91c1c cố định,
+   nằm trên error-container nên ở chế độ tối chỉ còn 1,44:1. Cặp đúng của M3
+   là on-error-container. */
+p.hero-cluster-hint--danger {
+  color: var(--m3-on-error-container);
+}
+
+/* --- 6. Chân trang cổng sinh viên --------------------------------------
+   Trước lô này nền là rgba(255,255,255,0.7) + backdrop-filter: ở chế độ tối
+   nó ghép thành xám sáng rgb(185,184,186) đỡ chữ sáng theo theme (1,16–1,53:1).
+   M3 không dùng kính mờ (§3.3), nên đổi sang bề mặt tonal đọc từ token. */
+.app-footer {
+  background: var(--m3-surface-c-low);
+  border-top: 1px solid var(--m3-outline-variant);
+  backdrop-filter: none;
+  color: var(--m3-on-surface-variant);
+}
+
+.footer-admin-link {
+  color: var(--m3-on-surface-variant);
+}
+
+/* --- 7. Bề mặt không viền phải có lại ranh giới khi IN (§3.6) -----------
+   Khối in ở cuối file đặt --m3-outline về mực đen, nên quy tắc này không viết
+   hex trần. */
+@media print {
+  .card,
+  .summary-card,
+  .admin-config-panel,
+  .personal-duty-card,
+  .backup-stat-card,
+  .payroll-stat-card,
+  .personal-shift-card,
+  .mode-radio-card,
+  .swap-type-card,
+  .reg-status-banner,
+  .hero-cluster,
+  #schedule-coverage-summary,
+  #student-schedule-pending-notice {
+    border-color: var(--m3-outline);
+  }
+}
+
+/* --- 8. Forced colors: ranh giới cho bề mặt không viền ------------------
+   Ở chế độ màu cưỡng bức, `transparent` được giữ nguyên là trong suốt, nên
+   thẻ tonal sẽ mất hẳn ranh giới. Trả lại bằng màu hệ thống CanvasText. */
+@media (forced-colors: active) {
+  .card,
+  .summary-card,
+  .admin-config-panel,
+  .personal-duty-card,
+  .backup-stat-card,
+  .payroll-stat-card,
+  .personal-shift-card,
+  .mode-radio-card,
+  .swap-type-card,
+  .reg-status-banner,
+  .hero-cluster,
+  .app-footer,
+  #schedule-coverage-summary,
+  #student-schedule-pending-notice {
+    border-color: CanvasText;
+  }
+
+  .card-header {
+    border-bottom-color: CanvasText;
+  }
+}
 /* === end 04d === */
 
 
 
 /* === 04e CHIPS & BADGES (2.7e) === */
-/* Chip, badge, pill trạng thái (luôn có chữ, 12px/700 theo D18),
-   nhãn vai trò chỉ ở trang quản trị.
-   Chưa có quy tắc nào: chờ lô 2.7e. */
+/* Chip, badge, pill trạng thái (LUÔN có chữ, 12px/700 theo D18) và nhãn vai
+   trò — nhãn vai trò chỉ xuất hiện ở trang quản trị (H24); hình dạng chấm
+   vuông / vòng rỗng của B3 để dành cho bước A6, lô này chỉ đổi màu và dáng.
+
+   Quy ước của lô (§3.1, §3.4):
+     • Chỉ đọc vai trò --m3-* nên KHÔNG cần bản vá [data-theme="dark"]: mọi
+       cặp *-container / on-*-container đều ≥ 7:1 ở CẢ hai bảng màu.
+     • Không thêm !important. Những biến thể cũ đã khoá bằng !important
+       (.btn-chip-copy, .btn-chip-clear, [data-theme="dark"] .badge-office-shifts,
+       .badge-event-shifts) vì vậy vẫn giữ màu cũ — dọn ở bước gom bản vá tối.
+     • Trạng thái mang thông tin luôn có chữ kèm theo, và luôn có hook class do
+       JS đặt bên cạnh aria-* (D19): pill ca đọc .full/.warning/.empty do
+       js/admin.js:4721-4778 và js/student.js:2003 đặt.
+
+   -------------------------------------------------------------------------
+   1. CHIP (input / assist chip M3): cao 44, viền outline, bo sm, nhấn thì
+      morph về pill. .sv-quick-btns .btn-chip phải viết đủ hai lớp để thắng
+      quy tắc cùng độ ưu tiên ở trên (style.css:6102). .preset-chip vào đây để
+      hết 4 điểm chạm 24px của bảng cấu hình cổng (KC5).
+   ------------------------------------------------------------------------- */
+.btn-chip,
+.btn-quick-fill,
+.preset-chip,
+.sv-quick-btns .btn-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-2);
+  min-height: var(--touch-sm);
+  padding: 0 var(--sp-4);
+  border: 1px solid var(--m3-outline);
+  border-radius: var(--m3-shape-sm);
+  background: var(--m3-surface-c-lowest);
+  color: var(--m3-on-surface);
+  font-size: var(--m3-label-l);
+  font-weight: 600;
+  line-height: 1.3;
+  text-align: center;
+  transition: background-color var(--m3-ease-standard),
+              color var(--m3-ease-standard),
+              border-color var(--m3-ease-standard),
+              border-radius var(--m3-spring-fast);
+}
+
+/* Lớp trạng thái M3. Khai báo đầu là fallback cho trình duyệt chưa có
+   color-mix() (D19). Nền sáng nhất (surface-c-lowest) cũng là thứ cứu tương
+   phản cho .btn-chip-clear: chữ #dc2626 bị !important khoá cứng, trên giấy
+   trắng đạt 4,83:1 thay vì 4,41:1 như nền hồng cũ. */
+.btn-chip:hover,
+.btn-quick-fill:hover {
+  background: var(--m3-surface-c);
+  background: color-mix(in srgb, var(--m3-on-surface) var(--m3-state-hover), var(--m3-surface-c-lowest));
+  color: var(--m3-on-surface);
+  border-color: var(--m3-outline);
+}
+
+/* Nhấn: bo về pill. Spring chỉ dùng cho border-radius (D20). */
+.btn-chip:active,
+.btn-quick-fill:active,
+.preset-chip:active {
+  border-radius: var(--m3-shape-full);
+}
+
+/* Chip đã chọn: pill đầy secondary-container. Hai hook song song vì markup có
+   nơi dùng .active, nơi dùng aria-pressed. */
+.btn-chip.active,
+.btn-chip[aria-pressed="true"],
+.btn-quick-fill.active,
+.btn-quick-fill[aria-pressed="true"] {
+  background: var(--m3-secondary-container);
+  color: var(--m3-on-secondary-container);
+  border-color: transparent;
+  border-radius: var(--m3-shape-full);
+}
+
+/* Chip chỉ để đọc (nhãn tuần trong thẻ ca cá nhân). Chữ phải là
+   on-primary-container, KHÔNG phải --primary: trên nền primary-container chữ
+   primary chỉ được 5,02:1 (sáng) / 5,50:1 (tối), còn cặp đúng cho 7,25:1
+   ở cả hai bảng màu (§3.3). */
+.shift-week-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1);
+  padding: 0.2rem 0.6rem;
+  border-radius: var(--m3-shape-sm);
+  background: var(--m3-primary-container);
+  color: var(--m3-on-primary-container);
+  font-size: var(--m3-label-m);
+  font-weight: 700;
+}
+
+/* -------------------------------------------------------------------------
+   2. BADGE: pill 12px/700, mặc định trung tính (surface-c-highest), luôn có
+      chữ. Badge rỗng bị ẩn để nền tonal mới không để lại cục xám trống —
+      #modal-role-badge rỗng trong HTML, js/admin.js:4983 mới điền.
+   ------------------------------------------------------------------------- */
+.badge,
+.badge-count,
+.tab-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-1);
+  padding: 0 9px;
+  border: 1px solid transparent;
+  border-radius: var(--m3-shape-full);
+  background: var(--m3-surface-c-highest);
+  color: var(--m3-on-surface-variant);
+  font-size: var(--m3-label-s);
+  font-weight: 700;
+  line-height: 20px;
+  white-space: nowrap;
+}
+
+.badge:empty {
+  display: none;
+}
+
+/* Badge đếm yêu cầu đổi ca: tô đặc error để nhìn thấy ngay. Quy tắc này cũng
+   dọn khai báo `color: var(--text-muted)` lạc chỗ ở style.css:3496, thứ đang
+   biến chữ trắng thành chữ xám trên nền đỏ. */
+.swap-badge-count {
+  background: var(--m3-error);
+  color: var(--m3-on-error);
+}
+
+/* Badge tổng công: bỏ gradient xanh lá + chữ trắng (3,77:1) sang cặp tonal. */
+.badge-total-work {
+  background: var(--m3-success-container);
+  color: var(--m3-on-success-container);
+}
+
+.badge-office-shifts {
+  background: var(--m3-primary-container);
+  color: var(--m3-on-primary-container);
+  border: 1px solid transparent;
+}
+
+.badge-event-shifts {
+  background: var(--m3-tertiary-container);
+  color: var(--m3-on-tertiary-container);
+  border: 1px solid transparent;
+}
+
+/* -------------------------------------------------------------------------
+   3. NHÃN VAI TRÒ (CHỈ trang quản trị). Cũ = tertiary-container, Mới =
+      primary-container — xanh lá từ nay chỉ còn nghĩa "ca đã đủ người" (§3.3).
+      KHÔNG khai báo `display` ở đây: quy tắc đầu tiên của file
+      (@media print { .student-role-badge { display: none !important } }) phải
+      tiếp tục ẩn nhãn khi in (H19, smoke.spec.js:441-454, ui.spec.js (a)).
+   ------------------------------------------------------------------------- */
+.badge.badge-old {
+  background: var(--m3-tertiary-container);
+  color: var(--m3-on-tertiary-container);
+  border-color: transparent;
+}
+
+.badge.badge-new {
+  background: var(--m3-primary-container);
+  color: var(--m3-on-primary-container);
+  border-color: transparent;
+}
+
+/* -------------------------------------------------------------------------
+   4. PILL TRẠNG THÁI: đủ / thiếu / trống.
+      KHÔNG đặt white-space: nowrap — nhãn "✓ Đủ 2 bạn · +2 thêm" nằm trong ô
+      lịch rất hẹp, chặn ngắt dòng là mở đường cho cuộn ngang ở 390px (H18).
+      Viết đủ hai lớp cho .swap-status-* để thắng bản vá tối cũ cùng độ ưu
+      tiên ở style.css:3559-3585 mà không cần thêm !important.
+   ------------------------------------------------------------------------- */
+.shift-status-pill,
+.swap-status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1);
+  min-width: 0;
+  max-width: 100%;
+  padding: 0.1rem 0.6rem;
+  border: 1px solid transparent;
+  border-radius: var(--m3-shape-full);
+  background: var(--m3-surface-c-highest);
+  color: var(--m3-on-surface-variant);
+  font-size: var(--m3-label-m);
+  font-weight: 700;
+  line-height: 1.55;
+}
+
+.shift-status-pill.full {
+  background: var(--m3-success-container);
+  color: var(--m3-on-success-container);
+}
+
+.shift-status-pill.warning {
+  background: var(--m3-warning-container);
+  color: var(--m3-on-warning-container);
+}
+
+.shift-status-pill.empty {
+  background: var(--m3-error-container);
+  color: var(--m3-on-error-container);
+}
+
+.swap-status-pill.swap-status-approved {
+  background: var(--m3-success-container);
+  color: var(--m3-on-success-container);
+  border-color: transparent;
+}
+
+.swap-status-pill.swap-status-pending {
+  background: var(--m3-warning-container);
+  color: var(--m3-on-warning-container);
+  border-color: transparent;
+}
+
+.swap-status-pill.swap-status-rejected {
+  background: var(--m3-error-container);
+  color: var(--m3-on-error-container);
+  border-color: transparent;
+}
+
+/* Pill trạng thái cổng đăng ký. Không đặt line-height/nowrap: badge này có
+   dòng phụ .admin-config-status-sub được phép xuống dòng ở màn hẹp
+   (style.css:2243). */
+.admin-config-status-badge {
+  border: 1px solid transparent;
+  border-radius: var(--m3-shape-full);
+  background: var(--m3-surface-c-highest);
+  color: var(--m3-on-surface-variant);
+}
+
+.admin-config-status-badge.open {
+  background: var(--m3-success-container);
+  color: var(--m3-on-success-container);
+  border-color: transparent;
+}
+
+.admin-config-status-badge.closed {
+  background: var(--m3-error-container);
+  color: var(--m3-on-error-container);
+  border-color: transparent;
+}
+
+.admin-config-status-badge.scheduled {
+  background: var(--m3-tertiary-container);
+  color: var(--m3-on-tertiary-container);
+  border-color: transparent;
+}
+
+/* Pill số liệu trên thanh hero dính của admin. Nền surface-c-lowest nổi lên
+   khỏi thanh surface-c-low; con số dùng on-surface, và ở biến thể cảnh báo
+   thì theo luôn chữ on-warning-container (chữ --primary tím trên nền hổ phách
+   là cặp sai). */
+.sticky-stat-pill {
+  gap: var(--sp-2);
+  padding: var(--sp-1) var(--sp-3);
+  border: 1px solid transparent;
+  border-radius: var(--m3-shape-full);
+  background: var(--m3-surface-c-lowest);
+  color: var(--m3-on-surface-variant);
+  font-size: var(--m3-label-m);
+  font-weight: 700;
+}
+
+.sticky-stat-pill strong {
+  color: var(--m3-on-surface);
+}
+
+.sticky-stat-pill.pill-warning {
+  background: var(--m3-warning-container);
+  color: var(--m3-on-warning-container);
+  border-color: transparent;
+}
+
+.sticky-stat-pill.pill-warning strong {
+  color: var(--m3-on-warning-container);
+}
+
 /* === end 04e === */
 
 
 
 /* === 04f FORMS (2.7f) === */
-/* Ô nhập cao 48, nền surface-c-lowest, viền outline, bo 16, aria-invalid.
-   Chưa có quy tắc nào: chờ lô 2.7f. */
+/* Công thức M3 cho ô nhập, ô chọn, vùng văn bản, nhãn, chú thích, trạng thái
+   lỗi và checkbox/radio. Selector GOM CLASS CŨ (.form-group / .form-label /
+   .form-input / .form-select / .form-hint) theo §3.4 — không đổi tên gì.
+   Chỉ đọc vai trò --m3-* và các thang token: không hex trần, không cờ ưu tiên.
+
+   16px CHỐNG TỰ ĐỘNG ZOOM CỦA iOS — hai quy tắc cũ được GIỮ NGUYÊN:
+     • khối @media (max-width: 768px) ở ~dòng 4914 (4 ô MSSV/PIN, có cờ ưu tiên);
+     • khối @media (max-width: 768px) ở ~dòng 6511 (input/select/textarea và
+       .form-input/.form-select/.form-textarea).
+   Khối này đặt sàn 16px cho MỌI độ rộng (font-size: var(--m3-body-l) = 1rem,
+   không nở ra ở ≥769px), nên không quy tắc nào đứng sau hạ ô nhập xuống dưới
+   16px nữa — hai quy tắc kia vẫn là lưới an toàn.
+
+   Nhãn và chú thích đều ≥ 12px (D18): --m3-label-l = 14px, --m3-body-m = 14px.
+
+   VÙNG CHẠM của checkbox/radio: 24×24 ⇒ ≥ 24px (WCAG 2.5.8). Nơi chúng là đích
+   CHÍNH thì nhãn bọc ngoài đã ≥ 44px (.slot-checkbox-label, .matrix-cell label,
+   .admin-slot-cb-label: min-height 48px ở ~dòng 4833; .slot-toggle 52px;
+   .mode-radio-card / .role-card-label là thẻ lớn), và quy tắc
+   `label:not([class]):has(> input…)` dưới đây đặt sàn 44px cho những nhãn
+   không có class còn lại. `:has()` ở đây chỉ nới vùng chạm, không mang thông
+   tin trạng thái, nên không cần khai báo fallback đứng trước (D19). */
+
+/* --- Nhóm field: nhãn trên, ô giữa, chú thích dưới --- */
+.form-group {
+  margin-bottom: var(--sp-5);
+}
+
+.form-label {
+  display: block;
+  margin-bottom: var(--sp-2);
+  font-size: var(--m3-label-l);
+  font-weight: 700;
+  color: var(--m3-on-surface);
+}
+
+.form-label .required {
+  margin-left: var(--sp-1);
+  color: var(--m3-on-error-container);
+}
+
+.form-hint {
+  margin-top: var(--sp-1);
+  font-size: var(--m3-body-m);
+  color: var(--m3-on-surface-variant);
+}
+
+/* --- Ô nhập, ô chọn, vùng văn bản --- */
+.form-input,
+.form-select,
+.form-textarea,
+textarea.form-input {
+  width: 100%;
+  min-width: 0;
+  min-height: var(--touch);
+  padding: var(--sp-3) var(--sp-4);
+  font-family: inherit;
+  font-size: var(--m3-body-l);
+  color: var(--m3-on-surface);
+  background-color: var(--m3-surface-c-lowest);
+  border: 1.5px solid var(--m3-outline);
+  border-radius: var(--m3-shape-lg);
+  transition: border-color var(--m3-ease-standard), background-color var(--m3-ease-standard);
+}
+
+.form-textarea,
+textarea.form-input {
+  min-height: calc(var(--touch) * 2);
+  resize: vertical;
+}
+
+/* Mũi nhọn của ô chọn vẽ bằng hai gradient `currentColor`: không thêm tệp ảnh,
+   không hex trần, và tự đổi màu theo theme.
+   CHỈ áp cho `.form-select`. `select.form-input` giữ mũi nhọn gốc của trình
+   duyệt vì `appearance: none` bỏ chỗ trống UA dành cho mũi nhọn, mà chỗ đó
+   phải bù lại bằng `padding-right` — thứ bị style INLINE đè (admin.html:851
+   `#admin-select-quick-month` có `padding: 0.4rem 0.75rem; width: auto`, nên
+   mũi nhọn sẽ đè lên chữ). Chuyển nốt khi lô dọn style inline đổi các select
+   đó sang class `.form-select`. */
+.form-select {
+  appearance: none;
+  -webkit-appearance: none;
+  padding-right: var(--sp-10);
+  background-image: linear-gradient(45deg, transparent 50%, currentColor 50%),
+                    linear-gradient(135deg, currentColor 50%, transparent 50%);
+  background-position: calc(100% - 22px) calc(50% + 2px), calc(100% - 16px) calc(50% + 2px);
+  background-size: 6px 6px, 6px 6px;
+  background-repeat: no-repeat;
+}
+
+.form-input:hover,
+.form-select:hover,
+.form-textarea:hover,
+textarea.form-input:hover {
+  border-color: var(--m3-on-surface-variant);
+}
+
+/* Vòng focus 3px, offset 2 (bài học QA 8; bản M3 dòng 156-158). Bỏ quầng
+   box-shadow cũ để không có hai vòng lồng nhau. */
+.form-input:focus,
+.form-input:focus-visible,
+.form-select:focus,
+.form-select:focus-visible,
+.form-textarea:focus,
+.form-textarea:focus-visible,
+textarea.form-input:focus,
+textarea.form-input:focus-visible {
+  border-color: var(--m3-primary);
+  outline: 3px solid var(--m3-primary);
+  outline-offset: 2px;
+  box-shadow: none;
+}
+
+/* Vô hiệu: hạ bằng BỀ MẶT, không bằng opacity (opacity kéo chữ xuống dưới
+   4,5:1 — xem công thức nút ở §3.4). */
+.form-input:disabled,
+.form-select:disabled,
+.form-textarea:disabled,
+textarea.form-input:disabled {
+  background-color: var(--m3-surface-c-high);
+  color: var(--m3-on-surface-variant);
+  border-color: var(--m3-outline-variant);
+  cursor: not-allowed;
+}
+
+/* --- Trạng thái lỗi: [aria-invalid="true"] (§3.4) ---
+   Màu chỉ là kênh phụ: nội dung lỗi luôn nằm ở dòng chữ mà aria-describedby
+   trỏ tới, nên người không phân biệt được màu vẫn đọc được lỗi. */
+.form-input[aria-invalid="true"],
+.form-select[aria-invalid="true"],
+.form-textarea[aria-invalid="true"],
+textarea.form-input[aria-invalid="true"] {
+  border-color: var(--m3-error);
+  border-width: 2px;
+}
+
+.form-input[aria-invalid="true"]:focus,
+.form-input[aria-invalid="true"]:focus-visible,
+.form-select[aria-invalid="true"]:focus,
+.form-select[aria-invalid="true"]:focus-visible,
+.form-textarea[aria-invalid="true"]:focus,
+.form-textarea[aria-invalid="true"]:focus-visible,
+textarea.form-input[aria-invalid="true"]:focus,
+textarea.form-input[aria-invalid="true"]:focus-visible {
+  border-color: var(--m3-error);
+  outline-color: var(--m3-error);
+}
+
+/* Dòng thông báo lỗi đi kèm ô (đích của aria-describedby). */
+.form-hint--error {
+  color: var(--m3-on-error-container);
+  font-weight: 600;
+}
+
+/* --- Checkbox và radio ---
+   Phải liệt kê kèm các selector cũ có độ ưu tiên cao hơn (0,1,x), nếu không
+   chúng vẫn giữ 17–22px và vùng chạm nhỏ hơn 24px. */
+input[type="checkbox"],
+input[type="radio"],
+.slot-checkbox-label input[type="checkbox"],
+.matrix-cell input[type="checkbox"],
+.mode-radio-card input[type="radio"],
+.admin-slot-cb,
+.cb-student-row,
+.event-student-cb {
+  width: 24px;
+  height: 24px;
+  flex: 0 0 auto;
+  margin: 0;
+  accent-color: var(--m3-primary);
+  cursor: pointer;
+}
+
+input[type="checkbox"]:focus-visible,
+input[type="radio"]:focus-visible {
+  outline: 3px solid var(--m3-primary);
+  outline-offset: 2px;
+}
+
+/* Nhãn không có class bọc trực tiếp một checkbox/radio: sàn 44px cho vùng
+   chạm. Chỉ nhắm `label:not([class])` để KHÔNG hạ các nhãn đã cao hơn
+   (.slot-toggle 52px, .slot-checkbox-label 48px, .mode-radio-card…). */
+label:not([class]):has(> input[type="checkbox"]),
+label:not([class]):has(> input[type="radio"]) {
+  min-height: var(--touch-sm);
+}
 /* === end 04f === */
 
 
 
 /* === 04g TABLES (2.7g) === */
-/* Bảng desktop: hộp surface-c-lowest bo 28, thead surface-c-high,
-   số tabular. (Dạng thẻ khi hẹp để ở A7.)
-   Chưa có quy tắc nào: chờ lô 2.7g. */
+/* Bảng trên màn rộng theo công thức M3 (§3.4). Họ bảng được gom:
+     .data-table (#table-students, #table-events, #table-manage-swaps, báo cáo),
+     .user-mgmt-table (quản lý quyền, danh sách bản sao lưu web),
+     .import-preview-table (xem trước CSV), .payroll-table (chấm công).
+
+   NGUYÊN TẮC CỦA LÔ NÀY
+     • Hộp bảng: nền surface-c-lowest, bo --m3-shape-xl (28). Giữ hairline
+       outline-variant: hộp vẫn phải có ranh giới khi forced-colors và khi in
+       (bản in đặt outline-variant = #000, xem §3.6). KHÔNG đặt
+       overflow: hidden — ba hộp này vốn là vùng cuộn (overflow-x/-y: auto),
+       vùng cuộn đã tự bo tròn nội dung, còn overflow: hidden sẽ giết cuộn
+       ngang của #table-students (min-width 720/880px) và của bảng chấm công.
+     • thead: surface-c-high, nhãn --m3-label-m (12px, sàn D18) đậm in hoa,
+       chữ on-surface-variant. Đường phân cách vẽ BẰNG CẢ border-bottom VÀ
+       box-shadow inset: border-collapse: collapse bỏ viền của ô sticky trên
+       Chromium, box-shadow thì không bị bỏ.
+     • Hàng: phân cách outline-variant, hàng cuối không viền. Hover / focus /
+       chọn là LỚP TRẠNG THÁI color-mix() và luôn có một khai báo nền đặc
+       đứng TRƯỚC làm fallback (§3.1, D19). Lớp trạng thái đặt trên > td chứ
+       không chỉ trên tr, vì nền của td phủ lên nền của tr (và vì quy tắc cũ
+       .payroll-table tbody tr:hover td cũng tô ở mức td).
+     • Số: tabular-nums + lining-nums để các cột MSSV, số ca, tổng công
+       thẳng hàng theo chiều dọc.
+     • Dính tiêu đề CHỈ ở hộp vốn cuộn dọc (.table-container,
+       .payroll-table-container, .import-preview-table-wrapper). Hộp chỉ cuộn
+       ngang thì sticky không có tác dụng gì nên không thêm.
+
+   CHƯA LÀM Ở LÔ NÀY
+     • Dạng thẻ (display: block + td[data-label]) khi ≤ 1023,98px: để A7.
+     • Hình dạng nhãn vai trò trong bảng CTV: để A6 (lô 2.7e đã lo màu).
+     • Hai hộp bảng còn style inline border/border-radius/background
+       (admin.html:1735 .web-backup-table-wrapper, :1955
+       .payroll-table-container) vẫn bo 12px vì inline thắng quy tắc thường;
+       A7/A11 dọn inline thì chúng tự nhận bo 28 của khối này.
+     • Bản vá tối cũ [data-theme="dark"] .payroll-table th/td (:4211, :4217)
+       dùng !important + hex chàm nên vẫn thắng thead surface-c-high ở chế độ
+       tối. Xoá nó là việc của A11 (hoặc GĐ5), không phải của lô chỉ-thêm này.
+   -------------------------------------------------------------------------- */
+
+/* 1. Hộp bảng -------------------------------------------------------------- */
+.data-table-container,
+.table-container,
+.import-preview-table-wrapper,
+.web-backup-table-wrapper,
+.payroll-table-container {
+  background: var(--m3-surface-c-lowest);
+  border: 1px solid var(--m3-outline-variant);
+  border-radius: var(--m3-shape-xl);
+}
+
+/* 2. Thân bảng ------------------------------------------------------------- */
+.data-table,
+.user-mgmt-table,
+.import-preview-table,
+.payroll-table {
+  width: 100%;
+  /* Bảng phải co được về 0 trong thẻ bọc, nếu không min-content của bảng sẽ
+     kéo giãn cả thẻ và làm bảng tràn ra ngoài (smoke.spec.js:160-172). */
+  min-width: 0;
+  font-variant-numeric: tabular-nums lining-nums;
+  color: var(--m3-on-surface);
+}
+
+/* 3. Tiêu đề cột ----------------------------------------------------------- */
+/* KHÔNG đặt white-space: nowrap ở đây: bảng #table-manage-swaps và bảng
+   quyền truy cập nằm trong hộp thoại hẹp, nowrap đẩy cột THAO TÁC ra ngoài
+   vùng cuộn. #table-students đã tự có nowrap ở :5489 vì nó có hộp rộng. */
+.data-table thead th,
+.user-mgmt-table thead th,
+.import-preview-table thead th,
+.payroll-table thead th {
+  background: var(--m3-surface-c-high);
+  color: var(--m3-on-surface-variant);
+  font-size: var(--m3-label-m);
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  text-align: left;
+  border-bottom: 1px solid var(--m3-outline-variant);
+  box-shadow: inset 0 -1px 0 var(--m3-outline-variant);
+}
+
+/* Đệm chuẩn 12/16 chỉ cho họ .data-table. Ba họ còn lại giữ đệm cũ: bảng
+   chấm công và bảng xem trước CSV đã được bóp chiều cao có chủ ý để thấy
+   nhiều hàng cùng lúc (xem chú thích ở :3990 và :4027). */
+.data-table thead th {
+  padding: var(--sp-3) var(--sp-4);
+}
+
+.data-table tbody td {
+  padding: var(--sp-3) var(--sp-4);
+  vertical-align: middle;
+}
+
+/* 4. Đường phân cách hàng -------------------------------------------------- */
+.data-table tbody td,
+.user-mgmt-table tbody td,
+.import-preview-table tbody td,
+.payroll-table tbody td {
+  border-bottom: 1px solid var(--m3-outline-variant);
+}
+
+.data-table tbody tr:last-child > td,
+.user-mgmt-table tbody tr:last-child > td,
+.import-preview-table tbody tr:last-child > td,
+.payroll-table tbody tr:last-child > td {
+  border-bottom-color: transparent;
+}
+
+/* 5. Lớp trạng thái của hàng ----------------------------------------------- */
+.data-table tbody tr:hover,
+.user-mgmt-table tbody tr:hover,
+.import-preview-table tbody tr:hover,
+.payroll-table tbody tr:hover {
+  background: var(--m3-surface-c-low);
+  background: color-mix(in srgb, var(--m3-on-surface) var(--m3-state-hover), var(--m3-surface-c-lowest));
+}
+
+.data-table tbody tr:hover > td,
+.user-mgmt-table tbody tr:hover > td,
+.import-preview-table tbody tr:hover > td,
+.payroll-table tbody tr:hover > td {
+  background-color: var(--m3-surface-c-low);
+  background-color: color-mix(in srgb, var(--m3-on-surface) var(--m3-state-hover), var(--m3-surface-c-lowest));
+}
+
+/* Bàn phím: hàng có ô đang nhận focus cũng phải thấy được, không chỉ chuột. */
+.data-table tbody tr:focus-within > td,
+.user-mgmt-table tbody tr:focus-within > td,
+.import-preview-table tbody tr:focus-within > td,
+.payroll-table tbody tr:focus-within > td {
+  background-color: var(--m3-surface-c);
+  background-color: color-mix(in srgb, var(--m3-on-surface) var(--m3-state-focus), var(--m3-surface-c-lowest));
+}
+
+/* Hàng được chọn. Hook class .is-selected do JS đặt là khai báo CHÍNH (chưa
+   bảng nào dùng, A7 sẽ gắn khi làm chọn nhiều hàng); :has() chỉ TĂNG CƯỜNG
+   cho ô tích sẵn trong hàng, trình duyệt không hỗ trợ thì bỏ qua (D19). */
+.data-table tbody tr.is-selected > td,
+.user-mgmt-table tbody tr.is-selected > td,
+.import-preview-table tbody tr.is-selected > td,
+.payroll-table tbody tr.is-selected > td {
+  background-color: var(--m3-primary-container);
+  color: var(--m3-on-primary-container);
+}
+
+.data-table tbody tr:has(input[type="checkbox"]:checked) > td,
+.user-mgmt-table tbody tr:has(input[type="checkbox"]:checked) > td,
+.import-preview-table tbody tr:has(input[type="checkbox"]:checked) > td,
+.payroll-table tbody tr:has(input[type="checkbox"]:checked) > td {
+  background-color: var(--m3-primary-container);
+  color: var(--m3-on-primary-container);
+}
+
+/* Hàng đã chọn mà còn hover thì chồng thêm lớp on-primary-container 8%. */
+.data-table tbody tr.is-selected:hover > td,
+.user-mgmt-table tbody tr.is-selected:hover > td,
+.import-preview-table tbody tr.is-selected:hover > td,
+.payroll-table tbody tr.is-selected:hover > td {
+  background-color: var(--m3-primary-container);
+  background-color: color-mix(in srgb, var(--m3-on-primary-container) var(--m3-state-hover), var(--m3-primary-container));
+}
+
+/* 6. Dính tiêu đề ở hộp cuộn dọc ------------------------------------------- */
+.table-container > .data-table thead th,
+.payroll-table-container > .payroll-table thead th,
+.import-preview-table-wrapper > .import-preview-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: var(--z-content);
+}
 /* === end 04g === */
 
 
@@ -7434,8 +9294,338 @@ input[type="checkbox"]:checked {
 /* === 04h MODAL & TOAST (2.7h) === */
 /* Một vỏ --m3-scrim; .modal-box và .modal-content cùng một vẻ, bo 48,
    elev-4; bottom sheet <= 599.98px rộng 100%; toast nền inverse;
-   dropzone; .danger-zone.
-   Chưa có quy tắc nào: chờ lô 2.7h. */
+   dropzone; .danger-zone. */
+
+/* --------------------------------------------------------------------------
+   VỎ CHE (SCRIM) — MỘT LỚP CHO CẢ HAI TÊN CŨ
+   `.modal-overlay` và `.modal-backdrop` là hai tên lịch sử của CÙNG một vỏ
+   (14 hộp thoại trong HTML dùng lẫn nhau, vài chỗ mang cả hai), nên công thức
+   gom chúng vào một selector để không bao giờ lệch nhau. Nền là đúng một token
+   --m3-scrim (sáng rgba(29,27,32,.52) / tối rgba(0,0,0,.66)) thay cho hai mã
+   rgba viết cứng.
+   `backdrop-filter: blur(6px)` của bản cũ ĐƯỢC GIỮ, dù bản dựng M3 chỉ có lớp
+   scrim phẳng. Lý do đo được: bỏ nó đi thì Chromium vẽ sai cả cây vỏ che trong
+   ảnh `fullPage` của scripts/ui_capture.js — panel mờ đi, nội dung trang xuyên
+   qua, lớp scrim gần như biến mất (thử lại 2 lần; `will-change` và
+   `translateZ(0)` chỉ đỡ một phần). Trên màn hình thật thì cả hai cách đều
+   đúng, nhưng mọi ảnh duyệt [ẢNH] của modal từ đây tới A12 sẽ không đọc được.
+   Bỏ blur là việc của A9–A11, khi style inline của từng hộp thoại được dọn và
+   có thể đo lại bằng ảnh chụp vùng nhìn.
+   KHÔNG đụng `display` ở đây: H5 và js/a11y_modal.js:153-155 đọc
+   `style.display`, còn `.modal-overlay.active` (display:flex + fadeIn) để
+   nguyên. Đệm giữ đúng 16px như trước (--sp-4): nới rộng hơn sẽ bóp năm hộp
+   thoại còn `width: 9xvw` ở style inline trong dải 600–768px.
+   `.excel-modal-overlay` tự đặt nền và blur bằng !important nên không bị lô
+   này đổi — bảng tính Excel giữ nguyên vẻ cho tới A11.
+   -------------------------------------------------------------------------- */
+.modal-overlay,
+.modal-backdrop {
+  background: var(--m3-scrim);
+  padding: var(--sp-4);
+}
+
+/* --------------------------------------------------------------------------
+   PANEL — `.modal-box` VÀ `.modal-content` CÙNG MỘT VẺ
+   Bo --m3-shape-xxl (48) và --m3-elev-4 như bản đã duyệt
+   (design-preview/m3-expressive/index.html:904-905).
+   Viền trong suốt thay cho `1px solid var(--border-color)`: hộp giữ đúng kích
+   thước (border-box vẫn tính 1px, không nhảy bố cục) mà không còn vẽ đường kẻ
+   — M3 phân lớp bằng màu bề mặt. Ranh giới cho chế độ tương phản cao nằm ở
+   khối forced-colors cuối lô.
+   Bề rộng mặc định 640px (md của §3.4). Bề rộng riêng của từng hộp thoại hiện
+   còn ở style inline (620/680/780/820/900/980/1000/1100 — nhóm B của §3.8,
+   dọn ở A9–A11) và vẫn thắng dòng dưới đây đúng như trước.
+
+   Hiệu ứng vào: `dialogIn` (mờ dần + nhô lên) với spring nhanh của §7.1. Viết
+   dạng longhand và ghi thẳng 300ms cubic-bezier(.3,1.3,.5,1) — đúng giá trị
+   của --m3-spring-fast — vì token đó gộp CẢ thời lượng lẫn đường cong vào một
+   giá trị, mà bộ dò của test 6.5 lại tách giá trị của thuộc tính gộp
+   `animation` theo dấu cách, nên nó sẽ đọc chuỗi `var(--m3-spring-fast)` như
+   một TÊN keyframes và báo thiếu. Longhand thì bộ dò không chạm tới.
+   Chuyển động tắt ở khối prefers-reduced-motion sẵn có (dòng ~5030 đã liệt kê
+   `.modal-box, .modal-content`), nên lô này không thêm !important nào.
+   -------------------------------------------------------------------------- */
+.modal-box,
+.modal-content {
+  background: var(--m3-surface-c-high);
+  border-color: transparent;
+  border-radius: var(--m3-shape-xxl);
+  box-shadow: var(--m3-elev-4);
+  color: var(--m3-on-surface);
+  max-width: 640px;
+  animation-name: dialogIn;
+  animation-duration: 300ms;
+  animation-timing-function: cubic-bezier(0.3, 1.3, 0.5, 1);
+  animation-fill-mode: forwards;
+}
+
+/* --------------------------------------------------------------------------
+   ĐẦU / THÂN / CHÂN — M3 phân vùng bằng khoảng cách, không bằng đường kẻ
+   Bo 48 làm hai góc trên "ăn" vào khoảng 14px đầu tiên, nên đầu hộp thoại được
+   đệm 20px trên và 24px ngang để chữ không chạm đường cong.
+   `.modal-body` giữ ĐÚNG 24px đệm ngang như trước (H18: `#student-form-modal
+   .modal-body` không được cuộn ngang), chỉ bỏ đệm trên để sát phần đầu. Hộp
+   thoại nào đặt đệm riêng ở style inline thì vẫn thắng, như trước.
+   `.modal-footer` bỏ nền riêng: --bg-card-hover sau bước 2.3 trỏ đúng vào
+   --m3-surface-c-high, tức cùng màu với panel — một đường kẻ và một lớp nền
+   cùng màu là hai thứ không còn tác dụng gì.
+   -------------------------------------------------------------------------- */
+.modal-header {
+  padding: var(--sp-5) var(--sp-6) var(--sp-3);
+  border-bottom: 0;
+}
+
+.modal-title {
+  font-size: var(--m3-headline-s);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--m3-on-surface);
+}
+
+.modal-body {
+  padding: 0 var(--sp-6) var(--sp-4);
+}
+
+.modal-footer {
+  padding: var(--sp-3) var(--sp-6) var(--sp-6);
+  background: transparent;
+  border-top: 0;
+  gap: var(--sp-2);
+  flex-wrap: wrap;
+}
+
+/* --------------------------------------------------------------------------
+   PILL TAB NẰM TRONG HỘP THOẠI — ăn khớp với lô 2.7c
+   Panel giữ `surface-c-high` (đúng `surface-container-high` mà M3 dành cho
+   dialog, đúng bản dựng dòng 904, và lô 2.7d cho card nền `surface-c-low` nên
+   card trong hộp thoại vẫn nổi lên được). Nhưng lô 2.7c cho pill tab CHƯA chọn
+   cũng nền `surface-c-high`, nên `.auth-tabs` trong #user-mgmt-modal và
+   `.backup-tabs-nav` trong #modal-backup-center sẽ tan vào nền panel.
+   Ranh giới đặt ở đây, phía modal, và cố ý dùng `box-shadow` dạng viền trong
+   thay vì `border`: không đổi mô hình hộp, không đè mất gạch chân
+   `border-bottom` mà bản hiện tại đang dùng làm chỉ báo tab đang chọn.
+   Tab đang chọn (nền `primary` sau 2.7c) không cần vòng này.
+   -------------------------------------------------------------------------- */
+.modal-box .auth-tab-btn:not(.active):not([aria-selected="true"]),
+.modal-box .backup-tab-btn:not(.active):not([aria-selected="true"]),
+.modal-content .auth-tab-btn:not(.active):not([aria-selected="true"]),
+.modal-content .backup-tab-btn:not(.active):not([aria-selected="true"]) {
+  box-shadow: inset 0 0 0 1px var(--m3-outline-variant);
+}
+
+/* --------------------------------------------------------------------------
+   BOTTOM SHEET (<= 599.98px) — mốc 600 của §3.7 CHỈ dùng cho hộp thoại
+   Vỏ canh đáy và bỏ đệm; panel rộng 100%, chỉ bo HAI góc trên, trượt lên bằng
+   `sheetUp`, cộng đệm vùng an toàn của máy có vạch home để nút ở chân hộp
+   thoại không nằm dưới vạch đó.
+   KHÔNG dùng `100vw` (H18 / smoke.spec.js:415: `#modal-month-snapshot
+   .modal-content` phải nằm trong 0..390 — `100vw` tính cả thanh cuộn dọc nên
+   sẽ tràn sang phải). Vỏ vẫn canh giữa theo trục ngang: năm hộp thoại còn
+   `width: 9xvw` ở style inline tạm thời hẹp hơn mép màn hình một chút, canh
+   giữa thì chúng cân, canh `stretch` thì chúng lệch hẳn sang trái.
+   -------------------------------------------------------------------------- */
+@media (max-width: 599.98px) {
+  .modal-overlay,
+  .modal-backdrop {
+    align-items: flex-end;
+    padding: 0;
+  }
+
+  .modal-box,
+  .modal-content {
+    width: 100%;
+    border-radius: var(--m3-shape-xl) var(--m3-shape-xl) 0 0;
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+    animation-name: sheetUp;
+    animation-duration: 460ms;
+    animation-timing-function: cubic-bezier(0.22, 1.18, 0.36, 1);
+  }
+
+  .modal-header {
+    padding: var(--sp-4) var(--sp-4) var(--sp-3);
+  }
+
+  .modal-body {
+    padding: 0 var(--sp-4) var(--sp-3);
+  }
+
+  .modal-footer {
+    padding: var(--sp-3) var(--sp-4) var(--sp-4);
+  }
+
+  /* Hàng nút ở chân sheet: chia đều bề ngang thay vì dồn về phải. */
+  .modal-footer .btn {
+    flex: 1 1 auto;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   TOAST — NỀN NGHỊCH ĐẢO (INVERSE SURFACE), §3.4
+   KHÔNG đổi template: js/admin.js:9393 và js/student.js:3085 dựng đúng
+   `<div class="toast {type}"><span>ký hiệu</span><span>nội dung</span></div>`,
+   còn regression_guard 8.1c/8.1d khoá chữ ký hàm, `duration` và `role="alert"`
+   (H23). Lô này chỉ tạo hình cho đúng hình dạng DOM đó; icon SVG và nút đóng
+   thật được thêm ở S6/A12. smoke.spec.js:473 đọc `textContent` của
+   `#toast-container` nên không được thay chữ bằng pseudo-element.
+   Dải màu trạng thái KHÔNG đặt trên nền toast (nền nghịch đảo vốn đậm ở chế độ
+   sáng và nhạt ở chế độ tối) mà đặt lên ô ký hiệu dạng *-container +
+   on-*-container: cặp này đạt AA ở CẢ hai theme, còn --m3-success (#006D36)
+   trên --m3-inverse-surface (#322F35) thì không.
+   -------------------------------------------------------------------------- */
+.toast-container {
+  width: min(380px, calc(100% - var(--sp-8)));
+}
+
+.toast {
+  background: var(--m3-inverse-surface);
+  color: var(--m3-inverse-on-surface);
+  border-radius: var(--m3-shape-lg);
+  box-shadow: var(--m3-elev-3);
+  padding: var(--sp-3) var(--sp-4);
+  gap: var(--sp-3);
+  animation-name: toastIn;
+  animation-duration: 240ms;
+  animation-timing-function: cubic-bezier(0.2, 0, 0, 1);
+}
+
+/* Dải viền trái 4px của bản cũ nằm ở độ ưu tiên (0,2,0), nên phải trung hoà
+   đúng ở độ ưu tiên đó — không phải bằng !important. */
+.toast.success,
+.toast.error,
+.toast.info {
+  border-left-width: 0;
+}
+
+/* Ô ký hiệu (span đầu tiên do template dựng): tròn, nền tonal theo trạng thái. */
+.toast > span:first-child {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--m3-shape-full);
+  background: var(--m3-inverse-primary);
+  color: var(--m3-inverse-surface);
+  font-size: var(--m3-label-l);
+  font-weight: 700;
+  line-height: 1;
+}
+
+.toast > span:nth-child(2) {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: var(--m3-body-m);
+}
+
+.toast.success > span:first-child {
+  background: var(--m3-success-container);
+  color: var(--m3-on-success-container);
+}
+
+.toast.error > span:first-child {
+  background: var(--m3-error-container);
+  color: var(--m3-on-error-container);
+}
+
+.toast.info > span:first-child {
+  background: var(--m3-tertiary-container);
+  color: var(--m3-on-tertiary-container);
+}
+
+/* Nút đóng của S6/A12 (chưa có trong template): chữ --m3-inverse-primary để
+   đọc được trên nền nghịch đảo ở cả hai theme. */
+.toast .btn {
+  color: var(--m3-inverse-primary);
+  min-height: var(--touch-sm);
+}
+
+/* --------------------------------------------------------------------------
+   DROPZONE — viền 2px nét đứt, bo 28
+   Nút "Chọn tệp" thật là việc của A4/A11 (đổi markup); lô này chỉ tạo hình.
+   -------------------------------------------------------------------------- */
+.import-dropzone,
+.backup-dropzone {
+  border: 2px dashed var(--m3-outline);
+  border-radius: var(--m3-shape-xl);
+  background: var(--m3-surface-c-lowest);
+  color: var(--m3-on-surface-variant);
+  padding: var(--sp-6) var(--sp-5);
+}
+
+.import-dropzone:hover,
+.backup-dropzone:hover {
+  border-color: var(--m3-primary);
+  background: var(--m3-primary-container);
+  color: var(--m3-on-primary-container);
+}
+
+/* Đang kéo tệp vào: viền chuyển sang nét liền để khác rõ với hover. */
+.import-dropzone.dragover,
+.backup-dropzone.dragover {
+  border-style: solid;
+  border-color: var(--m3-primary);
+  background: var(--m3-primary-container);
+  color: var(--m3-on-primary-container);
+}
+
+/* --------------------------------------------------------------------------
+   VÙNG NGUY HIỂM — `<details class="danger-zone">`, mặc định đóng (D7)
+   Nền --m3-danger-zone dịu hơn --m3-error-container, để "ca trống" vẫn là tín
+   hiệu đỏ mạnh nhất trên lưới. Markup được thêm ở A4/A7; công thức đặt sẵn ở
+   đây để hai bước đó chỉ cần gắn class.
+   -------------------------------------------------------------------------- */
+.danger-zone {
+  background: var(--m3-danger-zone);
+  color: var(--m3-on-error-container);
+  border: 1px solid var(--m3-error);
+  border-radius: var(--m3-shape-xl);
+  padding: var(--sp-2) var(--sp-4) var(--sp-4);
+}
+
+.danger-zone > summary {
+  min-height: var(--touch-sm);
+  padding: var(--sp-3) 0;
+  font-size: var(--m3-label-l);
+  font-weight: 700;
+  color: var(--m3-on-error-container);
+  cursor: pointer;
+}
+
+.danger-zone:not([open]) {
+  padding-bottom: var(--sp-2);
+}
+
+.danger-zone .form-hint,
+.danger-zone p {
+  color: var(--m3-on-error-container);
+}
+
+/* --------------------------------------------------------------------------
+   ƯU TIÊN NGƯỜI DÙNG
+   Chuyển động: khối prefers-reduced-motion sẵn có đã tắt animation của
+   `.modal-box` / `.modal-content` bằng !important. Toast thì chỉ bị hạ thời
+   lượng xuống 0.01ms, nên tắt hẳn tên animation ở đây — cùng độ ưu tiên
+   (0,1,0) nhưng đứng sau, không cần !important.
+   Tương phản cao: bề mặt M3 không có viền, nên trong forced-colors phải trả
+   lại ranh giới, nếu không hộp thoại và toast chảy vào nền.
+   -------------------------------------------------------------------------- */
+@media (prefers-reduced-motion: reduce) {
+  .toast {
+    animation-name: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .modal-box,
+  .modal-content,
+  .toast,
+  .import-dropzone,
+  .backup-dropzone,
+  .danger-zone {
+    border: 1px solid CanvasText;
+  }
+}
 /* === end 04h === */
 
 
