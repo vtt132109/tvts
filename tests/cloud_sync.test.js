@@ -1820,6 +1820,19 @@ console.log('\n▶ [GROUP 12] Cấu Hình Trang & Security Rules:');
     && /fullName/.test(regValidate),
   '12.17g: Đăng ký phải validate kiểu status/month/fullName');
 
+  // CÔNG BỐ LỊCH = KHOÁ ĐĂNG KÝ, kể cả khi người ta gọi thẳng REST API.
+  // Rules phải tự kiểm tra cờ công khai tvts_public/regConfig/publishSchedule,
+  // nếu không chặn ở client là vô nghĩa với ai bỏ qua trang web.
+  const regWrite = regRule['.write'] || '';
+  assert(regWrite.includes("root.child('tvts_public').child('regConfig').child('publishSchedule').val() !== true"),
+    '12.17i: Lịch đã công bố thì Rules phải từ chối sinh viên ghi tvts_requests/registrations');
+  assert(/mssv_owner'\)\.child\(\$mssv\)\.val\(\) === auth\.uid && root\.child\('tvts_public'\)/.test(regWrite),
+    '12.17j: Điều kiện khoá phải gắn vào ĐÚNG nhánh sinh viên (cùng cặp && với mssv_owner)');
+  assert(/staff_emails/.test(regWrite)
+    && /auth\.token\.email\.toLowerCase\(\) === '/.test(regWrite)
+    && /google\.com/.test(regWrite),
+  '12.17k: Cán bộ / chủ sở hữu vẫn ghi được đăng ký khi lịch đã công bố (miễn trừ admin)');
+
   // Email chủ sở hữu ghi cứng ở nhiều chỗ: tất cả phải giống hệt nhau
   const ownerEmails = (rulesText.match(/auth\.token\.email\.toLowerCase\(\) === '([^']+)'/g) || [])
     .map(m => m.replace(/^.*=== '/, '').replace(/'$/, ''));
@@ -2960,6 +2973,21 @@ console.log('\n▶ [GROUP 20] Cấu Hình 1/2/3 Người Mỗi Ca:');
   '20.3: Nhánh công khai phải giữ người thứ 3 để sinh viên tra cứu');
   assert(!slot.thirdMember.phone,
     '20.4: Nhánh công khai phải lọc SĐT của người thứ 3');
+
+  // Rules khoá đăng ký khi đã công bố chỉ hoạt động nếu cờ này THỰC SỰ có mặt
+  // trên nhánh công khai — sanitizePublicData không được lọc mất nó.
+  env.localStorage.setItem(K.REG_CONFIG, JSON.stringify({
+    mode: 'always_open', publishSchedule: true, closedNotice: ''
+  }));
+  const publishedPayload = csm.buildPublicPayload();
+  assert(publishedPayload.regConfig && publishedPayload.regConfig.publishSchedule === true,
+    '20.5: Nhánh công khai phải công bố regConfig.publishSchedule để Rules đọc được');
+
+  env.localStorage.setItem(K.REG_CONFIG, JSON.stringify({
+    mode: 'always_open', publishSchedule: false, closedNotice: ''
+  }));
+  assert(csm.buildPublicPayload().regConfig.publishSchedule === false,
+    '20.6: Bỏ công bố cũng phải đẩy lên nhánh công khai để Rules mở lại ghi đăng ký');
 }
 
 // 21. Khoá tháng ca rảnh bị JSON bọc ngoặc kép (từng làm mất ca khi F5)

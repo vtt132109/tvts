@@ -4065,10 +4065,16 @@ function renderNeedsAction() {
   } catch (e) { pending = 0; }
   setItem('need-count-swap-pending', pending > 0 ? `${pending} đề xuất đổi ca chờ duyệt` : '');
 
-  // 3. Cổng đăng ký đóng lúc nào.
+  // 3. Cổng đăng ký đóng lúc nào — và bên nào đang hoạt động.
+  //
+  // Công bố lịch KHOÁ phần đăng ký ca rảnh, nên khi đã công bố thì giờ đóng cổng
+  // không còn là thông tin đáng nói: điều admin cần thấy là "đang khoá đăng ký".
   const cfg = state.regConfig || {};
-  if (cfg.mode === 'always_open') {
-    setItem('need-reg-deadline-text', 'Cổng đăng ký đang mở tự do');
+  if (cfg.publishSchedule === true) {
+    setItem('need-reg-deadline-text',
+      'Lịch ĐÃ CÔNG BỐ → đăng ký ca rảnh đang KHOÁ (bỏ công bố để mở lại)');
+  } else if (cfg.mode === 'always_open') {
+    setItem('need-reg-deadline-text', 'Cổng đăng ký đang mở tự do · lịch đang tạm ẩn');
   } else if (cfg.mode === 'always_closed') {
     setItem('need-reg-deadline-text', 'Cổng đăng ký đang đóng');
   } else {
@@ -8520,6 +8526,61 @@ async function handleDeleteEvent(id) {
       }
     }
     updateRegLiveStatus();
+    // Cờ công bố đổi hẳn câu trả lời của khối "Cần xử lý" (đang khoá đăng ký hay
+    // không), nên vẽ lại ngay thay vì đợi renderAll() lần sau.
+    if (Array.isArray(state.students)) renderNeedsAction();
+  }
+
+  /**
+   * Trạng thái công bố ĐÃ LƯU (không phải trạng thái ô chọn đang gõ dở).
+   *
+   * Ô chọn "Công bố lịch" đổi `state.regConfig.publishSchedule` ngay khi tick để
+   * nhãn/thẻ trạng thái cập nhật tức thì, nên không thể dùng state để biết
+   * "trước đó đã công bố chưa". Đọc lại bản đã lưu mới cho câu trả lời đúng.
+   */
+  function readSavedPublishSchedule() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEYS.REG_CONFIG);
+      if (raw) return JSON.parse(raw).publishSchedule === true;
+    } catch (err) {
+      console.warn('[RegConfig] Không đọc được cấu hình đã lưu:', err && err.message);
+    }
+    return false;
+  }
+
+  /**
+   * Xin xác nhận trước khi đổi cờ công bố lịch.
+   *
+   * CÔNG BỐ LỊCH và ĐĂNG KÝ CA RẢNH loại trừ nhau trên Cổng Sinh Viên: công bố
+   * là KHOÁ phần chọn ca, bỏ công bố là MỞ LẠI. Bấm nhầm nút này làm cả 58 CTV
+   * mất quyền sửa ca rảnh (hoặc ngược lại, sửa được ca đã xếp), nên phải xác
+   * nhận chứ không đổi âm thầm.
+   */
+  function confirmPublishScheduleChange(nextPublished) {
+    if (nextPublished) {
+      return confirmDangerAction({
+        title: '📢 Công bố lịch trực cho sinh viên?',
+        message: 'Công bố lịch sẽ KHOÁ phần chọn ca rảnh trên Cổng Sinh Viên.\n'
+          + 'Bỏ công bố sau này sẽ MỞ LẠI đăng ký ca rảnh.',
+        losses: [
+          'Sinh viên KHÔNG gửi / sửa được ca rảnh nữa',
+          'Cổng Sinh Viên chuyển sang xem Lịch trực + Tra cứu MSSV',
+          'Muốn đổi ca, sinh viên phải dùng mục Đổi Ca'
+        ],
+        keyword: 'CONGBO',
+        confirmLabel: 'Công bố & khoá đăng ký'
+      });
+    }
+    return confirmDangerAction({
+      title: '🔓 Bỏ công bố lịch trực?',
+      message: 'Bỏ công bố sẽ ẩn lịch trực khỏi Cổng Sinh Viên và MỞ LẠI phần chọn ca rảnh.',
+      losses: [
+        'Sinh viên sửa được ca rảnh, kể cả ca đã xếp vào lịch',
+        'Lịch trực tuần + Tra cứu MSSV bị ẩn khỏi Cổng Sinh Viên'
+      ],
+      keyword: 'MOLAI',
+      confirmLabel: 'Bỏ công bố & mở lại đăng ký'
+    });
   }
 
   function renderRegConfigUI() {
@@ -8547,10 +8608,12 @@ async function handleDeleteEvent(id) {
       elements.inputPublishSchedule.checked = isPublished;
     }
     if (elements.publishLabel) {
-      elements.publishLabel.textContent = isPublished ? 'Đang công bố lịch' : 'Tạm ẩn lịch trực';
+      elements.publishLabel.textContent = isPublished
+        ? 'Đang công bố lịch (đăng ký ca rảnh đã khoá)'
+        : 'Tạm ẩn lịch trực (sinh viên đang đăng ký được)';
     }
     if (elements.publishStatusTag) {
-      elements.publishStatusTag.textContent = isPublished ? 'Đang Công Bố' : 'Đang Tạm Ẩn';
+      elements.publishStatusTag.textContent = isPublished ? 'Đang Công Bố · Khoá Đăng Ký' : 'Đang Tạm Ẩn · Mở Đăng Ký';
       elements.publishStatusTag.style.background = isPublished ? '#ecfdf5' : '#fef2f2';
       elements.publishStatusTag.style.color = isPublished ? '#047857' : '#dc2626';
       elements.publishStatusTag.style.borderColor = isPublished ? '#a7f3d0' : '#fecaca';
@@ -8564,7 +8627,9 @@ async function handleDeleteEvent(id) {
       elements.btnPublishScheduleIcon.textContent = isPublished ? '👁️' : '📢';
     }
     if (elements.btnPublishScheduleText) {
-      elements.btnPublishScheduleText.textContent = isPublished ? 'Đang Hiện Lịch (Bấm để Ẩn)' : 'Công Bố Lịch Cho SV';
+      elements.btnPublishScheduleText.textContent = isPublished
+        ? 'Đang Công Bố (Bấm Để Mở Lại Đăng Ký)'
+        : 'Công Bố Lịch Cho SV (Khoá Đăng Ký)';
     }
 
     updateRegLiveStatus();
@@ -8574,6 +8639,25 @@ async function handleDeleteEvent(id) {
     elements.cardModeOpen?.classList.toggle('active', selectedMode === 'always_open');
     elements.cardModeTime?.classList.toggle('active', selectedMode === 'time_window');
     elements.cardModeClosed?.classList.toggle('active', selectedMode === 'closed');
+  }
+
+  /**
+   * Mô tả trạng thái KẾT HỢP mà sinh viên đang thấy.
+   *
+   * Công bố lịch và đăng ký ca rảnh loại trừ nhau, nên chỉ nói "cổng đang mở" là
+   * nói thiếu: cổng mở mà lịch đã công bố thì sinh viên vẫn KHÔNG đăng ký được.
+   *
+   * @param {boolean} portalOpen Cổng đăng ký có đang trong thời gian mở.
+   * @returns {string} Câu mô tả cho badge / khối "Cần xử lý".
+   */
+  function describeStudentPortalState(portalOpen) {
+    const published = state.regConfig.publishSchedule === true;
+    if (published) {
+      return 'Lịch ĐÃ CÔNG BỐ → sinh viên chỉ xem lịch, đăng ký ca rảnh ĐANG KHOÁ';
+    }
+    return portalOpen
+      ? 'Lịch đang TẠM ẨN → sinh viên ĐANG ĐĂNG KÝ được ca rảnh'
+      : 'Lịch đang TẠM ẨN nhưng cổng đóng → sinh viên không đăng ký được';
   }
 
   function updateRegLiveStatus() {
@@ -8586,25 +8670,46 @@ async function handleDeleteEvent(id) {
 
     elements.adminRegLiveStatus.className = 'admin-config-status-badge';
 
+    let portalOpen = true;
+    let main = '';
+
     if (mode === 'always_open') {
-      elements.adminRegLiveStatus.classList.add('open');
-      elements.adminRegLiveStatus.innerHTML = '<span>🟢 Cổng Đang Mở Tự Do (Luôn mở)</span>';
+      portalOpen = true;
+      main = '🟢 Cổng Đang Mở Tự Do (Luôn mở)';
     } else if (mode === 'closed') {
-      elements.adminRegLiveStatus.classList.add('closed');
-      elements.adminRegLiveStatus.innerHTML = '<span>🔴 Cổng Đang Đóng (Khóa bởi Admin)</span>';
+      portalOpen = false;
+      main = '🔴 Cổng Đang Đóng (Khóa bởi Admin)';
     } else if (mode === 'time_window') {
       if (start && now < start) {
-        elements.adminRegLiveStatus.classList.add('scheduled');
-        elements.adminRegLiveStatus.innerHTML = `<span>⏳ Chưa Mở (Bắt đầu: ${formatVNDateTime(state.regConfig.startTime)})</span>`;
+        portalOpen = false;
+        main = `⏳ Chưa Mở (Bắt đầu: ${formatVNDateTime(state.regConfig.startTime)})`;
       } else if (end && now > end) {
-        elements.adminRegLiveStatus.classList.add('closed');
-        elements.adminRegLiveStatus.innerHTML = `<span>🔴 Đã Hết Hạn Đăng Ký (${formatVNDateTime(state.regConfig.endTime)})</span>`;
+        portalOpen = false;
+        main = `🔴 Đã Hết Hạn Đăng Ký (${formatVNDateTime(state.regConfig.endTime)})`;
       } else {
-        elements.adminRegLiveStatus.classList.add('open');
+        portalOpen = true;
         const remaining = end ? getRemainingText(state.regConfig.endTime) : '';
-        elements.adminRegLiveStatus.innerHTML = `<span>🟢 Đang Mở Cho Sinh Viên (${remaining})</span>`;
+        main = `🟢 Đang Mở Cho Sinh Viên (${remaining})`;
       }
+    } else {
+      return;
     }
+
+    // Lịch đã công bố thì phần đăng ký bị khoá -> badge phải báo "closed" dù
+    // chế độ cổng vẫn là mở, nếu không admin tưởng sinh viên đang đăng ký được.
+    const published = state.regConfig.publishSchedule === true;
+    if (published) {
+      elements.adminRegLiveStatus.classList.add('closed');
+    } else if (portalOpen) {
+      elements.adminRegLiveStatus.classList.add('open');
+    } else if (mode === 'time_window' && start && now < start) {
+      elements.adminRegLiveStatus.classList.add('scheduled');
+    } else {
+      elements.adminRegLiveStatus.classList.add('closed');
+    }
+
+    elements.adminRegLiveStatus.innerHTML =
+      `<span>${main}</span><span class="admin-config-status-sub">${describeStudentPortalState(portalOpen)}</span>`;
   }
 
   function bindRegConfigEvents() {
@@ -8617,15 +8722,21 @@ async function handleDeleteEvent(id) {
     });
 
     // Nút toggle công bố lịch trên thanh Header/Hero
-    elements.btnTogglePublishSchedule?.addEventListener('click', () => {
-      state.regConfig.publishSchedule = !state.regConfig.publishSchedule;
+    elements.btnTogglePublishSchedule?.addEventListener('click', async () => {
+      const nextPublished = !state.regConfig.publishSchedule;
+      const accepted = await confirmPublishScheduleChange(nextPublished);
+      if (!accepted) {
+        showToast('Đã huỷ — giữ nguyên trạng thái công bố lịch.', 'info');
+        return;
+      }
+      state.regConfig.publishSchedule = nextPublished;
       saveRegConfig(true);
       renderRegConfigUI();
 window.dispatchEvent(new CustomEvent('ts:data-changed', { detail: { keys: [STORAGE_KEYS.REG_CONFIG] } }));
-      const msg = state.regConfig.publishSchedule
-        ? '📢 Đã CÔNG BỐ lịch trực cho sinh viên xem trên Cổng Sinh Viên!'
-        : '🔒 Đã TẠM ẨN lịch trực trên Cổng Sinh Viên (chỉ hiển thị khi đóng cổng hoặc công bố)!';
-      showToast(msg, state.regConfig.publishSchedule ? 'success' : 'info');
+      const msg = nextPublished
+        ? '📢 Đã CÔNG BỐ lịch trực — phần đăng ký ca rảnh của sinh viên đã KHOÁ.'
+        : '🔓 Đã BỎ CÔNG BỐ lịch trực — phần đăng ký ca rảnh đã MỞ LẠI cho sinh viên.';
+      showToast(msg, nextPublished ? 'success' : 'info');
     });
 
     // Checkbox toggle trong form cấu hình
@@ -8669,7 +8780,7 @@ window.dispatchEvent(new CustomEvent('ts:data-changed', { detail: { keys: [STORA
       updateRegLiveStatus();
     });
 
-    elements.regConfigForm?.addEventListener('submit', (e) => {
+    elements.regConfigForm?.addEventListener('submit', async (e) => {
       e.preventDefault();
       const selectedMode = document.querySelector('input[name="adminRegMode"]:checked')?.value || 'always_open';
       const startTime = elements.adminRegStart ? elements.adminRegStart.value : '';
@@ -8680,6 +8791,19 @@ window.dispatchEvent(new CustomEvent('ts:data-changed', { detail: { keys: [STORA
       if (selectedMode === 'time_window' && startTime && endTime) {
         if (new Date(startTime).getTime() >= new Date(endTime).getTime()) {
           showToast('Thời gian kết thúc phải diễn ra sau thời gian bắt đầu!', 'error');
+          return;
+        }
+      }
+
+      // Đổi cờ công bố từ form cũng phải xác nhận như nút toggle: cùng một hệ
+      // quả (khoá / mở lại đăng ký ca rảnh của sinh viên).
+      const wasPublished = readSavedPublishSchedule();
+      if (publishSchedule !== wasPublished) {
+        const accepted = await confirmPublishScheduleChange(publishSchedule);
+        if (!accepted) {
+          state.regConfig.publishSchedule = wasPublished;
+          renderRegConfigUI();
+          showToast('Đã huỷ — giữ nguyên trạng thái công bố lịch. Cấu hình chưa được lưu.', 'info');
           return;
         }
       }

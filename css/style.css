@@ -1963,6 +1963,27 @@ select.form-input,
   border: 1px solid #60a5fa;
 }
 
+/* Dòng phụ: nói rõ sinh viên ĐANG đăng ký được hay đang bị khoá vì đã công bố
+   lịch. Hai trạng thái này loại trừ nhau nên badge phải nói cả hai. */
+.admin-config-status-sub {
+  font-weight: 600;
+  font-size: 0.74rem;
+  opacity: 0.85;
+  padding-left: 0.5rem;
+  border-left: 1px solid currentColor;
+}
+
+@media (max-width: 640px) {
+  .admin-config-status-badge {
+    flex-wrap: wrap;
+  }
+
+  .admin-config-status-sub {
+    padding-left: 0;
+    border-left: 0;
+  }
+}
+
 .admin-config-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));

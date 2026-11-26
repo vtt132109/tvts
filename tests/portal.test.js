@@ -3,12 +3,14 @@
  * AUTOMATED TEST SUITE: PORTAL VISIBILITY & LOOKUP (QA-AGENT)
  * ============================================================================
  * Kiểm thử toàn diện:
- * 1. Cơ chế đóng/mở cổng đăng ký và cờ publishSchedule:
+ * 1. Cơ chế đóng/mở cổng đăng ký và cờ publishSchedule (LOẠI TRỪ NHAU):
  *    - Cổng mở & publishSchedule = false -> Lịch trực bị ẩn, form đăng ký hiển thị.
- *    - Cổng mở & publishSchedule = true  -> Lịch trực hiển thị, form đăng ký hiển thị.
+ *    - Cổng mở & publishSchedule = true  -> Lịch trực hiển thị, form đăng ký BỊ KHOÁ.
  *    - Cổng đóng -> Form đăng ký bị ẩn, nút submit disabled, lịch trực hiển thị.
  *    - Đổi ca luôn giữ nguyên ở mọi trạng thái.
  * 2. Tính năng tra cứu lịch trực cá nhân theo MSSV khi lịch mở vs đóng.
+ * 3. Chặn gửi đăng ký ở TẦNG LOGIC khi lịch đã công bố (không chỉ disable nút).
+ * 4. Đăng ký NHIỀU ca trong cùng một lần gửi (không có giới hạn số ca).
  */
 
 const assert = require('assert');
@@ -186,18 +188,65 @@ runTest('Portal Visibility: Cổng MỞ và CHƯA CÔNG BỐ (publishSchedule: f
   assert.strictEqual(btnSubmit.disabled, false, 'Nút submit đăng ký phải khả dụng khi cổng mở');
 });
 
-runTest('Portal Visibility: Cổng MỞ và ĐÃ CÔNG BỐ (publishSchedule: true) -> Lịch trực và Form đăng ký cùng hiển thị', () => {
+// YÊU CẦU CHỦ SỞ HỮU (đổi hành vi có chủ đích): "Sẽ khoá phần chọn ca nếu công
+// bố lịch rồi và ngược lại". Trước đây cổng mở + đã công bố thì CẢ HAI cùng
+// hiện, sinh viên sửa được ca rảnh sau khi lịch đã chốt. Nay loại trừ nhau.
+runTest('Portal Visibility: Cổng MỞ và ĐÃ CÔNG BỐ (publishSchedule: true) -> KHOÁ chọn ca, chỉ hiện lịch trực + tra cứu', () => {
   mockLocalStorage.setItem('ts_scheduler_reg_config', JSON.stringify({
     mode: 'always_open',
     publishSchedule: true
   }));
   global.window.dispatchEvent({ type: 'storage', key: 'ts_scheduler_reg_config' });
 
-  assert.strictEqual(secReg.style.display, 'block', 'Form đăng ký hiển thị');
+  assert.strictEqual(secReg.style.display, 'none', 'Form đăng ký phải BỊ ẨN khi lịch đã công bố');
+  assert.strictEqual(btnSubmit.disabled, true, 'Nút gửi đăng ký phải bị vô hiệu hóa khi lịch đã công bố');
+  assert.ok(/công bố/i.test(btnSubmit.innerHTML),
+    'Nhãn nút submit phải nói rõ lý do khoá là do lịch đã công bố');
   assert.strictEqual(secTimetable.style.display, 'block', 'Bảng lịch trực ĐƯỢC HIỂN THỊ khi Admin công bố');
   assert.strictEqual(secLookup.style.display, 'block', 'Phân hệ tra cứu MSSV ĐƯỢC HIỂN THỊ khi Admin công bố');
   assert.strictEqual(secPending.style.display, 'none', 'Thông báo chờ phải bị ẩn');
-  assert.strictEqual(swapCallout.style.display, 'flex', 'Nút đổi ca luôn giữ nguyên');
+  assert.strictEqual(swapCallout.style.display, 'flex', 'Nút đổi ca luôn giữ nguyên (vẫn đổi ca được)');
+});
+
+runTest('Portal Visibility: Banner trạng thái nói rõ lịch đã công bố nên đăng ký đã khoá, và hướng dẫn dùng Đổi ca', () => {
+  mockLocalStorage.setItem('ts_scheduler_reg_config', JSON.stringify({
+    mode: 'always_open',
+    publishSchedule: true
+  }));
+  global.window.dispatchEvent({ type: 'storage', key: 'ts_scheduler_reg_config' });
+
+  const title = elementsMap['student-reg-status-title'];
+  const desc = elementsMap['student-reg-status-desc'];
+  const banner = elementsMap['student-reg-status-banner'];
+  const lockedNotice = elementsMap['matrix-locked-notice'];
+
+  assert.ok(/công bố/i.test(title.innerHTML) && /kho/i.test(title.innerHTML),
+    'Tiêu đề banner phải nêu lịch đã công bố và đăng ký đã khoá');
+  assert.ok(/Đổi ca/i.test(desc.innerHTML), 'Mô tả banner phải chỉ sinh viên sang mục Đổi ca');
+  assert.ok(banner.className.includes('closed'), 'Banner phải mang màu trạng thái khoá');
+  assert.strictEqual(lockedNotice.style.display, 'flex', 'Cảnh báo khoá ma trận phải hiển thị');
+  assert.ok(/công bố/i.test(lockedNotice.innerHTML),
+    'Cảnh báo khoá ma trận phải nêu lý do là lịch đã công bố');
+});
+
+runTest('Portal Visibility: Bỏ công bố (publishSchedule: true -> false) thì MỞ LẠI đăng ký và ẩn lịch', () => {
+  mockLocalStorage.setItem('ts_scheduler_reg_config', JSON.stringify({
+    mode: 'always_open',
+    publishSchedule: true
+  }));
+  global.window.dispatchEvent({ type: 'storage', key: 'ts_scheduler_reg_config' });
+  assert.strictEqual(secReg.style.display, 'none', 'Tiền đề: đang khoá vì đã công bố');
+
+  mockLocalStorage.setItem('ts_scheduler_reg_config', JSON.stringify({
+    mode: 'always_open',
+    publishSchedule: false
+  }));
+  global.window.dispatchEvent({ type: 'storage', key: 'ts_scheduler_reg_config' });
+
+  assert.strictEqual(secReg.style.display, 'block', 'Bỏ công bố -> form đăng ký hiện lại');
+  assert.strictEqual(btnSubmit.disabled, false, 'Bỏ công bố -> nút gửi đăng ký khả dụng lại');
+  assert.strictEqual(secTimetable.style.display, 'none', 'Bỏ công bố -> lịch trực bị ẩn lại');
+  assert.strictEqual(secPending.style.display, 'block', 'Bỏ công bố -> hiện thông báo chờ công bố');
 });
 
 runTest('Portal Visibility: Cổng ĐÓNG (mode: closed) -> Form đăng ký bị ẩn hoàn toàn, Lịch trực được hiển thị', () => {
@@ -259,6 +308,117 @@ runTest('Portal Visibility: Khung giờ time_window - Đang trong thời gian m�
   assert.strictEqual(secReg.style.display, 'block', 'Đang trong khung giờ mở: Form đăng ký hiển thị');
   assert.strictEqual(btnSubmit.disabled, false, 'Nút submit sẵn sàng');
   assert.strictEqual(secTimetable.style.display, 'none', 'publishSchedule = false nên lịch trực bị ẩn');
+});
+
+// ============================================================================
+// TEST GROUP 1B: CHẶN GỬI ĐĂNG KÝ Ở TẦNG LOGIC & ĐĂNG KÝ NHIỀU CA
+// ============================================================================
+
+const inputStudentId = elementsMap['input-studentid'];
+const ALL_SHIFTS = ['T2_S', 'T2_C', 'T3_S', 'T3_C', 'T4_S', 'T4_C', 'T5_S', 'T5_C', 'T6_S', 'T6_C'];
+
+/** Một CTV giả có sẵn ca rảnh cả 4 tuần để thử gửi đăng ký. */
+function seedStudentWithShifts(shiftsPerWeek) {
+  mockLocalStorage.setItem('ts_scheduler_students', JSON.stringify([{
+    id: 'sv_test_1',
+    studentId: '2102001',
+    fullName: 'Nguyễn Văn A',
+    role: 'new',
+    monthlyAvailableShifts: {
+      1: [...shiftsPerWeek], 2: [...shiftsPerWeek], 3: [...shiftsPerWeek], 4: [...shiftsPerWeek]
+    },
+    availableShifts: [...shiftsPerWeek]
+  }]));
+}
+
+/** Bắt mọi lần gửi lên Cloud để biết đăng ký có thực sự đi hay bị chặn. */
+function captureCloudSubmits() {
+  const calls = [];
+  global.window.CloudSyncManager = {
+    submitRegistration(studentId, payload) {
+      calls.push({ studentId, payload });
+      return Promise.resolve({ success: true });
+    }
+  };
+  return calls;
+}
+
+function setRegConfig(cfg) {
+  mockLocalStorage.setItem('ts_scheduler_reg_config', JSON.stringify(cfg));
+  global.window.dispatchEvent({ type: 'storage', key: 'ts_scheduler_reg_config' });
+}
+
+function clickSubmit() {
+  btnSubmit.dispatchEvent({ type: 'click', preventDefault() {} });
+}
+
+runTest('Submit Guard: Đăng ký NHIỀU ca một lần vẫn lưu đủ (10 ca/tuần × 4 tuần = 40 lượt)', () => {
+  seedStudentWithShifts(ALL_SHIFTS);
+  const calls = captureCloudSubmits();
+  setRegConfig({ mode: 'always_open', publishSchedule: false });
+
+  inputStudentId.value = '2102001';
+  inputStudentId.dispatchEvent({ type: 'input' });
+  clickSubmit();
+
+  assert.strictEqual(calls.length, 1, 'Phải gửi đúng 1 lần lên Cloud khi cổng mở và chưa công bố');
+  assert.strictEqual(calls[0].payload.shiftCount, 40,
+    'shiftCount phải đếm đủ 40 lượt ca (không bị giới hạn/ép chọn 1 ca)');
+  assert.strictEqual(calls[0].payload.shifts[1].length, 10, 'Tuần 1 phải giữ đủ 10 ca');
+  assert.strictEqual(calls[0].payload.availableShifts.length, 10,
+    'availableShifts là hợp của 10 ca khác nhau trong tháng');
+  assert.ok(calls[0].payload.shiftCount <= 100,
+    'shiftCount phải nằm trong giới hạn <= 100 mà database.rules.json chấp nhận');
+
+  const saved = JSON.parse(mockLocalStorage.getItem('ts_scheduler_students'))[0];
+  assert.strictEqual(saved.monthlyAvailableShifts[3].length, 10, 'Bản ghi cục bộ cũng giữ đủ ca tuần 3');
+});
+
+runTest('Submit Guard: Lịch ĐÃ CÔNG BỐ -> processStudentRegistration chặn, KHÔNG gửi lên Cloud', () => {
+  seedStudentWithShifts(ALL_SHIFTS);
+  const calls = captureCloudSubmits();
+  setRegConfig({ mode: 'always_open', publishSchedule: true });
+
+  inputStudentId.value = '2102001';
+  clickSubmit();
+
+  assert.strictEqual(calls.length, 0, 'Lịch đã công bố thì tuyệt đối không được gửi đăng ký');
+});
+
+runTest('Submit Guard: Chống đua - Admin công bố lịch khi sinh viên đang để form mở thì lần gửi bị chặn', () => {
+  seedStudentWithShifts(ALL_SHIFTS);
+  const calls = captureCloudSubmits();
+
+  // Sinh viên mở form lúc cổng mở, chưa công bố.
+  setRegConfig({ mode: 'always_open', publishSchedule: false });
+  inputStudentId.value = '2102001';
+  inputStudentId.dispatchEvent({ type: 'input' });
+  assert.strictEqual(btnSubmit.disabled, false, 'Tiền đề: nút gửi đang khả dụng');
+
+  // Admin công bố lịch — localStorage đổi NHƯNG KHÔNG phát sự kiện storage
+  // (ví dụ cùng tab, hoặc sự kiện bị bỏ lỡ). UI vẫn tưởng còn mở.
+  mockLocalStorage.setItem('ts_scheduler_reg_config', JSON.stringify({
+    mode: 'always_open',
+    publishSchedule: true
+  }));
+
+  clickSubmit();
+
+  assert.strictEqual(calls.length, 0,
+    'Phải đọc lại cấu hình ngay trước khi gửi và chặn, không dựa vào nút đã disable');
+  assert.strictEqual(btnSubmit.disabled, true, 'Sau khi phát hiện, UI phải tự khoá lại');
+  assert.strictEqual(secReg.style.display, 'none', 'Form đăng ký phải bị ẩn ngay sau khi phát hiện đã công bố');
+});
+
+runTest('Submit Guard: Cổng ĐÓNG -> vẫn chặn gửi như trước (không đổi hành vi cũ)', () => {
+  seedStudentWithShifts(ALL_SHIFTS);
+  const calls = captureCloudSubmits();
+  setRegConfig({ mode: 'closed', publishSchedule: false });
+
+  inputStudentId.value = '2102001';
+  clickSubmit();
+
+  assert.strictEqual(calls.length, 0, 'Cổng đóng thì không gửi đăng ký');
 });
 
 // ============================================================================

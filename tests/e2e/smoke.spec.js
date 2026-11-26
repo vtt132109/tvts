@@ -206,6 +206,75 @@ test('student mobile: tải được trang, không tràn ngang', async ({ page }
   expect(overflow).toBe(false);
 });
 
+// CÔNG BỐ LỊCH <-> ĐĂNG KÝ CA RẢNH LOẠI TRỪ NHAU trên Cổng Sinh Viên.
+// Hai bài dưới đây chốt cả hai chiều để không ai "mở lại" cái còn lại nữa.
+const regConfigLocal = (publishSchedule) => ({
+  ...fixtures.studentLocal,
+  ts_scheduler_reg_config: JSON.stringify({
+    mode: 'always_open',
+    publishSchedule,
+    startTime: '',
+    endTime: '',
+    closedNotice: ''
+  })
+});
+
+test('student: lịch ĐÃ CÔNG BỐ -> khoá chọn ca, chỉ còn lịch trực + tra cứu + đổi ca', async ({ page }) => {
+  await seed(page, { local: regConfigLocal(true), session: {}, testFlag: false });
+  await page.goto('/index.html');
+
+  await expect(page.locator('#student-reg-status-title')).toContainText('Đã Công Bố');
+  await expect(page.locator('#student-reg-status-desc')).toContainText('Đổi ca');
+  await expect(page.locator('#section-student-registration')).toBeHidden();
+  await expect(page.locator('#section-student-timetable')).toBeVisible();
+  await expect(page.locator('#section-student-lookup')).toBeVisible();
+  await expect(page.locator('#student-schedule-pending-notice')).toBeHidden();
+  await expect(page.locator('#section-student-swap-callout')).toBeVisible();
+
+  // Nút gửi bị vô hiệu hoá VÀ tầng logic cũng chặn: gọi thẳng hàm xử lý cũng
+  // không được ghi gì vào danh sách CTV.
+  await expect(page.locator('#btn-submit-reg')).toBeDisabled();
+  const before = await page.evaluate(() => localStorage.getItem('ts_scheduler_students'));
+  await page.evaluate(() => document.getElementById('student-reg-form')
+    ?.dispatchEvent(new Event('submit', { cancelable: true })));
+  await page.waitForTimeout(300);
+  expect(await page.evaluate(() => localStorage.getItem('ts_scheduler_students'))).toBe(before);
+});
+
+test('student: CHƯA công bố + cổng mở -> chọn được nhiều ca, lịch trực bị ẩn', async ({ page }) => {
+  await seed(page, { local: regConfigLocal(false), session: {}, testFlag: false });
+  await page.goto('/index.html');
+
+  await expect(page.locator('#section-student-registration')).toBeVisible();
+  await expect(page.locator('#section-student-timetable')).toBeHidden();
+  await expect(page.locator('#section-student-lookup')).toBeHidden();
+  await expect(page.locator('#student-schedule-pending-notice')).toBeVisible();
+  await expect(page.locator('#section-student-swap-callout')).toBeVisible();
+  await expect(page.locator('#btn-submit-reg')).toBeEnabled();
+
+  // Fixture cho CTV 2102001 rảnh cả 10 ca × 4 tuần -> bộ đếm phải nói 40 ca.
+  await page.fill('#input-studentid', fixtures.students[0].studentId);
+  await expect(page.locator('#selected-shift-count')).toContainText('40 ca đã chọn');
+  await expect(page.locator('#cb-T2_S')).toBeChecked();
+  await expect(page.locator('#cb-T6_C')).toBeChecked();
+
+  // Bỏ 2 ca rồi gửi: vẫn đăng ký được NHIỀU ca (8 ca ở tuần đang xem).
+  // Ô input bị ẩn bằng CSS, phần bấm được là nhãn .slot-toggle bọc ngoài.
+  await page.click('label.slot-toggle[for="cb-T2_S"]');
+  await page.click('label.slot-toggle[for="cb-T3_C"]');
+  await expect(page.locator('#cb-T2_S')).not.toBeChecked();
+  await expect(page.locator('#selected-shift-count')).toContainText('38 ca đã chọn');
+  await page.click('#btn-submit-reg');
+  await expect(page.locator('#reg-success-alert')).toBeVisible();
+
+  const saved = await page.evaluate((mssv) => {
+    const list = JSON.parse(localStorage.getItem('ts_scheduler_students') || '[]');
+    return list.find(s => s.studentId === mssv).monthlyAvailableShifts;
+  }, fixtures.students[0].studentId);
+  expect(saved[1].length).toBe(8);
+  expect(saved[2].length).toBe(10);
+});
+
 test('admin: chọn chế độ xếp lịch, giữ số người/ca và lựa chọn sau reload', async ({ page }) => {
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
