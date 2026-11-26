@@ -10118,6 +10118,11 @@ label:not([class]):has(> input[type="radio"]) {
    Vì vậy ô đánh dấu tự nó trở thành một ô 44px: `appearance: none` rồi vẽ lại
    như ô ma trận ca của §3.4 (nền surface-c-lowest, chọn → nền primary). Dấu
    kiểm là `::after` chứ không phải ảnh nền, để không thêm mã màu trần nào.
+   Selector PHẢI là `.week-slot-table .admin-slot-cb` (0,2,0), không phải
+   `.admin-slot-cb` (0,1,0): lô 2.7f đặt `input[type="checkbox"] { width: 24px;
+   height: 24px }` và bộ chọn thuộc tính đó là (0,1,1), tức CAO hơn một class.
+   Lần đầu viết đúng một class, ô vẫn ra 24px và bo 12px nên trông như hình
+   tròn — ảnh chụp 390px bắt được.
 
    Bề ngang: 5 cột ngày × 44px = 220px, cộng cột "Ca" ~52px = 272px, vẫn nằm
    trong 326px lòng sheet ở 390px — H18 (#student-form-modal .modal-body không
@@ -10199,7 +10204,7 @@ label:not([class]):has(> input[type="radio"]) {
   white-space: nowrap;
 }
 
-.admin-slot-cb {
+.week-slot-table .admin-slot-cb {
   appearance: none;
   -webkit-appearance: none;
   display: grid;
@@ -10218,7 +10223,7 @@ label:not([class]):has(> input[type="radio"]) {
               border-color var(--m3-ease-standard), border-radius var(--m3-spring-fast);
 }
 
-.admin-slot-cb::after {
+.week-slot-table .admin-slot-cb::after {
   content: "✓";
   display: block;
   font-size: var(--m3-title-m);
@@ -10227,29 +10232,29 @@ label:not([class]):has(> input[type="radio"]) {
   opacity: 0;
 }
 
-.admin-slot-cb:checked {
+.week-slot-table .admin-slot-cb:checked {
   background: var(--m3-primary);
   border-color: transparent;
   color: var(--m3-on-primary);
   border-radius: var(--m3-shape-lg);
 }
 
-.admin-slot-cb:checked::after {
+.week-slot-table .admin-slot-cb:checked::after {
   opacity: 1;
 }
 
-.admin-slot-cb:hover {
+.week-slot-table .admin-slot-cb:hover {
   border-color: var(--m3-primary);
 }
 
 /* Tương phản cưỡng bức: nền tô bị thay bằng màu hệ thống nên dấu kiểm là thứ
    duy nhất còn phân biệt được chọn / chưa chọn. */
 @media (forced-colors: active) {
-  .admin-slot-cb {
+  .week-slot-table .admin-slot-cb {
     border: 1px solid CanvasText;
   }
 
-  .admin-slot-cb:checked::after {
+  .week-slot-table .admin-slot-cb:checked::after {
     opacity: 1;
     forced-color-adjust: none;
     color: CanvasText;
@@ -10334,6 +10339,481 @@ label:not([class]):has(> input[type="radio"]) {
    (id giữ nguyên — H1, và aria-labelledby trỏ vào id đó).
    Bảng bên trong chuyển thành thẻ ở A11 cùng mọi bảng khác trong hộp thoại.
    -------------------------------------------------------------------------- */
+
+/* --------------------------------------------------------------------------
+   A10.1  BANNER TONAL (§3.4) — #import-validation-box, #pending-claim-box
+   --------------------------------------------------------------------------
+   Hai hộp này trước đây tự vẽ bằng mã hex trong style inline (#fffbeb +
+   #f59e0b, #fcd34d + #fde68a…), nên ở chế độ tối chúng là hai mảng vàng chói
+   trên nền tím than. Công thức banner của §3.4 đi qua cặp *-container /
+   on-*-container nên tự đúng cả hai theme.
+
+   KHÔNG đụng `role`/`aria-live` và KHÔNG đụng `display`: cả hai hộp do JS bật
+   tắt bằng `style.display` (H5, nhóm A của §3.8), nên `style="display: none"`
+   ở markup PHẢI ở lại.
+   -------------------------------------------------------------------------- */
+.tonal-banner {
+  padding: var(--sp-4);
+  margin-bottom: var(--sp-4);
+  border: 1px solid transparent;
+  border-radius: var(--m3-shape-lg);
+  background: var(--m3-surface-c-lowest);
+  color: var(--m3-on-surface);
+  font-size: var(--m3-body-s);
+  line-height: 1.5;
+}
+
+.tonal-banner--info {
+  background: var(--m3-tertiary-container);
+  color: var(--m3-on-tertiary-container);
+}
+
+.tonal-banner--warn {
+  background: var(--m3-warning-container);
+  color: var(--m3-on-warning-container);
+}
+
+.tonal-banner--error {
+  background: var(--m3-error-container);
+  color: var(--m3-on-error-container);
+}
+
+.tonal-banner-title {
+  font-weight: 800;
+  font-size: var(--m3-label-l);
+  margin-bottom: var(--sp-1);
+}
+
+.tonal-banner-note {
+  font-size: var(--m3-label-m);
+  opacity: 0.9;
+}
+
+.tonal-banner ul {
+  margin: 0 0 var(--sp-2) 1.1rem;
+  padding: 0;
+  font-size: var(--m3-body-s);
+  line-height: 1.5;
+}
+
+.tonal-banner ul:last-child {
+  margin-bottom: 0;
+}
+
+/* Hàng yêu cầu MSSV chờ duyệt: thẻ con nằm TRÊN nền banner nên phải sáng hơn
+   nó một bậc, không phải một mã trắng cứng. */
+.claim-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  flex-wrap: wrap;
+  padding: var(--sp-2) var(--sp-3);
+  background: var(--m3-surface-c-lowest);
+  color: var(--m3-on-surface);
+  border: 1px solid transparent;
+  border-radius: var(--m3-shape-md);
+}
+
+.claim-row-main {
+  min-width: 0;
+}
+
+.claim-row-meta {
+  font-size: var(--m3-body-s);
+  color: var(--m3-on-surface-variant);
+}
+
+.claim-row-time {
+  font-size: var(--m3-label-m);
+  color: var(--m3-on-surface-variant);
+}
+
+.claim-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+
+.claim-actions {
+  display: flex;
+  gap: var(--sp-2);
+  flex-wrap: wrap;
+}
+
+/* --------------------------------------------------------------------------
+   A10.2  MẢNH DÙNG CHUNG TRONG THÂN HỘP THOẠI
+   -------------------------------------------------------------------------- */
+.modal-title-row {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+}
+
+.modal-lead {
+  font-size: var(--m3-body-m);
+  color: var(--m3-on-surface-variant);
+  margin-bottom: var(--sp-4);
+  line-height: 1.55;
+}
+
+/* Dải ngang "nhãn bên trái, nút bên phải" — dùng ở hàng tải file mẫu, hàng
+   chọn chế độ nạp và hàng đếm yêu cầu đổi ca. */
+.modal-inline-card {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--sp-3);
+  margin-bottom: var(--sp-4);
+  padding: var(--sp-3) var(--sp-4);
+  background: var(--m3-surface-c-lowest);
+  border: 1px solid transparent;
+  border-radius: var(--m3-shape-lg);
+}
+
+.modal-toolbar-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  margin-bottom: var(--sp-3);
+}
+
+.modal-footer--end {
+  justify-content: flex-end;
+}
+
+/* Khung cuộn của bảng nằm trong hộp thoại. Chiều cao trần giữ nguyên 380px
+   như style inline cũ để hộp thoại không cao vọt khi có nhiều yêu cầu. */
+.modal-table-scroll {
+  max-height: 380px;
+  overflow: auto;
+}
+
+/* --------------------------------------------------------------------------
+   A10.3  #import-excel-modal — HAI THẺ CHỌN CHẾ ĐỘ NẠP
+   --------------------------------------------------------------------------
+   Chọn "Thay thế toàn bộ" là thao tác phá huỷ (xoá sạch danh sách cũ), nên nút
+   xác nhận phải đổi sang dáng nguy hiểm. Làm bằng `:has()` chứ không bằng JS:
+   trạng thái đã nằm trong DOM (`#import-mode-replace:checked`), thêm một
+   listener nữa chỉ là một nguồn sự thật thứ hai có thể lệch.
+   -------------------------------------------------------------------------- */
+.import-mode-group {
+  display: flex;
+  gap: var(--sp-3);
+  flex-wrap: wrap;
+}
+
+.import-mode-group .choice-card {
+  margin-bottom: 0;
+  align-items: center;
+}
+
+#import-excel-modal:has(#import-mode-replace:checked) #btn-confirm-import {
+  background: var(--m3-error-container);
+  color: var(--m3-on-error-container);
+  border-color: var(--m3-error);
+}
+
+/* --------------------------------------------------------------------------
+   A10.4  #excel-export-modal — ĐẦU HỘP THOẠI THEO BỀ MẶT, KHÔNG CÒN GRADIENT
+   --------------------------------------------------------------------------
+   Đầu hộp thoại cũ là `linear-gradient(135deg, #065f46, #047857)` + chữ trắng
+   ở style inline; scripts/ui_audit.js xếp mọi chữ trên nền gradient vào cột
+   "phải soi mắt" vì không tính được tỷ lệ tương phản. Thay bằng cặp
+   secondary-container / on-secondary-container: đo được, đạt AA ở cả hai
+   theme, và nút đóng hết cần hai mã màu trắng ở style inline.
+   -------------------------------------------------------------------------- */
+.excel-modal-head {
+  background: var(--m3-secondary-container);
+  color: var(--m3-on-secondary-container);
+  border-radius: var(--m3-shape-xxl) var(--m3-shape-xxl) 0 0;
+  gap: var(--sp-3);
+}
+
+.excel-modal-head .modal-title,
+.excel-modal-head p {
+  color: inherit;
+}
+
+.excel-modal-head .modal-close-btn {
+  background: var(--m3-surface-c-lowest);
+  color: var(--m3-on-surface-variant);
+}
+
+.excel-head-brand {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  min-width: 0;
+}
+
+.excel-head-icon {
+  font-size: var(--m3-headline-s);
+  line-height: 1;
+}
+
+.excel-cols-badge {
+  display: inline-block;
+  padding: var(--sp-1) var(--sp-3);
+  border-radius: var(--m3-shape-full);
+  background: var(--m3-success-container);
+  color: var(--m3-on-success-container);
+  font-size: var(--m3-label-m);
+  font-weight: 700;
+}
+
+.dropzone-title {
+  font-weight: 700;
+  font-size: var(--m3-body-l);
+  margin-bottom: var(--sp-1);
+}
+
+.dropzone-link {
+  color: var(--m3-primary);
+  text-decoration: underline;
+}
+
+.dropzone-hint {
+  font-size: var(--m3-body-s);
+  color: var(--m3-on-surface-variant);
+}
+
+/* Hàng pill tab bên trong hộp thoại (#user-mgmt-modal, #modal-backup-center). */
+.modal-tabs-row {
+  margin-bottom: var(--sp-4);
+}
+
+/* Nút gửi chiếm trọn bề ngang ở cuối hai form trong #user-mgmt-modal. */
+.modal-submit-btn {
+  margin-top: var(--sp-4);
+}
+
+.excel-control-item--aligned {
+  justify-content: flex-end;
+}
+
+.excel-action-group {
+  display: flex;
+  gap: var(--sp-2);
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+@media (max-width: 599.98px) {
+  .excel-modal-head {
+    border-radius: var(--m3-shape-xl) var(--m3-shape-xl) 0 0;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   A10.5  BẢNG TRONG HỘP THOẠI → THẺ KHI HẸP (§3.4, dòng "Bảng")
+   --------------------------------------------------------------------------
+   Ở 390px mọi bảng trong hộp thoại đều bị cắt cụt: `.user-mgmt-table` dồn sáu
+   cột vào 326px thành những cột một chữ, còn bảng đổi ca (8 cột, min-width
+   680–820px) thì mất hẳn nửa phải. Mốc 1023,98 của §3.4 dành cho bảng toàn
+   trang; trong hộp thoại lòng chỉ còn ~600px ở tablet nên chuyển sớm hơn, tại
+   767,98.
+
+   Mỗi `<td>` phải có `data-label`; các template JS của bước A10/A11 đã thêm.
+   Ô nào KHÔNG có data-label (ô "trống" colspan) vẫn hiện bình thường vì
+   `::before` rỗng thì không chiếm chỗ.
+   -------------------------------------------------------------------------- */
+@media (max-width: 767.98px) {
+  .table-as-cards,
+  .table-as-cards thead,
+  .table-as-cards tbody,
+  .table-as-cards tr,
+  .table-as-cards td {
+    display: block;
+    width: auto;
+    min-width: 0;
+  }
+
+  .table-as-cards thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .table-as-cards tr {
+    margin-bottom: var(--sp-3);
+    padding: var(--sp-2) var(--sp-3);
+    background: var(--m3-surface-c-lowest);
+    border: 1px solid transparent;
+    border-radius: var(--m3-shape-lg);
+  }
+
+  .table-as-cards td {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: var(--sp-3);
+    padding: var(--sp-1) 0;
+    border: 0;
+    text-align: left;
+  }
+
+  .table-as-cards td::before {
+    content: attr(data-label);
+    flex: none;
+    font-size: var(--m3-label-m);
+    font-weight: 700;
+    color: var(--m3-on-surface-variant);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+
+  /* Ô cuối (nút thao tác) và ô báo "chưa có gì" trải hết bề ngang. */
+  .table-as-cards td[data-label=""],
+  .table-as-cards td:not([data-label]) {
+    justify-content: flex-start;
+  }
+
+  .table-as-cards td[data-label=""]::before,
+  .table-as-cards td:not([data-label])::before {
+    content: none;
+  }
+
+  /* Khung cuộn quanh bảng hết việc khi bảng đã là thẻ. */
+  .modal-table-scroll {
+    max-height: none;
+    overflow: visible;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   A10.6  #user-mgmt-modal — NÚT MẮT CỦA Ô MÃ PIN
+   --------------------------------------------------------------------------
+   `aria-pressed` là thứ trình đọc màn hình dùng để nói "đang hiện" / "đang
+   che"; trước A10 nút chỉ đổi emoji 👁️ ↔ 🙈 nên người dùng NVDA không biết
+   PIN đang hiện hay không. js/admin.js nay đặt aria-pressed và đổi aria-label
+   theo trạng thái; ở đây chỉ tô trạng thái bật.
+   -------------------------------------------------------------------------- */
+/* --------------------------------------------------------------------------
+   A10.7  Ô BẢNG ĐỔI CA VÀ BẢNG CÁN BỘ
+   --------------------------------------------------------------------------
+   Thay 18 chỗ style inline trong hai template của js/admin.js. Hai badge
+   "Trực Hộ" / "Đổi Ca Chéo" trước đây là rgba + hex viết cứng (#059669,
+   #4f46e5) nên ở chế độ tối chúng là hai đốm màu trên nền than; nay dùng cặp
+   container của §3.4 nên đúng cả hai theme.
+   -------------------------------------------------------------------------- */
+.swap-row-actions {
+  display: flex;
+  gap: var(--sp-2);
+  justify-content: flex-end;
+  flex-wrap: wrap;
+}
+
+.swap-cell-num,
+.user-cell-num {
+  text-align: center;
+  font-weight: 700;
+  color: var(--m3-on-surface-variant);
+  font-variant-numeric: tabular-nums;
+}
+
+.swap-cell-sub {
+  font-size: var(--m3-label-m);
+  color: var(--m3-on-surface-variant);
+}
+
+.swap-cell-shift {
+  font-size: var(--m3-body-s);
+  font-weight: 600;
+}
+
+.swap-cell-reason {
+  max-width: 220px;
+  font-size: var(--m3-body-s);
+}
+
+.swap-cell-actions {
+  text-align: right;
+}
+
+.swap-week-badge {
+  background: var(--m3-primary-container);
+  color: var(--m3-on-primary-container);
+  font-weight: 800;
+}
+
+.swap-type-cover {
+  background: var(--m3-success-container);
+  color: var(--m3-on-success-container);
+  font-weight: 700;
+}
+
+.swap-type-trade {
+  background: var(--m3-tertiary-container);
+  color: var(--m3-on-tertiary-container);
+  font-weight: 700;
+}
+
+.user-badge-self {
+  background: var(--m3-primary-container);
+  color: var(--m3-on-primary-container);
+}
+
+.user-cell-role {
+  font-size: var(--m3-body-s);
+  color: var(--m3-on-surface-variant);
+}
+
+/* Hàng "chưa có gì" của bảng trong hộp thoại (colspan). */
+.table-empty-cell {
+  text-align: center;
+  padding: var(--sp-8) var(--sp-4);
+  color: var(--m3-on-surface-variant);
+}
+
+@media (max-width: 767.98px) {
+  .table-as-cards .swap-cell-num,
+  .table-as-cards .user-cell-num,
+  .table-as-cards .swap-cell-actions {
+    text-align: left;
+  }
+
+  .table-as-cards .swap-cell-reason {
+    max-width: none;
+  }
+
+  .swap-row-actions {
+    justify-content: flex-start;
+  }
+}
+
+.btn-reveal-pin[aria-pressed="true"] {
+  background: var(--m3-primary-container);
+  color: var(--m3-on-primary-container);
+}
+
+.recovery-card {
+  margin-bottom: var(--sp-3);
+  padding: var(--sp-3) var(--sp-4);
+  background: var(--m3-surface-c-lowest);
+  border: 1px solid transparent;
+  border-radius: var(--m3-shape-lg);
+}
+
+.recovery-card-title {
+  font-weight: 700;
+  font-size: var(--m3-label-l);
+  color: var(--m3-on-surface);
+}
+
+.recovery-code-result {
+  font-family: ui-monospace, monospace;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  margin-left: var(--sp-3);
+  color: var(--m3-primary);
+}
 
 /* === end GĐ4b === */
 

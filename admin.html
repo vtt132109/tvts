@@ -949,7 +949,7 @@
         <div class="card-body">
 
           <!-- Yêu cầu MSSV mới chờ cán bộ xác minh trước khi thêm vào danh sách -->
-          <div id="pending-claim-box" style="display: none;"></div>
+          <div id="pending-claim-box" class="tonal-banner tonal-banner--warn" style="display: none;"></div>
 
           <!-- Số lượng CTV đã đăng ký ca rảnh cho tháng đang mở -->
           <div id="student-registration-summary" style="display: flex; align-items: center; gap: 0.85rem; flex-wrap: wrap; padding: 0.8rem 1rem; margin-bottom: 1rem; border: 1px solid #bfdbfe; background: #eff6ff; border-radius: var(--radius-md);">
@@ -1195,7 +1195,7 @@
       <div class="modal-body">
         
         <!-- Tabs bên trong modal -->
-        <div class="auth-tabs" style="margin-bottom: 1rem;">
+        <div class="auth-tabs modal-tabs-row">
           <button type="button" class="auth-tab-btn active" id="tab-btn-user-list">👥 Danh Sách Được Cấp Quyền</button>
           <button type="button" class="auth-tab-btn" id="tab-btn-add-user">➕ Thêm Cán Bộ Mới</button>
           <button type="button" class="auth-tab-btn" id="tab-btn-change-pwd">🔒 Đổi Mật Khẩu</button>
@@ -1205,21 +1205,21 @@
         <div id="panel-user-list">
 
           <!-- Mã khôi phục thiết bị: đường lùi khi không đăng nhập Google được -->
-          <div id="panel-recovery" style="margin-bottom: 0.85rem; padding: 0.8rem 0.9rem; border: 1.5px solid var(--border-color); border-radius: var(--radius-md); background: var(--bg-subtle);">
-            <div style="font-weight: 700; font-size: 0.88rem; color: var(--text-main);">🔑 Mã khôi phục thiết bị</div>
-            <p style="font-size: 0.75rem; color: var(--text-muted); margin: 0.25rem 0 0.55rem; line-height: 1.5;">
+          <div id="panel-recovery" class="recovery-card">
+            <div class="recovery-card-title">🔑 Mã khôi phục thiết bị</div>
+            <p class="form-hint">
               Dùng khi không đăng nhập được Google (mất mạng, tài khoản bị khoá).
               Mã chỉ dùng được trên <strong>chính máy này</strong>; phiên khôi phục sẽ không đẩy dữ liệu lên Cloud.
             </p>
-            <button type="button" class="btn btn-secondary btn-sm" id="btn-create-recovery-code" style="font-weight: 700;">
+            <button type="button" class="btn btn-secondary btn-sm" id="btn-create-recovery-code">
               Tạo / Đổi mã khôi phục
             </button>
-            <span id="recovery-code-result" style="font-family: ui-monospace, monospace; font-weight: 800; letter-spacing: 0.08em; margin-left: 0.6rem; color: var(--primary);"></span>
+            <span id="recovery-code-result" class="recovery-code-result"></span>
           </div>
-          <div style="font-size: 0.82rem; color: var(--text-muted); margin-bottom: 0.65rem;">
+          <p class="modal-lead">
             Chỉ những tài khoản có tên trong danh sách dưới đây mới có quyền đăng nhập vào Bảng Điều Hành Quản Trị:
-          </div>
-          <table class="user-mgmt-table">
+          </p>
+          <table class="user-mgmt-table table-as-cards">
             <thead>
               <tr>
                 <th style="width: 45px;">STT</th>
@@ -1238,11 +1238,11 @@
 
         <!-- Tab 2: Thêm Cán Bộ Mới Được Cấp Quyền -->
         <form id="form-add-admin-user" style="display: none;">
-          <div style="background: var(--warning-bg); border: 1px solid var(--warning); color: var(--text-main); border-radius: var(--radius-md); padding: 0.7rem 0.9rem; font-size: 0.82rem; line-height: 1.5; margin-bottom: 1rem;">
+          <div class="tonal-banner tonal-banner--warn">
             🔐 <strong>Tài khoản dùng được trên mọi máy.</strong>
             Mật khẩu/PIN được đồng bộ dưới dạng <strong>hash có muối</strong> — không ai đọc được,
             kể cả khi database bị lộ. Cán bộ mở máy khác và đăng nhập bằng đúng mật khẩu/PIN vừa cấp.
-            <span style="display: block; margin-top: 0.35rem;">
+            <span class="tonal-banner-note">
               ⚠️ Điều kiện: Firebase Rules phải chặn ghi từ người lạ (xem <code>SECURITY.md</code>),
               nếu không kẻ xấu có thể chèn tài khoản vào dữ liệu Cloud.
             </span>
@@ -1275,7 +1275,7 @@
               <input type="text" id="add-user-pin" class="form-input" inputmode="numeric" pattern="[0-9]*" placeholder="4 số (VD: 6789)" maxlength="6" aria-label="Mã PIN Nhanh Cho Cán Bộ">
             </div>
           </div>
-          <button type="submit" class="btn btn-primary btn-block" style="margin-top: 1rem; padding: 0.65rem;">
+          <button type="submit" class="btn btn-primary btn-block modal-submit-btn">
             <span>✓ Cấp Quyền Truy Cập Cho Cán Bộ Này</span>
           </button>
         </form>
@@ -1298,7 +1298,7 @@
             <label class="form-label" for="pin-new">Cập Nhật Mã PIN Nhanh (Tùy chọn)</label>
             <input type="text" id="pin-new" class="form-input" inputmode="numeric" pattern="[0-9]*" placeholder="6 số (VD: 246810)" maxlength="6" aria-label="Cập Nhật Mã PIN Nhanh">
           </div>
-          <button type="submit" class="btn btn-primary btn-block" style="margin-top: 1rem; padding: 0.65rem;">
+          <button type="submit" class="btn btn-primary btn-block modal-submit-btn">
             <span>💾 Lưu Mật Khẩu Mới</span>
           </button>
         </form>
@@ -1312,18 +1312,18 @@
        ==================================================================== -->
   <div class="modal-overlay excel-modal-overlay" id="excel-export-modal" role="dialog" aria-modal="true" aria-labelledby="excel-export-modal-title" tabindex="-1">
     <div class="modal-box excel-modal-dialog">
-      <div class="modal-header" style="background: linear-gradient(135deg, #065f46, #047857); color: #ffffff;">
-        <div style="display: flex; align-items: center; gap: 0.75rem;">
-          <span style="font-size: 1.5rem;">📊</span>
+      <div class="modal-header excel-modal-head">
+        <div class="excel-head-brand">
+          <span class="excel-head-icon">📊</span>
           <div>
-            <h3 id="excel-export-modal-title" style="color: #ffffff; font-size: 1.15rem; margin-bottom: 0.15rem;">Bảng Tính Xuất Excel & Sao Chép Google Sheets</h3>
-            <p style="color: #d1fae5; font-size: 0.8rem; margin: 0;">Chuẩn mẫu tuyển sinh HCM-UTE 2026 • 1-Click sao chép dán trực tiếp (Ctrl+V) vào Google Sheets</p>
+            <h3 class="modal-title" id="excel-export-modal-title">Bảng Tính Xuất Excel &amp; Sao Chép Google Sheets</h3>
+            <p class="modal-subtitle">Chuẩn mẫu tuyển sinh HCM-UTE 2026 • 1-Click sao chép dán trực tiếp (Ctrl+V) vào Google Sheets</p>
           </div>
         </div>
-        <button class="modal-close-btn" id="btn-close-excel-modal" style="color: #ffffff; background: rgba(255,255,255,0.15);" aria-label="Đóng hộp thoại xuất Excel">&times;</button>
+        <button class="modal-close-btn" id="btn-close-excel-modal" aria-label="Đóng hộp thoại xuất Excel">&times;</button>
       </div>
 
-      <div class="modal-body" style="padding: 1.25rem;">
+      <div class="modal-body">
         
         <!-- Controls & Settings Bar -->
         <div class="excel-controls-bar">
@@ -1346,8 +1346,8 @@
             </select>
           </div>
 
-          <div class="excel-control-item" style="margin-top: 1.35rem;">
-            <span style="font-size: 0.82rem; color: #065f46; font-weight: 700; background: #ecfdf5; padding: 0.35rem 0.65rem; border-radius: 6px; border: 1px solid #a7f3d0;">
+          <div class="excel-control-item excel-control-item--aligned">
+            <span class="excel-cols-badge">
               ✓ Bảng tính 9 Cột chuẩn (STT, Ngày, Ca Sáng, Ca Chiều, Sự kiện, Tour, Ghi chú)
             </span>
           </div>
@@ -1355,11 +1355,11 @@
 
         <!-- Action Toolbar -->
         <div class="excel-action-toolbar">
-          <div style="display: flex; gap: 0.6rem; align-items: center; flex-wrap: wrap;">
-            <button class="btn btn-primary" id="btn-modal-copy-clipboard" style="background: linear-gradient(135deg, #10b981, #059669); color: #ffffff; font-weight: 700; border: none; padding: 0.6rem 1.25rem; font-size: 0.92rem; box-shadow: 0 4px 12px rgba(16, 185, 129, 0.35);">
+          <div class="excel-action-group">
+            <button class="btn btn-primary" id="btn-modal-copy-clipboard">
               <span>📋 SAO CHÉP BẢNG (Ctrl+V vào Google Sheets)</span>
             </button>
-            <button class="btn btn-secondary" id="btn-modal-download-xls" style="background: #107c41; color: #ffffff; border: none; font-weight: 700;" title="Tải file Excel mở chuẩn 100% định dạng">
+            <button class="btn btn-secondary" id="btn-modal-download-xls" title="Tải file Excel mở chuẩn 100% định dạng">
               <span>📥 Tải File Excel (.xls)</span>
             </button>
             <button class="btn btn-secondary" id="btn-modal-download-csv" title="Tải file CSV tiếng Việt">
@@ -1401,21 +1401,21 @@
   <div class="modal-backdrop" id="import-excel-modal" role="dialog" aria-modal="true" aria-labelledby="import-excel-modal-title" tabindex="-1">
     <div class="modal-content modal-size-lg">
       <div class="modal-header">
-        <h3 class="modal-title" id="import-excel-modal-title" style="display: flex; align-items: center; gap: 0.5rem;">
+        <h3 class="modal-title modal-title-row" id="import-excel-modal-title">
           <span>📥 Nhập Danh Sách Sinh Viên Từ File Excel / CSV</span>
         </h3>
         <button type="button" class="modal-close-btn" id="btn-close-import-modal" aria-label="Đóng hộp thoại">&times;</button>
       </div>
       <div class="modal-body">
-        <p style="font-size: 0.88rem; color: var(--text-muted); margin-bottom: 1rem;">
+        <p class="modal-lead">
           Tải lên file danh sách sinh viên đăng ký từ Google Form hoặc Excel khảo sát (hỗ trợ định dạng <code>.csv</code> UTF-8). Hệ thống sẽ tự động nhận diện Họ tên, MSSV, SĐT, Phân loại và các ca rảnh.
         </p>
-        <div id="import-mode-hint" style="font-size: 0.8rem; color: var(--text-muted); background: var(--bg-subtle); border: 1px solid var(--border-color); border-radius: var(--radius-sm); padding: 0.6rem 0.75rem; margin-bottom: 1rem;"></div>
+        <div id="import-mode-hint" class="tonal-banner"></div>
 
         <!-- Nút tải file mẫu -->
-        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; flex-wrap: wrap; gap: 0.5rem; background: var(--bg-page); padding: 0.75rem 1rem; border-radius: var(--radius-sm); border: 1px solid var(--border-color);">
-          <span style="font-size: 0.84rem; font-weight: 600;">Chưa có file mẫu chuẩn?</span>
-          <button type="button" class="btn btn-secondary btn-sm" id="btn-download-import-template" style="font-size: 0.78rem;">
+        <div class="modal-inline-card">
+          <span class="modal-section-title">Chưa có file mẫu chuẩn?</span>
+          <button type="button" class="btn btn-secondary btn-sm" id="btn-download-import-template">
             <span>📄 Tải File Mẫu Excel (.csv)</span>
           </button>
         </div>
@@ -1424,16 +1424,16 @@
         <div class="import-dropzone" id="import-file-dropzone">
           <input type="file" id="input-import-file" accept=".csv,text/csv" style="display: none;" aria-label="Tải lên file CSV danh sách sinh viên">
           <div class="import-icon">📂</div>
-          <div style="font-weight: 700; font-size: 1rem; margin-bottom: 0.35rem;">
-            Kéo thả file CSV vào đây hoặc <span style="color: var(--primary); text-decoration: underline;">bấm để chọn file</span>
+          <div class="dropzone-title">
+            Kéo thả file CSV vào đây hoặc <span class="dropzone-link">bấm để chọn file</span>
           </div>
-          <div style="font-size: 0.78rem; color: var(--text-muted);">
+          <div class="dropzone-hint">
             Định dạng hỗ trợ: UTF-8 CSV (xuất từ Google Sheets hoặc Excel). Dung lượng tối đa: 5MB
           </div>
         </div>
 
         <!-- Hộp cảnh báo/lỗi kiểm tra CSV (hiện trước bảng xem trước) -->
-        <div id="import-validation-box" role="alert" aria-live="polite" style="display: none; margin-top: 1.1rem; background: #fffbeb; border: 1.5px solid #f59e0b; border-radius: var(--radius-sm); padding: 0.8rem 1rem;"></div>
+        <div id="import-validation-box" class="tonal-banner tonal-banner--warn" role="alert" aria-live="polite" style="display: none;"></div>
 
         <!-- Hộp xem trước (Preview) -->
         <div id="import-preview-section" style="display: none; margin-top: 1.25rem;">
@@ -1464,26 +1464,26 @@
           </div>
         </div>
         <!-- Tùy chọn nạp: Gộp thêm hoặc Thay thế -->
-        <div style="margin-top: 1rem; padding: 0.85rem 1rem; background: var(--bg-page); border-radius: var(--radius-sm); border: 1.5px solid var(--border-color); display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.75rem;">
+        <div class="modal-inline-card">
           <div>
-            <div style="font-weight: 700; font-size: 0.9rem; color: var(--text-main);">Chế độ nạp vào hệ thống & Đám mây:</div>
-            <div style="font-size: 0.78rem; color: var(--text-muted); margin-top: 0.15rem;">Dữ liệu sau khi xác nhận sẽ được đẩy trực tiếp lên Cloud Firebase ngay lập tức.</div>
+            <div class="modal-section-title">Chế độ nạp vào hệ thống &amp; Đám mây:</div>
+            <div class="form-hint">Dữ liệu sau khi xác nhận sẽ được đẩy trực tiếp lên Cloud Firebase ngay lập tức.</div>
           </div>
-          <div style="display: flex; gap: 1rem;">
-            <label style="display: inline-flex; align-items: center; gap: 0.4rem; cursor: pointer; font-size: 0.86rem; font-weight: 600;">
-              <input type="radio" name="importMode" id="import-mode-merge" value="merge" checked style="accent-color: var(--primary);">
+          <div class="import-mode-group">
+            <label class="choice-card">
+              <input type="radio" name="importMode" id="import-mode-merge" value="merge" checked>
               <span>➕ Gộp thêm / Cập nhật</span>
             </label>
-            <label style="display: inline-flex; align-items: center; gap: 0.4rem; cursor: pointer; font-size: 0.86rem; font-weight: 600;">
-              <input type="radio" name="importMode" id="import-mode-replace" value="replace" style="accent-color: var(--danger, #ef4444);">
+            <label class="choice-card">
+              <input type="radio" name="importMode" id="import-mode-replace" value="replace">
               <span>🔄 Thay thế toàn bộ</span>
             </label>
           </div>
         </div>
       </div>
-      <div class="modal-footer" style="display: flex; justify-content: space-between; align-items: center;">
+      <div class="modal-footer modal-footer--split">
         <button type="button" class="btn btn-secondary" id="btn-cancel-import">Hủy bỏ</button>
-        <button type="button" class="btn btn-primary" id="btn-confirm-import" disabled style="opacity: 0.6; font-weight: 700;">
+        <button type="button" class="btn btn-primary" id="btn-confirm-import" disabled style="opacity: 0.6;">
           <span>☁️ Xác Nhận Nạp &amp; Tự Lưu</span>
         </button>
       </div>
@@ -1544,27 +1544,27 @@
   <div class="modal-overlay modal-backdrop" id="modal-manage-swaps" role="dialog" aria-modal="true" aria-labelledby="modal-manage-swaps-title" tabindex="-1" style="display: none;">
     <div class="modal-content modal-size-lg">
       <div class="modal-header">
-        <h3 class="modal-title" id="modal-manage-swaps-title" style="display: flex; align-items: center; gap: 0.5rem;">
+        <h3 class="modal-title modal-title-row" id="modal-manage-swaps-title">
           <span>🔄 Quản Lý & Phê Duyệt Đề Xuất Đổi Ca / Nhờ Trực Hộ</span>
         </h3>
         <button type="button" class="modal-close-btn" id="btn-close-swap-mgmt-modal" aria-label="Đóng hộp thoại">&times;</button>
       </div>
       <div class="modal-body">
-        <p style="font-size: 0.88rem; color: var(--text-muted); margin-bottom: 1rem;">
+        <p class="modal-lead">
           Danh sách các yêu cầu hoán đổi ca hoặc nhờ trực hộ từ sinh viên. Khi bạn bấm <strong>✓ Phê Duyệt</strong>, hệ thống sẽ tự động hoán đổi lịch trong tuần tương ứng và đồng bộ toàn tháng ngay lập tức.
         </p>
 
-        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.75rem; flex-wrap: wrap; gap: 0.5rem;">
-          <div style="font-weight: 700; font-size: 0.92rem;" id="swap-mgmt-count-label">
+        <div class="modal-toolbar-row">
+          <div class="modal-section-title" id="swap-mgmt-count-label">
             ⏳ Đang chờ duyệt: 0 yêu cầu
           </div>
-          <button type="button" class="btn btn-secondary btn-sm" id="btn-refresh-swaps" style="font-size: 0.78rem;">
+          <button type="button" class="btn btn-secondary btn-sm" id="btn-refresh-swaps">
             <span>🔄 Làm mới danh sách</span>
           </button>
         </div>
 
-        <div class="table-container" style="max-height: 380px; overflow-y: auto; overflow-x: auto;">
-          <table class="data-table" id="table-manage-swaps">
+        <div class="table-container modal-table-scroll">
+          <table class="data-table table-as-cards" id="table-manage-swaps">
             <thead>
               <tr>
                 <th style="width: 40px;">STT</th>
@@ -1583,7 +1583,7 @@
           </table>
         </div>
       </div>
-      <div class="modal-footer" style="display: flex; justify-content: flex-end;">
+      <div class="modal-footer modal-footer--end">
         <button type="button" class="btn btn-secondary" id="btn-close-swap-mgmt-footer">Đóng Hộp Thoại</button>
       </div>
     </div>

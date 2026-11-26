@@ -2129,17 +2129,20 @@
       const tr = document.createElement('tr');
       const isCurrent = state.currentUser && state.currentUser.username === user.username;
 
+      // `data-label`: bảng này thành thẻ ở ≤767,98px (`.table-as-cards`).
+      // `aria-pressed` trên nút mắt: trình đọc màn hình phải biết PIN đang
+      // hiện hay đang che, emoji 👁️/🙈 không nói được điều đó.
       tr.innerHTML = `
-        <td style="color: var(--text-muted); font-weight: 700;">${index + 1}</td>
-        <td><code>${escapeHtml(user.username)}</code> ${isCurrent ? '<span class="badge" style="background:#e0e7ff; color:#3730a3; font-size:0.7rem; padding:1px 5px;">Bạn</span>' : ''}</td>
-        <td><strong>${escapeHtml(user.fullName)}</strong></td>
-        <td><span style="font-size: 0.78rem; color: var(--text-muted);">${escapeHtml(user.role)}</span></td>
-        <td>
+        <td class="user-cell-num" data-label="STT">${index + 1}</td>
+        <td data-label="Tài khoản"><code>${escapeHtml(user.username)}</code> ${isCurrent ? '<span class="badge user-badge-self">Bạn</span>' : ''}</td>
+        <td data-label="Họ &amp; tên"><strong>${escapeHtml(user.fullName)}</strong></td>
+        <td data-label="Vai trò"><span class="user-cell-role">${escapeHtml(user.role)}</span></td>
+        <td data-label="Mã PIN">
           <code class="pin-cell" data-pin="${escapeHtml(user.pin || '')}" data-hidden="1">${user.pin ? '••••' : '—'}</code>
-          ${user.pin ? `<button type="button" class="btn-action btn-reveal-pin" data-uid="${escapeHtml(user.id)}" title="Hiện/ẩn mã PIN" aria-label="Hiện hoặc ẩn mã PIN của ${escapeHtml(user.fullName)}">👁️</button>` : ''}
+          ${user.pin ? `<button type="button" class="btn-action btn-reveal-pin" data-uid="${escapeHtml(user.id)}" aria-pressed="false" title="Hiện/ẩn mã PIN" aria-label="Hiện hoặc ẩn mã PIN của ${escapeHtml(user.fullName)}">👁️</button>` : ''}
         </td>
-        <td>
-          ${isCurrent ? '<span style="font-size:0.75rem; color:#94a3b8;">Đang dùng</span>' : `
+        <td data-label="Thao tác">
+          ${isCurrent ? '<span class="user-cell-role">Đang dùng</span>' : `
             <button type="button" class="btn-action delete btn-delete-user" data-uid="${escapeHtml(user.id)}" title="Thu hồi quyền truy cập">🗑️</button>
           `}
         </td>
@@ -2174,6 +2177,7 @@
         cell.textContent = isHidden ? (cell.getAttribute('data-pin') || '—') : '••••';
         cell.setAttribute('data-hidden', isHidden ? '0' : '1');
         btn.textContent = isHidden ? '🙈' : '👁️';
+        btn.setAttribute('aria-pressed', isHidden ? 'true' : 'false');
       });
     });
   }
@@ -4518,32 +4522,34 @@ function renderPendingClaims() {
   }
 
   box.style.display = 'block';
+  // Bước A10: chính #pending-claim-box nay là `.tonal-banner--warn` trong
+  // admin.html, nên template chỉ dựng phần RUỘT. Bảy mã hex vàng/nâu viết
+  // cứng (#fffbeb, #fcd34d, #fde68a, #92400e, #78350f, #a16207, #fff) biến
+  // mất cùng lúc — chúng là lý do hộp này loé vàng ở chế độ tối.
   box.innerHTML = `
-    <div style="border: 1px solid #fcd34d; background: #fffbeb; border-radius: var(--radius-md); padding: 0.9rem 1rem; margin-bottom: 1rem;">
-      <div style="display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; flex-wrap: wrap; margin-bottom: 0.65rem;">
-        <div style="font-weight: 800; color: #92400e; font-size: 0.9rem;">⏳ Yêu cầu MSSV mới chờ duyệt (${claims.length})</div>
-        <div style="font-size: 0.76rem; color: #a16207;">Chỉ thêm vào danh sách sau khi cán bộ xác minh đúng người.</div>
-      </div>
-      <div style="display: flex; flex-direction: column; gap: 0.5rem;">
-        ${claims.map(claim => {
-          const name = claim.fullName || 'Chưa có họ tên';
-          const shiftCount = Array.isArray(claim.availableShifts) ? claim.availableShifts.length : 0;
-          const month = claim.monthKey || 'không rõ tháng';
-          return `
-            <div style="display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; flex-wrap: wrap; background: #fff; border: 1px solid #fde68a; border-radius: 8px; padding: 0.55rem 0.7rem;">
-              <div style="min-width: 0;">
-                <strong style="color: #78350f;">${escapeHtml(name)}</strong>
-                <span style="color: #92400e; font-size: 0.82rem;"> · MSSV <code>${escapeHtml(claim.mssv)}</code> · ${escapeHtml(month)} · ${shiftCount} lượt ca</span>
-                ${claim.submittedAt ? `<div style="font-size: 0.72rem; color: #a16207;">Gửi lúc ${escapeHtml(claim.submittedAt)}</div>` : ''}
-              </div>
-              <div style="display: flex; gap: 0.4rem; flex-wrap: wrap;">
-                <button type="button" class="btn btn-primary btn-sm" data-claim-action="approve" data-claim-mssv="${escapeHtml(claim.mssv)}" style="font-weight: 700;">✓ Duyệt &amp; thêm CTV</button>
-                <button type="button" class="btn btn-secondary btn-sm" data-claim-action="reject" data-claim-mssv="${escapeHtml(claim.mssv)}" style="font-weight: 700; color: #b91c1c;">Từ chối</button>
-              </div>
+    <div class="modal-toolbar-row">
+      <div class="tonal-banner-title">⏳ Yêu cầu MSSV mới chờ duyệt (${claims.length})</div>
+      <div class="tonal-banner-note">Chỉ thêm vào danh sách sau khi cán bộ xác minh đúng người.</div>
+    </div>
+    <div class="claim-list">
+      ${claims.map(claim => {
+        const name = claim.fullName || 'Chưa có họ tên';
+        const shiftCount = Array.isArray(claim.availableShifts) ? claim.availableShifts.length : 0;
+        const month = claim.monthKey || 'không rõ tháng';
+        return `
+          <div class="claim-row">
+            <div class="claim-row-main">
+              <strong>${escapeHtml(name)}</strong>
+              <span class="claim-row-meta"> · MSSV <code>${escapeHtml(claim.mssv)}</code> · ${escapeHtml(month)} · ${shiftCount} lượt ca</span>
+              ${claim.submittedAt ? `<div class="claim-row-time">Gửi lúc ${escapeHtml(claim.submittedAt)}</div>` : ''}
             </div>
-          `;
-        }).join('')}
-      </div>
+            <div class="claim-actions">
+              <button type="button" class="btn btn-primary btn-sm" data-claim-action="approve" data-claim-mssv="${escapeHtml(claim.mssv)}">✓ Duyệt &amp; thêm CTV</button>
+              <button type="button" class="btn btn-danger-outline btn-sm" data-claim-action="reject" data-claim-mssv="${escapeHtml(claim.mssv)}">Từ chối</button>
+            </div>
+          </div>
+        `;
+      }).join('')}
     </div>
   `;
 }
@@ -6352,19 +6358,19 @@ window.adminDeleteStudent = async function(studentId) {
       + `${stats.roleColumnFound === false ? ', không thấy cột vai trò' : ''}.`;
 
     const errorsHtml = errors.length
-      ? `<div style="font-weight:800; color:#b91c1c; margin-bottom:0.3rem;">🚫 ${errors.length} lỗi chặn nhập:</div>
-         <ul style="margin:0 0 0.5rem 1.1rem; padding:0; color:#7f1d1d; font-size:0.82rem; line-height:1.5;">
-           ${errors.map(msg => `<li>${escapeHtml(msg)}</li>`).join('')}
-         </ul>`
+      ? `<div class="tonal-banner-title">🚫 ${errors.length} lỗi chặn nhập:</div>
+         <ul>${errors.map(msg => `<li>${escapeHtml(msg)}</li>`).join('')}</ul>`
       : '';
     const warningsHtml = warnings.length
-      ? `<div style="font-weight:800; color:#92400e; margin-bottom:0.3rem;">⚠️ ${warnings.length} cảnh báo (vẫn có thể nhập):</div>
-         <ul style="margin:0 0 0 1.1rem; padding:0; color:#78350f; font-size:0.82rem; line-height:1.5;">
-           ${warnings.map(msg => `<li>${escapeHtml(msg)}</li>`).join('')}
-         </ul>`
+      ? `<div class="tonal-banner-title">⚠️ ${warnings.length} cảnh báo (vẫn có thể nhập):</div>
+         <ul>${warnings.map(msg => `<li>${escapeHtml(msg)}</li>`).join('')}</ul>`
       : '';
 
-    box.innerHTML = `<div style="font-size:0.8rem; color:var(--text-muted); margin-bottom:0.4rem;">${escapeHtml(summary)}</div>`
+    // Có lỗi chặn → banner đỏ, chỉ có cảnh báo → banner vàng. Trước A10 cả hai
+    // trường hợp đều là một hộp vàng với sáu mã hex viết cứng trong template.
+    box.classList.toggle('tonal-banner--error', errors.length > 0);
+    box.classList.toggle('tonal-banner--warn', errors.length === 0);
+    box.innerHTML = `<div class="tonal-banner-note">${escapeHtml(summary)}</div>`
       + errorsHtml + warningsHtml;
     box.style.display = 'block';
   }
@@ -6662,7 +6668,7 @@ window.adminDeleteStudent = async function(studentId) {
     if (list.length === 0) {
       elements.tbodyManageSwaps.innerHTML = `
         <tr>
-          <td colspan="8" style="text-align: center; padding: 2rem; color: var(--text-muted);">
+          <td colspan="8" class="table-empty-cell">
             🌱 Chưa có đề xuất đổi ca hoặc nhờ trực hộ nào từ sinh viên.
           </td>
         </tr>
@@ -6683,11 +6689,11 @@ window.adminDeleteStudent = async function(studentId) {
       } else {
         statusBadge = '<span class="swap-status-pill swap-status-pending">⏳ Chờ Duyệt</span>';
         actionButtons = `
-          <div style="display: flex; gap: 0.35rem; justify-content: flex-end;">
-            <button type="button" class="btn btn-primary btn-sm" style="font-size: 0.76rem; padding: 0.25rem 0.55rem;" data-swap-action="approve" data-swap-id="${escapeHtml(req.id)}" title="Phê duyệt và tự động đổi lịch 1-click">
+          <div class="swap-row-actions">
+            <button type="button" class="btn btn-primary btn-sm" data-swap-action="approve" data-swap-id="${escapeHtml(req.id)}" title="Phê duyệt và tự động đổi lịch 1-click">
               ✓ Duyệt
             </button>
-            <button type="button" class="btn btn-secondary btn-sm" style="font-size: 0.76rem; padding: 0.25rem 0.55rem; color: #ef4444;" data-swap-action="reject" data-swap-id="${escapeHtml(req.id)}" title="Từ chối yêu cầu này">
+            <button type="button" class="btn btn-danger-outline btn-sm" data-swap-action="reject" data-swap-id="${escapeHtml(req.id)}" aria-label="Từ chối yêu cầu đổi ca" title="Từ chối yêu cầu này">
               ✕
             </button>
           </div>
@@ -6695,30 +6701,33 @@ window.adminDeleteStudent = async function(studentId) {
       }
 
       const typeBadge = req.swapType === 'cover'
-        ? '<span class="badge" style="background: rgba(16, 185, 129, 0.15); color: #059669; font-weight: 700;">🤝 Trực Hộ</span>'
-        : '<span class="badge" style="background: rgba(99, 102, 241, 0.15); color: #4f46e5; font-weight: 700;">🔄 Đổi Ca Chéo</span>';
+        ? '<span class="badge swap-type-cover">🤝 Trực Hộ</span>'
+        : '<span class="badge swap-type-trade">🔄 Đổi Ca Chéo</span>';
 
+      // `data-label` là thứ công thức `.table-as-cards` (khối GĐ4b) in ra làm
+      // nhãn khi bảng 8 cột này biến thành thẻ ở ≤767,98px. Ô cuối để rỗng:
+      // hàng nút không cần nhãn.
       return `
         <tr>
-          <td style="text-align: center; font-weight: 700;">${idx + 1}</td>
-          <td>
+          <td class="swap-cell-num" data-label="STT">${idx + 1}</td>
+          <td data-label="Người gửi">
             <strong>${escapeHtml(req.studentName)}</strong><br>
-            <span style="font-size: 0.75rem; color: var(--text-muted);">${escapeHtml(req.studentId)}</span>
+            <span class="swap-cell-sub">${escapeHtml(req.studentId)}</span>
           </td>
-          <td>
-            <span class="badge" style="background: var(--primary-light); color: var(--primary); font-weight: 800; font-size: 0.72rem;">Tuần ${escapeHtml(req.weekNum)}</span><br>
-            <span style="font-size: 0.82rem; font-weight: 600;">${escapeHtml(req.shiftName)}</span>
+          <td data-label="Ca cần đổi">
+            <span class="badge swap-week-badge">Tuần ${escapeHtml(req.weekNum)}</span><br>
+            <span class="swap-cell-shift">${escapeHtml(req.shiftName)}</span>
           </td>
-          <td>
+          <td data-label="Người nhận">
             <strong>${escapeHtml(req.targetStudentName)}</strong><br>
-            <span style="font-size: 0.75rem; color: var(--text-muted);">${escapeHtml(req.targetStudentId)}</span>
+            <span class="swap-cell-sub">${escapeHtml(req.targetStudentId)}</span>
           </td>
-          <td>${typeBadge}</td>
-          <td style="max-width: 220px; font-size: 0.82rem;" title="${escapeHtml(req.reason)}">
+          <td data-label="Hình thức">${typeBadge}</td>
+          <td class="swap-cell-reason" data-label="Lý do" title="${escapeHtml(req.reason)}">
             ${escapeHtml(req.reason)}
           </td>
-          <td>${statusBadge}</td>
-          <td style="text-align: right;">${actionButtons}</td>
+          <td data-label="Trạng thái">${statusBadge}</td>
+          <td class="swap-cell-actions" data-label="">${actionButtons}</td>
         </tr>
       `;
     }).join('');
