@@ -7403,7 +7403,302 @@ input[type="checkbox"]:checked {
 /* === 04d SURFACES (2.7d) === */
 /* Card -> surface-c-low, bo 28, border-color: transparent, không bóng;
    thẻ lựa chọn :has(input:checked) + .active; banner/callout tonal.
-   Chưa có quy tắc nào: chờ lô 2.7d. */
+
+   NGUYÊN TẮC CỦA LÔ NÀY
+   • Độ nổi diễn tả bằng SẮC NỀN (tonal elevation), không bằng bóng: thẻ ở cấp
+     trang dùng surface-c-low, ô/hàng BÊN TRONG thẻ dùng surface-c-lowest.
+   • Viền giữ lại ở dạng `transparent` (không xoá khai báo `border`) để hộp
+     không đổi kích thước, và để khối in cùng forced-colors chỉ cần trả lại
+     `border-color` là bề mặt có ranh giới.
+   • Mọi màu đọc từ vai trò --m3-*, nên các bề mặt này KHÔNG cần (và không
+     được thêm) bản vá [data-theme="dark"] (§3.5).
+   • Vài selector lặp class (".x.x"): quy tắc cũ tương ứng có bản vá
+     [data-theme="dark"] .x ở độ ưu tiên (0,2,0). Lặp class cho quy tắc mới
+     đúng (0,2,0) và vì đứng SAU trong file nên thắng — không phải thêm
+     !important và cũng không sinh bản vá tối mới.
+   • Không quy tắc nào ở đây đặt `display`: `#schedule-coverage-summary` dùng
+     thuộc tính `hidden`, `.auth-error-box` và `#student-schedule-pending-notice`
+     được JS bật/tắt bằng `style.display` (H5).
+   ------------------------------------------------------------------------- */
+
+/* --- 1. Thẻ ở cấp trang ------------------------------------------------- */
+.card,
+.admin-config-panel,
+.personal-duty-card {
+  background: var(--m3-surface-c-low);
+  border: 1px solid transparent;
+  border-radius: var(--m3-shape-xl);
+  box-shadow: none;
+}
+
+/* Đầu thẻ hoà vào bề mặt thẻ; đường phân cách vẫn là outline-variant. */
+.card-header {
+  background: transparent;
+}
+
+/* Thẻ KPI đầu trang là bề mặt TRANG TRÍ nên được bo bất đối xứng (D21). */
+.summary-card {
+  background: var(--m3-surface-c-low);
+  border: 1px solid transparent;
+  border-radius: var(--m3-shape-xl) var(--m3-shape-sm) var(--m3-shape-xl) var(--m3-shape-sm);
+  box-shadow: none;
+}
+
+/* --- 2. Ô và hàng BÊN TRONG thẻ ---------------------------------------- */
+.backup-stat-card,
+.payroll-stat-card,
+.personal-shift-card {
+  background: var(--m3-surface-c-lowest);
+  border: 1px solid transparent;
+  border-radius: var(--m3-shape-lg-i);
+  box-shadow: none;
+}
+
+.payroll-stat-card:hover,
+.personal-shift-card:hover {
+  background: var(--m3-surface-c);
+  box-shadow: none;
+}
+
+/* --- 3. Thẻ lựa chọn ---------------------------------------------------- */
+.mode-radio-card,
+.swap-type-card {
+  background: var(--m3-surface-c);
+  border: 2px solid transparent;
+  border-radius: var(--m3-shape-lg-i);
+  box-shadow: none;
+  transition: background-color var(--m3-ease-standard), color var(--m3-ease-standard),
+              border-color var(--m3-ease-standard), border-radius var(--m3-spring-fast);
+}
+
+.mode-radio-card:hover,
+.swap-type-card:hover {
+  background: var(--m3-surface-c-high);
+  border-color: var(--m3-outline);
+}
+
+/* Trạng thái chọn: khai báo .active (do JS đặt) đứng TRƯỚC làm fallback,
+   :has(input:checked) chỉ để tăng cường (D19). Cả hai đặt SAU :hover nên thẻ
+   đang chọn giữ nguyên vẻ khi trỏ chuột vào. */
+.mode-radio-card.active,
+.swap-type-card.active {
+  background: var(--m3-primary-container);
+  color: var(--m3-on-primary-container);
+  border-color: var(--m3-primary);
+  border-radius: var(--m3-shape-xl) var(--m3-shape-sm) var(--m3-shape-xl) var(--m3-shape-sm);
+}
+
+.mode-radio-card:has(input:checked) {
+  background: var(--m3-primary-container);
+  color: var(--m3-on-primary-container);
+  border-color: var(--m3-primary);
+  border-radius: var(--m3-shape-xl) var(--m3-shape-sm) var(--m3-shape-xl) var(--m3-shape-sm);
+}
+
+.mode-radio-card.active .mode-info-title,
+.mode-radio-card.active .mode-info-sub,
+.mode-radio-card:has(input:checked) .mode-info-title,
+.mode-radio-card:has(input:checked) .mode-info-sub,
+.swap-type-card.active .swap-type-title,
+.swap-type-card.active .swap-type-desc {
+  color: var(--m3-on-primary-container);
+}
+
+.mode-radio-card:has(input:focus-visible) {
+  outline: 3px solid var(--m3-primary);
+  outline-offset: 2px;
+}
+
+/* --- 4. Banner / callout tonal ------------------------------------------
+   Nền *-container, chữ on-*-container. Không đụng role / aria-live (thuộc
+   HTML) và không đụng display. ----------------------------------------- */
+.reg-status-banner {
+  border: 1px solid transparent;
+  border-radius: var(--m3-shape-xl) var(--m3-shape-sm) var(--m3-shape-xl) var(--m3-shape-sm);
+  box-shadow: none;
+}
+
+.reg-status-banner.open {
+  background: var(--m3-success-container);
+  border-color: var(--m3-success);
+  color: var(--m3-on-success-container);
+}
+
+.reg-status-banner.closed {
+  background: var(--m3-warning-container);
+  border-color: var(--m3-warning);
+  color: var(--m3-on-warning-container);
+}
+
+.reg-status-banner.scheduled {
+  background: var(--m3-tertiary-container);
+  border-color: var(--m3-tertiary);
+  color: var(--m3-on-tertiary-container);
+}
+
+.reg-status-countdown {
+  background: var(--m3-surface-c-lowest);
+  color: var(--m3-on-surface);
+  box-shadow: none;
+}
+
+.auth-error-box {
+  background: var(--m3-error-container);
+  border: 1px solid var(--m3-error);
+  border-radius: var(--m3-shape-lg);
+  color: var(--m3-on-error-container);
+}
+
+.matrix-locked-notice {
+  background: var(--m3-error-container);
+  border: 1px solid var(--m3-error);
+  border-radius: var(--m3-shape-lg);
+  color: var(--m3-on-error-container);
+}
+
+/* .matrix-gate-notice và .admin-blank-month-notice: lặp class để đạt (0,2,0),
+   bằng độ ưu tiên với bản vá tối cũ và đứng sau nên thắng. */
+.matrix-gate-notice.matrix-gate-notice {
+  background: var(--m3-warning-container);
+  border: 1.5px dashed var(--m3-warning);
+  border-radius: var(--m3-shape-lg);
+  color: var(--m3-on-warning-container);
+}
+
+.admin-blank-month-notice.admin-blank-month-notice {
+  background: var(--m3-primary-container);
+  border: 1.5px solid var(--m3-primary);
+  border-radius: var(--m3-shape-lg);
+  color: var(--m3-on-primary-container);
+}
+
+.admin-blank-month-notice.admin-blank-month-notice strong {
+  color: var(--m3-on-primary-container);
+}
+
+.mssv-detected-card {
+  background: var(--m3-tertiary-container);
+  border: 1.5px solid var(--m3-tertiary);
+  border-radius: var(--m3-shape-xl) var(--m3-shape-sm) var(--m3-shape-xl) var(--m3-shape-sm);
+  box-shadow: none;
+  color: var(--m3-on-tertiary-container);
+}
+
+.mssv-detected-headline {
+  color: var(--m3-on-tertiary-container);
+}
+
+/* Thẻ "Kết quả phân bổ" (aria-live, mang class .card) là callout thông tin. */
+#schedule-coverage-summary {
+  background: var(--m3-primary-container);
+  border: 1px solid transparent;
+  border-radius: var(--m3-shape-xl) var(--m3-shape-sm) var(--m3-shape-xl) var(--m3-shape-sm);
+  box-shadow: none;
+  color: var(--m3-on-primary-container);
+}
+
+/* Trạng thái "đang chờ công bố lịch" của cổng sinh viên. Trước lô này nền là
+   #f8fafc viết thẳng trong style inline, nên ở chế độ tối thẻ vẫn trắng sáng
+   trong khi chữ đã sáng theo theme (1,24:1). Phần trình bày đã chuyển ra đây;
+   style inline chỉ còn `display` (H5) và margin. */
+#student-schedule-pending-notice {
+  background: var(--m3-surface-c);
+  border: 1.5px dashed var(--m3-outline-variant);
+  border-radius: var(--m3-shape-xl);
+  padding: 1.75rem 1.25rem;
+  text-align: center;
+}
+
+/* --- 5. Cụm thao tác trong hero quản trị -------------------------------- */
+.hero-cluster {
+  background: var(--m3-surface-c-lowest);
+  border: 1.5px solid transparent;
+  border-radius: var(--m3-shape-lg-i);
+}
+
+.hero-cluster--primary {
+  background: var(--m3-primary-container);
+  border-color: var(--m3-primary);
+  box-shadow: none;
+}
+
+.hero-cluster--danger {
+  background: var(--m3-error-container);
+  border-color: var(--m3-error);
+}
+
+.hero-cluster--danger .hero-cluster-label {
+  color: var(--m3-on-error-container);
+}
+
+/* Dòng cảnh báo "Xóa không hoàn tác được": trước lô này là #b91c1c cố định,
+   nằm trên error-container nên ở chế độ tối chỉ còn 1,44:1. Cặp đúng của M3
+   là on-error-container. */
+p.hero-cluster-hint--danger {
+  color: var(--m3-on-error-container);
+}
+
+/* --- 6. Chân trang cổng sinh viên --------------------------------------
+   Trước lô này nền là rgba(255,255,255,0.7) + backdrop-filter: ở chế độ tối
+   nó ghép thành xám sáng rgb(185,184,186) đỡ chữ sáng theo theme (1,16–1,53:1).
+   M3 không dùng kính mờ (§3.3), nên đổi sang bề mặt tonal đọc từ token. */
+.app-footer {
+  background: var(--m3-surface-c-low);
+  border-top: 1px solid var(--m3-outline-variant);
+  backdrop-filter: none;
+  color: var(--m3-on-surface-variant);
+}
+
+.footer-admin-link {
+  color: var(--m3-on-surface-variant);
+}
+
+/* --- 7. Bề mặt không viền phải có lại ranh giới khi IN (§3.6) -----------
+   Khối in ở cuối file đặt --m3-outline về mực đen, nên quy tắc này không viết
+   hex trần. */
+@media print {
+  .card,
+  .summary-card,
+  .admin-config-panel,
+  .personal-duty-card,
+  .backup-stat-card,
+  .payroll-stat-card,
+  .personal-shift-card,
+  .mode-radio-card,
+  .swap-type-card,
+  .reg-status-banner,
+  .hero-cluster,
+  #schedule-coverage-summary,
+  #student-schedule-pending-notice {
+    border-color: var(--m3-outline);
+  }
+}
+
+/* --- 8. Forced colors: ranh giới cho bề mặt không viền ------------------
+   Ở chế độ màu cưỡng bức, `transparent` được giữ nguyên là trong suốt, nên
+   thẻ tonal sẽ mất hẳn ranh giới. Trả lại bằng màu hệ thống CanvasText. */
+@media (forced-colors: active) {
+  .card,
+  .summary-card,
+  .admin-config-panel,
+  .personal-duty-card,
+  .backup-stat-card,
+  .payroll-stat-card,
+  .personal-shift-card,
+  .mode-radio-card,
+  .swap-type-card,
+  .reg-status-banner,
+  .hero-cluster,
+  .app-footer,
+  #schedule-coverage-summary,
+  #student-schedule-pending-notice {
+    border-color: CanvasText;
+  }
+
+  .card-header {
+    border-bottom-color: CanvasText;
+  }
+}
 /* === end 04d === */
 
 
