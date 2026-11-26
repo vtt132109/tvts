@@ -10065,6 +10065,479 @@ label:not([class]):has(> input[type="radio"]) {
 
 /* === end EVENTS === */
 
+/* === GĐ3 STUDENT (S1–S7) === */
+/* ==========================================================================
+   05  CỔNG SINH VIÊN — Material 3 Expressive (GĐ3, bước S1–S7)
+   --------------------------------------------------------------------------
+   MỘT khối duy nhất cho cả giai đoạn 3, đặt ngay sau khối EVENTS và TRƯỚC các
+   khối @media print cuối file (quy tắc in phải thắng khối này ở cùng độ ưu tiên).
+   Trang quản trị làm ở khối riêng của nó — không sửa chéo.
+
+   Quy ước của khối:
+   - Mọi selector mang `.student-page` (chỉ index.html có class này trên <body>),
+     nên đạt (0,2,0) trở lên: thắng quy tắc cũ cùng tên class mà KHÔNG cần
+     `!important`, và không một quy tắc nào rơi sang admin.html.
+   - Chỉ đọc vai trò `--m3-*` (hoặc alias). Không hex trần, không bản vá
+     `[data-theme="dark"]`: hai theme khác nhau vì token khác nhau.
+   - H24: không một class, thuộc tính hay chữ nào nói tới phân loại CTV.
+   - H5: không quy tắc nào đổi `display` của phần tử mà js/student.js bật/tắt
+     bằng `style.display` (banner thành công, khối đổi ca, các section…).
+   ========================================================================== */
+
+/* --------------------------------------------------------------------------
+   S1.1 — THANH TIÊU ĐỀ (app bar M3)
+   -------------------------------------------------------------------------- */
+.student-page .app-header {
+  border-bottom-color: transparent;
+}
+
+.student-page .header-container {
+  padding: var(--sp-3) var(--sp-4);
+  gap: var(--sp-3);
+}
+
+@media (min-width: 769px) {
+  .student-page .header-container {
+    padding: var(--sp-3) var(--sp-6);
+    min-height: 80px;
+  }
+}
+
+.student-page .brand {
+  gap: var(--sp-3);
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.student-page .brand-text h1 {
+  font-size: var(--m3-headline-s);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+.student-page .brand-text p {
+  font-size: var(--m3-body-m);
+  color: var(--m3-on-surface-variant);
+}
+
+.student-page .header-actions {
+  gap: var(--sp-2);
+}
+
+/* Nhãn "Cổng Dành Cho Sinh Viên": trước S1 là hex xanh lá viết thẳng trong
+   thuộc tính style, nên chế độ tối vẫn cho chữ #047857 trên nền #ecfdf5. */
+.student-page .sv-portal-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-height: 32px;
+  padding: 0 var(--sp-3);
+  border-radius: var(--m3-shape-full);
+  background: var(--m3-tertiary-container);
+  color: var(--m3-on-tertiary-container);
+  font-size: var(--m3-label-m);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.student-page .sv-portal-tag .icon {
+  width: 15px;
+  height: 15px;
+}
+
+/* Hàng 2 của thanh tiêu đề trên điện thoại: hai lối đi phụ chia đôi bề rộng.
+   Từ 769px trở lên nó về lại hàng 1, cạnh bộ chuyển giao diện. */
+.student-page .sv-bar-links {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  flex: 1 1 100%;
+  min-width: 0;
+  order: 3;
+}
+
+.student-page .sv-bar-links > .btn {
+  flex: 1 1 0;
+  min-width: 0;
+  padding: 0 var(--sp-3);
+}
+
+@media (min-width: 769px) {
+  .student-page .sv-bar-links {
+    flex: 0 0 auto;
+  }
+
+  .student-page .sv-bar-links > .btn {
+    flex: 0 0 auto;
+    padding: 0 18px;
+  }
+}
+
+/* Thứ bậc nút của thanh tiêu đề: đổi ca là việc phụ QUAN TRỌNG (tonal),
+   đăng nhập cán bộ là lối đi hiếm dùng (text). Hai class M3 được thêm vào
+   CUỐI danh sách class nên phải viết lại ở đây mới thắng .btn-secondary
+   (công thức 2.7a đặt .btn--tonal TRƯỚC .btn-secondary trong file). */
+.student-page .sv-bar-links .btn.btn--tonal {
+  background: var(--m3-secondary-container);
+  color: var(--m3-on-secondary-container);
+  border-color: transparent;
+}
+
+.student-page .sv-bar-links .btn.btn--tonal:hover {
+  background: var(--m3-secondary-container);
+  background: color-mix(in srgb, var(--m3-on-secondary-container) var(--m3-state-hover), var(--m3-secondary-container));
+  color: var(--m3-on-secondary-container);
+  border-color: transparent;
+}
+
+.student-page .sv-bar-links .btn.btn--text {
+  background: transparent;
+  color: var(--m3-primary);
+  border-color: transparent;
+  text-decoration: none;
+}
+
+.student-page .sv-bar-links .btn.btn--text:hover {
+  background: var(--m3-surface-c);
+  color: var(--m3-primary);
+  border-color: transparent;
+}
+
+/* Bộ chuyển Sáng / Tối: button group M3. Trước S1 các quy tắc này nằm trong
+   thẻ <style> của index.html với hex cứng + 4 bản vá chế độ tối. */
+.student-page .theme-switch-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 3px;
+  border: 1px solid transparent;
+  border-radius: var(--m3-shape-full);
+  background: var(--m3-surface-c-high);
+  box-shadow: none;
+  user-select: none;
+}
+
+.student-page .theme-pill-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: var(--touch-sm);
+  padding: 0 16px;
+  border: none;
+  border-radius: var(--m3-shape-sm);
+  background: transparent;
+  color: var(--m3-on-surface-variant);
+  font-size: var(--m3-label-l);
+  font-weight: 700;
+  line-height: 1.2;
+  cursor: pointer;
+  box-shadow: none;
+  transition: background-color var(--m3-ease-standard), color var(--m3-ease-standard),
+              border-radius var(--m3-spring-fast);
+}
+
+.student-page .theme-pill-btn:first-child {
+  border-radius: var(--m3-shape-full) var(--m3-shape-sm) var(--m3-shape-sm) var(--m3-shape-full);
+}
+
+.student-page .theme-pill-btn:last-child {
+  border-radius: var(--m3-shape-sm) var(--m3-shape-full) var(--m3-shape-full) var(--m3-shape-sm);
+}
+
+.student-page .theme-pill-btn:hover {
+  background: var(--m3-surface-c-highest);
+  color: var(--m3-on-surface);
+}
+
+.student-page .theme-pill-btn.active,
+.student-page .theme-pill-btn[aria-pressed="true"] {
+  background: var(--m3-primary);
+  color: var(--m3-on-primary);
+  border-radius: var(--m3-shape-full);
+  box-shadow: none;
+}
+
+.student-page .theme-pill-btn.active:hover,
+.student-page .theme-pill-btn[aria-pressed="true"]:hover {
+  background: var(--m3-primary);
+  color: var(--m3-on-primary);
+}
+
+.student-page .theme-pill-btn .icon {
+  width: 17px;
+  height: 17px;
+}
+
+/* Dưới 480px nút chỉ còn icon (nhãn vẫn đọc được qua .sr-only trong markup),
+   để hàng 1 của thanh tiêu đề không ép tên văn phòng xuống 3 dòng. */
+@media (max-width: 480px) {
+  .student-page .theme-pill-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    clip-path: inset(50%);
+    white-space: nowrap;
+    border: 0;
+  }
+
+  .student-page .theme-pill-btn {
+    width: var(--touch-sm);
+    padding: 0;
+  }
+}
+
+/* Thanh tiêu đề KHÔNG dính trên điện thoại: hai hàng + nhãn trạng thái chiếm
+   gần nửa màn 844px nếu dính, mà phần việc chính (ma trận) lại ở dưới. */
+@media (max-width: 768px) {
+  .student-page .app-header {
+    position: relative;
+    top: auto;
+  }
+
+  .student-page .header-actions {
+    width: auto;
+    row-gap: var(--sp-2);
+    flex: 0 0 auto;
+  }
+
+  .student-page .brand {
+    flex: 1 1 180px;
+  }
+
+  .student-page .brand-text h1 {
+    font-size: var(--m3-title-m);
+    line-height: 1.25;
+  }
+
+  /* Phụ đề lặp lại điều mà banner trạng thái ngay dưới đã nói, nhưng chiếm
+     trọn một dòng thứ hai của hàng 1 — mục tiêu S1 là header <= 120px. */
+  .student-page .brand-text p {
+    display: none;
+  }
+
+  .student-page .brand-icon {
+    width: 40px;
+    height: 40px;
+  }
+
+  /* Nhãn "Cổng Dành Cho Sinh Viên" là trang trí: tên trang và nội dung đã nói
+     rõ đây là cổng sinh viên. Bỏ nó đi thì thanh tiêu đề còn 2 hàng. */
+  .student-page .sv-portal-tag {
+    display: none;
+  }
+}
+
+@media (max-width: 480px) {
+  /* Khối cũ ở @media (max-width: 480px) xếp .header-actions thành cột và ép
+     mọi con 100% bề rộng — với app bar hai hàng thì thành 4 hàng. */
+  .student-page .header-actions {
+    flex-direction: row;
+    align-items: center;
+  }
+
+  .student-page .header-actions > * {
+    width: auto;
+  }
+
+  .student-page .sv-bar-links {
+    width: 100%;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   S1.2 — BANNER TRẠNG THÁI CỔNG ĐĂNG KÝ
+   -------------------------------------------------------------------------- */
+.student-page .reg-status-banner {
+  margin-bottom: 0;
+  padding: var(--sp-4);
+  gap: var(--sp-3);
+  align-items: center;
+}
+
+.student-page .reg-status-info {
+  gap: var(--sp-3);
+  align-items: center;
+  flex: 1 1 260px;
+  min-width: 0;
+}
+
+.student-page .reg-status-main {
+  min-width: 0;
+}
+
+/* Icon tròn nền ĐẶC: trên nền *-container, icon nét mảnh cùng tông chỉ đạt
+   khoảng 2:1 so với nền — dưới ngưỡng 3:1 của WCAG 1.4.11 cho đồ hoạ. */
+.student-page .reg-status-icon {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  flex: none;
+  border-radius: var(--m3-shape-full);
+  font-size: var(--m3-body-l);
+  background: var(--m3-surface-c-highest);
+  color: var(--m3-on-surface-variant);
+}
+
+.student-page .reg-status-icon .icon {
+  width: 21px;
+  height: 21px;
+}
+
+.student-page .reg-status-banner.open .reg-status-icon {
+  background: var(--m3-success);
+  color: var(--m3-on-success);
+}
+
+.student-page .reg-status-banner.closed .reg-status-icon {
+  background: var(--m3-warning);
+  color: var(--m3-on-warning);
+}
+
+.student-page .reg-status-banner.scheduled .reg-status-icon {
+  background: var(--m3-tertiary);
+  color: var(--m3-on-tertiary);
+}
+
+.student-page .reg-status-title {
+  font-size: var(--m3-title-m);
+  font-weight: 700;
+  line-height: 1.35;
+  margin-bottom: 2px;
+}
+
+.student-page .reg-status-desc {
+  font-size: var(--m3-body-m);
+  opacity: 1;
+  line-height: 1.5;
+}
+
+/* Ô hạn chót (deadline tile của bản M3): bề mặt thấp nhất, bo bất đối xứng. */
+.student-page .reg-status-countdown {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0;
+  padding: var(--sp-2) var(--sp-4);
+  border-radius: var(--m3-shape-lg) var(--m3-shape-xs) var(--m3-shape-lg) var(--m3-shape-xs);
+  background: var(--m3-surface-c-lowest);
+  color: var(--m3-on-surface);
+  text-align: left;
+}
+
+.student-page .reg-status-countdown small {
+  font-size: var(--m3-label-m);
+  font-weight: 700;
+  color: var(--m3-on-surface-variant);
+}
+
+.student-page .reg-status-countdown b {
+  font-size: var(--m3-title-m);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+/* --------------------------------------------------------------------------
+   S1.3 — BANNER CHUNG CỦA CỔNG SINH VIÊN (.sv-banner)
+   --------------------------------------------------------------------------
+   Dùng cho khối Đổi Ca / Trực Hộ và thông báo đăng ký thành công. Cả hai được
+   js/student.js bật bằng style.display ('flex' và 'block'), nên bố cục bên
+   trong nằm ở .sv-banner-row — không phụ thuộc display của phần tử ngoài.
+   -------------------------------------------------------------------------- */
+.student-page .sv-banner {
+  gap: var(--sp-3);
+  align-items: center;
+  flex-wrap: wrap;
+  padding: var(--sp-4);
+  border: 1px solid transparent;
+  border-radius: var(--m3-shape-xl) var(--m3-shape-sm) var(--m3-shape-xl) var(--m3-shape-sm);
+  background: var(--m3-surface-c);
+  color: var(--m3-on-surface);
+  box-shadow: none;
+}
+
+.student-page .sv-banner-row {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  min-width: 0;
+}
+
+.student-page .sv-banner-main {
+  flex: 1 1 240px;
+  min-width: 170px;
+}
+
+.student-page .sv-banner-title {
+  margin: 0;
+  font-size: var(--m3-title-m);
+  font-weight: 700;
+  line-height: 1.35;
+  color: inherit;
+}
+
+.student-page .sv-banner-text {
+  margin-top: 3px;
+  font-size: var(--m3-body-m);
+  line-height: 1.5;
+  color: inherit;
+}
+
+.student-page .sv-ic-round {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  flex: none;
+  border-radius: var(--m3-shape-full);
+  background: var(--m3-surface-c-highest);
+  color: var(--m3-on-surface-variant);
+}
+
+.student-page .sv-ic-round .icon {
+  width: 21px;
+  height: 21px;
+}
+
+.student-page .sv-banner--primary {
+  background: var(--m3-primary-container);
+  color: var(--m3-on-primary-container);
+}
+
+.student-page .sv-banner--primary .sv-ic-round {
+  background: var(--m3-primary);
+  color: var(--m3-on-primary);
+}
+
+.student-page .sv-banner--success {
+  background: var(--m3-success-container);
+  color: var(--m3-on-success-container);
+}
+
+.student-page .sv-banner--success .sv-ic-round {
+  background: var(--m3-success);
+  color: var(--m3-on-success);
+}
+
+/* Nút chính của banner nằm trên nền primary-container: giữ nền ĐẶC primary +
+   chữ on-primary của .btn-primary, chỉ bỏ quầng bóng tím (vô nghĩa trên tím). */
+.student-page .sv-banner-cta {
+  flex: 0 0 auto;
+  box-shadow: none;
+}
+
+@media (max-width: 600px) {
+  .student-page .sv-banner-cta {
+    width: 100%;
+  }
+}
+/* === end GĐ3 === */
+
 
 /* ==========================================================================
    08  PRINT — ĐẶT LẠI VAI TRÒ M3 VỀ BẢNG SÁNG (bước 2.3, mượn B1)

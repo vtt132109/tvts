@@ -19,53 +19,10 @@
   <link rel="stylesheet" href="css/style.css?v=20261126_m3">
   <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🏛️</text></svg>">
 
-  <!-- Inline Critical Theme Styles (Guarantees zero unstyled flash) -->
-  <style>
-    .theme-switch-pill {
-      display: inline-flex;
-      align-items: center;
-      background: #e2e8f0;
-      border: 1px solid #cbd5e1;
-      border-radius: 9999px;
-      padding: 3px;
-      gap: 3px;
-      user-select: none;
-      box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.06);
-    }
-    .theme-pill-btn {
-      display: inline-flex;
-      align-items: center;
-      gap: 0.35rem;
-      padding: 0.32rem 0.75rem;
-      border-radius: 9999px;
-      font-size: 0.8rem;
-      font-weight: 700;
-      color: #64748b;
-      border: none;
-      background: transparent;
-      cursor: pointer;
-      transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
-      line-height: 1.2;
-    }
-    .theme-pill-btn:hover { color: #0f172a; }
-    .theme-pill-btn.active {
-      background: #ffffff;
-      color: #4f46e5;
-      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.12), 0 1px 2px rgba(0, 0, 0, 0.08);
-    }
-    [data-theme="dark"] .theme-switch-pill {
-      background: #172138;
-      border-color: #27354f;
-      box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.5);
-    }
-    [data-theme="dark"] .theme-pill-btn { color: #94a3b8; }
-    [data-theme="dark"] .theme-pill-btn:hover { color: #f8fafc; }
-    [data-theme="dark"] .theme-pill-btn.active {
-      background: #0f172a;
-      color: #818cf8;
-      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4);
-    }
-  </style>
+  <!-- Bước S1: CSS của bộ chuyển Sáng/Tối đã chuyển sang css/style.css
+       (khối "GĐ3 STUDENT"). Trang này không còn thẻ <style> nào: quy tắc
+       trong trang viết hex cứng nên chế độ tối phải vá tay, còn trong
+       style.css nó đọc trực tiếp vai trò --m3-*. -->
 
   <!-- Pre-render Theme Activator (Zero flash) -->
   <script>
@@ -159,28 +116,42 @@
       </div>
 
       <div class="header-actions">
-        <!-- Bộ Chuyển Giao Diện Sáng / Tối Dạng Pill (Task 19) -->
+        <!-- Bộ Chuyển Giao Diện Sáng / Tối Dạng Pill (Task 19; M3 button group ở S1).
+             aria-pressed do js/student.js cập nhật cùng lúc với class .active:
+             class là cái CSS đọc, aria-pressed là cái trình đọc màn hình đọc. -->
         <div class="theme-switch-pill" id="theme-switch-control" role="group" aria-label="Giao diện hiển thị">
-          <button type="button" class="theme-pill-btn" data-theme-val="light" id="btn-theme-light" title="Chuyển sang giao diện Sáng">
-            <span>☀️</span> <span>Sáng</span>
+          <button type="button" class="theme-pill-btn" data-theme-val="light" id="btn-theme-light" aria-pressed="true" title="Chuyển sang giao diện Sáng">
+            <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-sun"/></svg>
+            <span class="theme-pill-label">Sáng</span><span class="sr-only">Giao diện sáng</span>
           </button>
-          <button type="button" class="theme-pill-btn" data-theme-val="dark" id="btn-theme-dark" title="Chuyển sang giao diện Tối (Dark Mode)">
-            <span>🌙</span> <span>Tối</span>
+          <button type="button" class="theme-pill-btn" data-theme-val="dark" id="btn-theme-dark" aria-pressed="false" title="Chuyển sang giao diện Tối (Dark Mode)">
+            <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-moon"/></svg>
+            <span class="theme-pill-label">Tối</span><span class="sr-only">Giao diện tối</span>
           </button>
         </div>
 
-        <!-- Nút Đổi Ca Nhanh Trên Thanh Header -->
-        <button type="button" class="btn btn-secondary btn-sm" id="btn-header-open-swap" onclick="window.studentOpenSwapDirectly && window.studentOpenSwapDirectly()" title="Gửi đề xuất hoán đổi ca hoặc nhờ bạn khác trực thay" style="font-weight: 700; color: var(--primary); border: 1.5px solid var(--primary); background: var(--bg-card); display: inline-flex; align-items: center; gap: 0.35rem; cursor: pointer;">
-          <span>🔄</span> <span>Đổi Ca / Trực Hộ</span>
-        </button>
-
-        <span style="font-size: 0.82rem; font-weight: 600; color: #047857; background: #ecfdf5; border: 1px solid #10b981; padding: 0.35rem 0.85rem; border-radius: var(--radius-full); display: inline-flex; align-items: center; gap: 0.35rem;">
-          <span>🌱 Cổng Dành Cho Sinh Viên</span>
+        <span class="sv-portal-tag">
+          <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-id"/></svg>
+          <span>Cổng Dành Cho Sinh Viên</span>
         </span>
 
+      </div>
+
+      <!-- Hai lối đi phụ của thanh tiêu đề. Là con TRỰC TIẾP của
+           .header-container (không nằm trong .header-actions) để trên điện
+           thoại nó xuống hẳn hàng 2 với bề rộng đầy, còn hàng 1 chỉ còn
+           thương hiệu + bộ chuyển giao diện: tổng hai hàng thay vì ba. -->
+      <div class="sv-bar-links">
+        <!-- Nút Đổi Ca Nhanh Trên Thanh Header -->
+        <button type="button" class="btn btn-secondary btn-sm btn--tonal" id="btn-header-open-swap" onclick="window.studentOpenSwapDirectly && window.studentOpenSwapDirectly()" title="Gửi đề xuất hoán đổi ca hoặc nhờ bạn khác trực thay">
+          <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-swap"/></svg>
+          <span>Đổi Ca / Trực Hộ</span>
+        </button>
+
         <!-- Nút Đăng Nhập Cán Bộ Quản Trị -->
-        <a href="admin.html" class="btn btn-secondary btn-sm" id="btn-header-admin-login" title="Đăng nhập trang quản trị dành cho cán bộ điều hành" style="font-weight: 700; text-decoration: none; display: inline-flex; align-items: center; gap: 0.35rem; color: var(--text-main); border: 1px solid var(--border-color); background: var(--bg-card);">
-          <span>🔒</span> <span>Đăng Nhập Cán Bộ</span>
+        <a href="admin.html" class="btn btn-secondary btn-sm btn--text" id="btn-header-admin-login" title="Đăng nhập trang quản trị dành cho cán bộ điều hành">
+          <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-lock"/></svg>
+          <span>Đăng Nhập Cán Bộ</span>
         </a>
       </div>
     </div>
@@ -192,38 +163,43 @@
     <!-- Banner Trạng Thái Cổng Đăng Ký (Được quản lý bởi Admin) -->
     <div id="student-reg-status-banner" class="reg-status-banner open">
       <div class="reg-status-info">
-        <span class="reg-status-icon" id="student-reg-status-icon">🟢</span>
-        <div>
+        <span class="reg-status-icon" id="student-reg-status-icon"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-check-circle"/></svg></span>
+        <div class="reg-status-main">
           <div class="reg-status-title" id="student-reg-status-title">Cổng Đăng Ký Ca Trực Đang Mở</div>
           <div class="reg-status-desc" id="student-reg-status-desc">Sinh viên vui lòng chọn các ca rảnh trong tuần và nhấn Gửi Đăng Ký.</div>
         </div>
       </div>
       <div class="reg-status-countdown" id="student-reg-countdown" style="display: none;">
-        <span>⌛ Hạn chót:</span> <span id="student-reg-countdown-time">--</span>
+        <small>Hạn chót</small> <b id="student-reg-countdown-time">--</b>
       </div>
     </div>
 
     <!-- Banner Nổi Bật: Hỗ Trợ Đổi Ca & Nhờ Trực Hộ Cho Sinh Viên (Task 26) -->
-    <div class="swap-action-callout" id="section-student-swap-callout" style="margin-bottom: 1.5rem; background: linear-gradient(135deg, rgba(99, 102, 241, 0.08), rgba(16, 185, 129, 0.08)); border: 1.5px solid var(--primary-light, #818cf8); border-radius: var(--radius-md); padding: 1rem 1.25rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.85rem; box-shadow: var(--shadow-sm);">
-      <div style="display: flex; align-items: center; gap: 0.85rem;">
-        <span style="font-size: 1.8rem; line-height: 1;">🔄</span>
-        <div>
-          <div style="font-weight: 700; color: var(--text-main); font-size: 0.96rem;">Bạn Bận Lịch Học Đột Xuất Hoặc Cần Đổi Ca Trực?</div>
-          <div style="font-size: 0.82rem; color: var(--text-muted); margin-top: 0.15rem;">Nhấp để gửi yêu cầu hoán đổi ca chéo hoặc nhờ bạn CTV khác trực thay gửi lên Ban Điều Hành.</div>
-        </div>
+    <div class="swap-action-callout sv-banner sv-banner--primary" id="section-student-swap-callout">
+      <span class="sv-ic-round">
+        <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-swap"/></svg>
+      </span>
+      <div class="sv-banner-main">
+        <div class="sv-banner-title">Bạn Bận Lịch Học Đột Xuất Hoặc Cần Đổi Ca Trực?</div>
+        <p class="sv-banner-text">Nhấp để gửi yêu cầu hoán đổi ca chéo hoặc nhờ bạn CTV khác trực thay gửi lên Ban Điều Hành.</p>
       </div>
-      <button type="button" class="btn btn-primary btn-sm" onclick="window.studentOpenSwapDirectly && window.studentOpenSwapDirectly()" style="font-weight: 700; padding: 0.6rem 1.25rem; box-shadow: 0 2px 8px var(--primary-glow); display: inline-flex; align-items: center; gap: 0.4rem; cursor: pointer;">
-        <span>🔄 Gửi Đề Xuất Đổi Ca Ngay</span>
+      <button type="button" class="btn btn-primary btn-sm sv-banner-cta" onclick="window.studentOpenSwapDirectly && window.studentOpenSwapDirectly()">
+        <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-send"/></svg>
+        <span>Gửi Đề Xuất Đổi Ca Ngay</span>
       </button>
     </div>
 
     <!-- Thông báo đăng ký thành công -->
-    <div id="reg-success-alert" role="status" aria-live="polite" style="display: none; margin-bottom: 1.5rem; background: #ecfdf5; border: 1.5px solid #10b981; border-radius: var(--radius-md); padding: 1.25rem 1.5rem;">
-      <div style="display: flex; align-items: flex-start; gap: 0.75rem;">
-        <span style="font-size: 1.5rem; line-height: 1;">🎉</span>
-        <div>
-          <h3 style="color: #065f46; font-size: 1.05rem; font-weight: 700; margin-bottom: 0.25rem;">Ghi nhận đăng ký thành công!</h3>
-          <p id="reg-success-text" style="color: #047857; font-size: 0.88rem; line-height: 1.5;"></p>
+    <!-- style="display: none" là NHÓM A (js/student.js bật/tắt bằng
+         style.display — xem §3.8): giữ nguyên, phần trình bày đã sang class. -->
+    <div id="reg-success-alert" class="sv-banner sv-banner--success" role="status" aria-live="polite" style="display: none;">
+      <div class="sv-banner-row">
+        <span class="sv-ic-round">
+          <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-cal-check"/></svg>
+        </span>
+        <div class="sv-banner-main">
+          <h3 class="sv-banner-title">Ghi nhận đăng ký thành công!</h3>
+          <p id="reg-success-text" class="sv-banner-text"></p>
         </div>
       </div>
     </div>

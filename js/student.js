@@ -908,39 +908,39 @@ function paintSlotAvailability() {
     let open = true;
     let title = 'Cổng Đăng Ký Ca Trực Đang Mở';
     let desc = 'Sinh viên vui lòng chọn các ca rảnh trong tuần và nhấn Gửi Đăng Ký.';
-    let icon = '🟢';
+    let icon = 'check-circle';
     let bannerClass = 'open';
     let showCountdown = false;
     let countdownText = '';
 
     if (mode === 'always_open') {
       open = true;
-      icon = '🟢';
+      icon = 'check-circle';
       title = 'Cổng Đăng Ký Ca Trực Đang Mở (Tự Do)';
       desc = 'Hệ thống đang mở nhận đăng ký ca rảnh từ Thứ 2 đến Thứ 6. Bạn có thể đăng ký hoặc cập nhật bất kỳ lúc nào.';
       bannerClass = 'open';
     } else if (mode === 'closed') {
       open = false;
-      icon = '🔒';
+      icon = 'lock';
       title = 'Cổng Đăng Ký Ca Trực Hiện Đang Đóng';
       desc = escapeHtml(cfg.closedNotice) || 'Cổng đăng ký tạm khóa để ban điều hành chốt danh sách xếp lịch.';
       bannerClass = 'closed';
     } else if (mode === 'time_window') {
       if (start && now < start) {
         open = false;
-        icon = '⏳';
+        icon = 'clock';
         title = 'Cổng Đăng Ký Chưa Đến Giờ Mở';
         desc = `Thời gian mở đăng ký bắt đầu từ: <strong>${formatVNDateTime(cfg.startTime)}</strong>. Bạn vẫn có thể xem lịch phân công bên dưới.`;
         bannerClass = 'scheduled';
       } else if (end && now > end) {
         open = false;
-        icon = '🔒';
+        icon = 'lock';
         title = 'Cổng Đăng Ký Đã Hết Hạn';
         desc = escapeHtml(cfg.closedNotice) || `Thời hạn đăng ký đã kết thúc lúc ${formatVNDateTime(cfg.endTime)}. Ban điều hành đã khóa tiếp nhận ca mới.`;
         bannerClass = 'closed';
       } else {
         open = true;
-        icon = '🟢';
+        icon = 'check-circle';
         title = 'Cổng Đăng Ký Ca Trực Đang Mở';
         desc = `Thời hạn nhận đăng ký đến <strong>${formatVNDateTime(cfg.endTime)}</strong>. Hãy nhanh chóng chọn ca rảnh của bạn!`;
         bannerClass = 'open';
@@ -963,7 +963,7 @@ function paintSlotAvailability() {
 
     if (open && isSchedulePublished) {
       const publishedMonth = getActiveMonth();
-      icon = '🔒';
+      icon = 'lock';
       title = 'Lịch Trực Đã Công Bố — Đăng Ký Ca Rảnh Đã Khoá';
       desc = `Lịch <strong>${escapeHtml(formatMonthLabel(publishedMonth.month, publishedMonth.year))}</strong>`
         + ' đã công bố nên phần chọn ca rảnh đã khoá. Bạn hãy tra cứu ca trực của mình bên dưới.'
@@ -977,7 +977,13 @@ function paintSlotAvailability() {
     if (elements.regStatusBanner) {
       elements.regStatusBanner.className = `reg-status-banner ${bannerClass}`;
     }
-    if (elements.regStatusIcon) elements.regStatusIcon.textContent = icon;
+    if (elements.regStatusIcon) {
+      // `icon` giờ là TÊN symbol trong sprite (#i-*), không còn là emoji: emoji
+      // đổi hình theo hệ điều hành và không nhận màu của container trạng thái.
+      elements.regStatusIcon.innerHTML = window.CommonUtils && window.CommonUtils.icon
+        ? window.CommonUtils.icon(icon)
+        : '';
+    }
     if (elements.regStatusTitle) elements.regStatusTitle.innerHTML = title;
     if (elements.regStatusDesc) elements.regStatusDesc.innerHTML = desc;
 
@@ -3178,8 +3184,18 @@ window.dispatchEvent(new CustomEvent('ts:data-changed', { detail: { keys: [STORA
     }
 
     function updateThemeUI(isDark) {
-      if (btnLight) btnLight.classList.toggle('active', !isDark);
-      if (btnDark) btnDark.classList.toggle('active', isDark);
+      // Hai kênh cho hai đối tượng đọc: class .active cho CSS (công thức button
+      // group M3 chọn theo CẢ .active và [aria-pressed="true"]), aria-pressed
+      // cho trình đọc màn hình — trước S1 nút chỉ có class, nên người dùng
+      // trình đọc không biết giao diện nào đang bật.
+      if (btnLight) {
+        btnLight.classList.toggle('active', !isDark);
+        btnLight.setAttribute('aria-pressed', String(!isDark));
+      }
+      if (btnDark) {
+        btnDark.classList.toggle('active', isDark);
+        btnDark.setAttribute('aria-pressed', String(isDark));
+      }
     }
 
     const currentDark = document.documentElement.getAttribute('data-theme') === 'dark';
