@@ -7386,8 +7386,208 @@ input[type="checkbox"]:checked {
 
 
 /* === 04b BUTTON GROUP (2.7b) === */
-/* Thay segmented cho 8 nhóm. Chọn theo CẢ .active VÀ [aria-pressed="true"].
-   Chưa có quy tắc nào: chờ lô 2.7b. */
+/* Button group Material 3 Expressive, thay dáng "segmented" cũ của 8 nhóm.
+   Ba họ vỏ (đã đọc DOM từng nhóm, con trực tiếp đều là <button> thật nên
+   `> …:first-child` / `:last-child` dùng được):
+     .filter-group        -> #month-capacity-control (2 nút),
+                             #admin-week-selector (4), nhóm "Lọc theo đăng ký
+                             ca" (3, có aria-pressed), nhóm lọc bảng CTV (1),
+                             #student-week-selector (4)
+     .view-mode-toggle    -> #admin-view-mode-toggle (2), #master-layout-toggle (2)
+     .month-selector-tabs -> #student-month-selector (2) và #lookup-month-tabs
+                             (2, do js/student.js dựng — cùng họ nên nhận chung)
+   Công thức (§3.4): vỏ pill `surface-c-high` đệm 3px; nút trong bo `sm`, nút
+   đầu/cuối bo `full` ở mép ngoài; nút CHỌN thành pill đầy `primary`.
+   Trạng thái chọn đọc CẢ `.active` VÀ `[aria-pressed="true"]` (H17 — E2E kiểm
+   `.active` ở smoke.spec.js:49 và `aria-pressed` ở :300, :357 trên cùng nhóm).
+   Ghi chú độ ưu tiên: <style> của admin.html nằm SAU <link css/style.css>, nên
+   vỏ .view-mode-toggle phải kèm selector theo id để thắng
+   `[data-theme="dark"] .view-mode-toggle` của trang; .month-selector-tabs dùng
+   `[id]` để thắng bản vá tối cùng tên ở trên. Nền/đệm/bo của
+   #student-month-selector vẫn bị style inline đè — bước S5 dọn inline đó. */
+
+/* Vỏ nhóm. flex-wrap: wrap khai báo ở đây (không chỉ ở mobile) để nhóm dài
+   xuống dòng thay vì tràn ngang — H18 cần 0 tràn ở 320…1440. */
+.filter-group,
+.view-mode-toggle,
+#admin-view-mode-toggle,
+#master-layout-toggle,
+.month-selector-tabs[id] {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 3px;
+  padding: 3px;
+  background: var(--m3-surface-c-high);
+  border: 0;
+  border-radius: var(--m3-shape-full);
+}
+
+/* Nút trong nhóm. Spring chỉ cho border-radius và flex-grow (D20). */
+.filter-group > .filter-btn,
+.view-mode-toggle > .view-mode-btn,
+.month-selector-tabs > .month-sel-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-2);
+  min-height: var(--touch-sm);
+  min-width: 0;
+  padding: 0 var(--sp-4);
+  border: 0;
+  background: transparent;
+  color: var(--m3-on-surface-variant);
+  font-family: inherit;
+  font-size: var(--m3-label-l);
+  font-weight: 700;
+  line-height: 1.2;
+  white-space: nowrap;
+  cursor: pointer;
+  border-radius: var(--m3-shape-sm);
+  box-shadow: none;
+  transition: background-color var(--m3-ease-standard),
+              color var(--m3-ease-standard),
+              border-radius var(--m3-spring-fast),
+              flex-grow var(--m3-spring-slow);
+}
+
+/* Mép ngoài của vỏ: bo `full`, mép trong bo `sm`. */
+.filter-group > .filter-btn:first-child,
+.view-mode-toggle > .view-mode-btn:first-child,
+.month-selector-tabs > .month-sel-btn:first-child {
+  border-radius: var(--m3-shape-full) var(--m3-shape-sm) var(--m3-shape-sm) var(--m3-shape-full);
+}
+
+.filter-group > .filter-btn:last-child,
+.view-mode-toggle > .view-mode-btn:last-child,
+.month-selector-tabs > .month-sel-btn:last-child {
+  border-radius: var(--m3-shape-sm) var(--m3-shape-full) var(--m3-shape-full) var(--m3-shape-sm);
+}
+
+.filter-group > .filter-btn:only-child,
+.view-mode-toggle > .view-mode-btn:only-child,
+.month-selector-tabs > .month-sel-btn:only-child {
+  border-radius: var(--m3-shape-full);
+}
+
+/* Nút CHỌN: pill đầy. Đặt SAU các quy tắc mép ngoài (cùng độ ưu tiên) để nút
+   đầu/cuối khi được chọn vẫn bo `full` cả bốn góc. */
+.filter-group > .filter-btn.active,
+.filter-group > .filter-btn[aria-pressed="true"],
+.view-mode-toggle > .view-mode-btn.active,
+.view-mode-toggle > .view-mode-btn[aria-pressed="true"],
+.month-selector-tabs > .month-sel-btn.active,
+.month-selector-tabs > .month-sel-btn[aria-pressed="true"] {
+  background: var(--m3-primary);
+  color: var(--m3-on-primary);
+  border-radius: var(--m3-shape-full);
+  box-shadow: none;
+}
+
+/* Lớp trạng thái: khai báo đầu là fallback, color-mix() chỉ để tăng cường (D19). */
+@media (hover: hover) {
+  .filter-group > .filter-btn:hover,
+  .view-mode-toggle > .view-mode-btn:hover,
+  .month-selector-tabs > .month-sel-btn:hover {
+    background: var(--m3-surface-c-highest);
+    background: color-mix(in srgb, var(--m3-on-surface) var(--m3-state-hover), var(--m3-surface-c-high));
+    color: var(--m3-on-surface);
+  }
+
+  .filter-group > .filter-btn.active:hover,
+  .filter-group > .filter-btn[aria-pressed="true"]:hover,
+  .view-mode-toggle > .view-mode-btn.active:hover,
+  .view-mode-toggle > .view-mode-btn[aria-pressed="true"]:hover,
+  .month-selector-tabs > .month-sel-btn.active:hover,
+  .month-selector-tabs > .month-sel-btn[aria-pressed="true"]:hover {
+    background: var(--m3-primary-hover);
+    background: color-mix(in srgb, var(--m3-on-primary) var(--m3-state-hover), var(--m3-primary));
+    color: var(--m3-on-primary);
+  }
+}
+
+/* Nhấn: morph bo góc về `md` (spring). Chỉ đổi hình, không đổi màu. */
+.filter-group > .filter-btn:active,
+.view-mode-toggle > .view-mode-btn:active,
+.month-selector-tabs > .month-sel-btn:active {
+  border-radius: var(--m3-shape-md);
+}
+
+.filter-group > .filter-btn:focus-visible,
+.view-mode-toggle > .view-mode-btn:focus-visible,
+.month-selector-tabs > .month-sel-btn:focus-visible {
+  outline: 3px solid var(--m3-primary);
+  outline-offset: 2px;
+}
+
+/* Trên nút đã chọn (nền primary) quầng primary vô hình: vẽ vào trong bằng
+   màu "on-primary". */
+.filter-group > .filter-btn.active:focus-visible,
+.filter-group > .filter-btn[aria-pressed="true"]:focus-visible,
+.view-mode-toggle > .view-mode-btn.active:focus-visible,
+.view-mode-toggle > .view-mode-btn[aria-pressed="true"]:focus-visible,
+.month-selector-tabs > .month-sel-btn.active:focus-visible,
+.month-selector-tabs > .month-sel-btn[aria-pressed="true"]:focus-visible {
+  outline-color: var(--m3-on-primary);
+  outline-offset: -3px;
+}
+
+/* Disabled: đổi nền/chữ, KHÔNG dùng opacity cho chữ (§3.4). */
+.filter-group > .filter-btn:disabled,
+.view-mode-toggle > .view-mode-btn:disabled,
+.month-selector-tabs > .month-sel-btn:disabled {
+  background: transparent;
+  color: var(--m3-on-surface-variant);
+  cursor: not-allowed;
+  opacity: 1;
+}
+
+/* Màn hẹp: vỏ trải hết chiều ngang, các nút cùng chia một hàng và xuống dòng
+   khi hết chỗ (đệm ngang hẹp lại để nhóm 4 tuần vừa 2 nút mỗi hàng ở 390px). */
+@media (max-width: 768px) {
+  .filter-group,
+  .view-mode-toggle,
+  #admin-view-mode-toggle,
+  #master-layout-toggle,
+  .month-selector-tabs[id] {
+    display: flex;
+    width: 100%;
+  }
+
+  .filter-group > .filter-btn,
+  .view-mode-toggle > .view-mode-btn,
+  .month-selector-tabs > .month-sel-btn {
+    flex: 1 1 auto;
+    padding: 0 var(--sp-3);
+  }
+
+  /* Nhóm chỉ có MỘT nút (bộ lọc của thanh công cụ bảng CTV) thì không nên
+     kéo dài hết hàng — trông như nút hành động chính. flex-grow: 0 là khai
+     báo dự phòng; :has() chỉ thêm phần co vỏ lại (D19). */
+  .filter-group > .filter-btn:only-child,
+  .view-mode-toggle > .view-mode-btn:only-child,
+  .month-selector-tabs > .month-sel-btn:only-child {
+    flex-grow: 0;
+  }
+
+  .filter-group:has(> .filter-btn:only-child),
+  .view-mode-toggle:has(> .view-mode-btn:only-child),
+  .month-selector-tabs[id]:has(> .month-sel-btn:only-child) {
+    width: auto;
+    align-self: flex-start;
+  }
+}
+
+/* Tôn trọng prefers-reduced-motion: bỏ cả spring của nhóm (quy tắc * ở trên
+   đã hạ transition-duration; nhắc lại ở đây cho đúng phạm vi lô, không thêm
+   !important mới). */
+@media (prefers-reduced-motion: reduce) {
+  .filter-group > .filter-btn,
+  .view-mode-toggle > .view-mode-btn,
+  .month-selector-tabs > .month-sel-btn {
+    transition: none;
+  }
+}
 /* === end 04b === */
 
 
