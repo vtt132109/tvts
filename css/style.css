@@ -10594,6 +10594,67 @@ label:not([class]):has(> input[type="radio"]) {
   }
 }
 
+/* --------------------------------------------------------------------------
+   A3 · THANH HERO DÍNH (#admin-sticky-hero-bar)
+   --------------------------------------------------------------------------
+   Lưu ý trước khi đọc: thanh này ĐANG BỊ TẮT trên trang quản trị
+   (`body.admin-page .sticky-hero-bar { display: none !important }`, dòng
+   ~528) vì mọi nút của nó đã có mặt trong cụm hero. A3 vì vậy chỉ làm hai
+   việc đo được: (1) đưa 7 style inline của hàng nút về class — trong đó có
+   `background: #059669; color: #fff` của nút Lưu Cloud, cặp màu 3,77:1 mà
+   bản audit mốc bắt lỗi ở cả hai theme; (2) đặt sẵn công thức bề mặt để khi
+   bật lại thanh thì nó đã là M3. KHÔNG thêm class `has-sticky-hero` cùng
+   `scroll-padding-top` như §A3 của kế hoạch: thanh không hiển thị thì không
+   che được phần tử đang focus, mà một `scroll-padding-top` thừa sẽ làm mọi
+   lần nhảy tới neo bị thụt oan 64px.
+   -------------------------------------------------------------------------- */
+.admin-page .sticky-hero-bar {
+  background: var(--m3-surface-c);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  border-bottom-color: transparent;
+  border-radius: 0 0 var(--m3-shape-xl-i) var(--m3-shape-xl-i);
+  box-shadow: var(--m3-elev-3);
+}
+
+.sticky-hero-btn {
+  font-weight: 700;
+}
+
+/* --- Hai nút "màu riêng" dùng chung giữa thanh hero và cụm hero (A4) ------
+   Trước: cả hai tô nền đặc viết cứng ở style inline (#059669 + #fff = 3,77:1,
+   và #f0fdf4/#166534 chỉ tồn tại ở chế độ sáng). Sau: cặp container/on-
+   container của M3 — đạt AA ở cả hai theme và tự đổi theo token. */
+.btn.btn-cloud-save {
+  background: var(--m3-success-container);
+  color: var(--m3-on-success-container);
+  border: 1px solid transparent;
+  font-weight: 700;
+  box-shadow: none;
+}
+
+.btn.btn-cloud-save:hover {
+  background: var(--m3-success-container);
+  background: color-mix(in srgb, var(--m3-on-success-container) var(--m3-state-hover), var(--m3-success-container));
+  color: var(--m3-on-success-container);
+  box-shadow: none;
+}
+
+.btn.btn-import-form {
+  background: var(--m3-secondary-container);
+  color: var(--m3-on-secondary-container);
+  border: 1px solid transparent;
+  font-weight: 700;
+  box-shadow: none;
+}
+
+.btn.btn-import-form:hover {
+  background: var(--m3-secondary-container);
+  background: color-mix(in srgb, var(--m3-on-secondary-container) var(--m3-state-hover), var(--m3-secondary-container));
+  color: var(--m3-on-secondary-container);
+  box-shadow: none;
+}
+
 /* === end GĐ4 === */
 
 

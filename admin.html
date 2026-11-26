@@ -381,26 +381,26 @@
     </div>
 
     <div class="sticky-hero-actions">
-      <button type="button" class="btn btn-success btn-sm" id="btn-sticky-save-cloud" onclick="window.adminForceSyncCloud && window.adminForceSyncCloud()" style="font-weight: 800; background: #059669; color: #fff; border-color: #059669; box-shadow: 0 2px 8px rgba(5,150,105,0.35);" title="Lưu toàn bộ thay đổi hiện tại và đẩy lên Cloud ngay (cần đăng nhập Google cán bộ)">
+      <button type="button" class="btn btn-success btn-sm btn--tonal btn-cloud-save" id="btn-sticky-save-cloud" onclick="window.adminForceSyncCloud && window.adminForceSyncCloud()" title="Lưu toàn bộ thay đổi hiện tại và đẩy lên Cloud ngay (cần đăng nhập Google cán bộ)">
         <span id="btn-sticky-save-cloud-label">☁️ Lưu &amp; Đẩy Cloud</span>
       </button>
-      <button type="button" class="btn btn-primary btn-sm" id="btn-sticky-auto-schedule" style="font-weight: 700; box-shadow: 0 2px 8px var(--primary-glow);">
+      <button type="button" class="btn btn-primary btn-sm" id="btn-sticky-auto-schedule">
         <span>⚡ Xếp Ca Nhanh</span>
       </button>
-      <button type="button" class="btn btn-secondary btn-sm" id="btn-sticky-swap-mgmt" onclick="window.adminOpenSwapModal && window.adminOpenSwapModal()" style="font-weight: 700;" title="Quản lý đề xuất đổi ca">
+      <button type="button" class="btn btn-secondary btn-sm sticky-hero-btn" id="btn-sticky-swap-mgmt" aria-haspopup="dialog" onclick="window.adminOpenSwapModal && window.adminOpenSwapModal()" title="Quản lý đề xuất đổi ca">
         <span>🔄 Đổi Ca</span>
         <span class="swap-badge-count" id="badge-sticky-swap-count" style="display: none;">0</span>
       </button>
-      <button type="button" class="btn btn-secondary btn-sm" id="btn-sticky-backup-center" onclick="window.adminOpenBackupModal && window.adminOpenBackupModal()" style="font-weight: 700;" title="Trung tâm sao lưu dữ liệu">
+      <button type="button" class="btn btn-secondary btn-sm sticky-hero-btn" id="btn-sticky-backup-center" aria-haspopup="dialog" onclick="window.adminOpenBackupModal && window.adminOpenBackupModal()" title="Trung tâm sao lưu dữ liệu">
         <span>💾 Sao Lưu</span>
       </button>
-      <button type="button" class="btn btn-secondary btn-sm" id="btn-sticky-import-form" onclick="window.adminOpenFormImport && window.adminOpenFormImport()" style="font-weight: 700; background: #f0fdf4; color: #166534; border-color: #bbf7d0;" title="Nhập file CSV phản hồi Google Form cho tháng đang mở">
+      <button type="button" class="btn btn-secondary btn-sm btn--tonal btn-import-form sticky-hero-btn" id="btn-sticky-import-form" aria-haspopup="dialog" onclick="window.adminOpenFormImport && window.adminOpenFormImport()" title="Nhập file CSV phản hồi Google Form cho tháng đang mở">
         <span>📥 Nhập Google Form</span>
       </button>
-      <button type="button" class="btn btn-secondary btn-sm" id="btn-sticky-quick-copy" style="font-weight: 700;" title="Sao chép nhanh sang Google Sheets">
+      <button type="button" class="btn btn-secondary btn-sm sticky-hero-btn" id="btn-sticky-quick-copy" title="Sao chép nhanh sang Google Sheets">
         <span>📋 Copy Google Sheets</span>
       </button>
-      <button type="button" class="btn btn-secondary btn-sm" id="btn-sticky-open-excel" style="font-weight: 700;" title="Mở bảng tính Excel UTE">
+      <button type="button" class="btn btn-secondary btn-sm sticky-hero-btn" id="btn-sticky-open-excel" aria-haspopup="dialog" title="Mở bảng tính Excel UTE">
         <span>📊 Xuất Excel</span>
       </button>
     </div>

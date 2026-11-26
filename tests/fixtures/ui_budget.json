@@ -3,7 +3,7 @@
   "inlineStyleAttributes": {
     "_regex": "/style=\"/g",
     "max": {
-      "admin.html": 376,
+      "admin.html": 369,
       "index.html": 81,
       "js/admin.js": 272,
       "js/student.js": 36
