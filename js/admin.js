@@ -10307,6 +10307,29 @@ window.dispatchEvent(new CustomEvent('ts:data-changed', { detail: { keys: [STORA
       <span>${escapeHtml(String(message))}</span>
     `;
 
+    // A12: nút đóng thật, đối xứng với js/student.js (S6). Chèn TRƯỚC
+    // toastContainer.appendChild, vì regression_guard 8.1c chỉ đọc đoạn mã từ
+    // `function showToast(` tới dòng appendChild — và vì cảnh báo xin 9 giây
+    // không nên ép người dùng chờ hết thời lượng mới dọn được.
+    // Nút được THÊM VÀO, không thay chữ của thông điệp: smoke.spec.js đọc
+    // textContent của #toast-container. Chữ ký hàm không đổi.
+    let hideTimer = null;
+    const dismiss = () => {
+      if (hideTimer) clearTimeout(hideTimer);
+      hideTimer = null;
+      toast.style.transition = 'opacity 0.3s ease, transform 0.3s ease';
+      toast.style.opacity = '0';
+      toast.style.transform = 'translateX(100%)';
+      setTimeout(() => toast.remove(), 300);
+    };
+    const closeBtn = document.createElement('button');
+    closeBtn.type = 'button';
+    closeBtn.className = 'btn btn-sm toast-close';
+    closeBtn.setAttribute('aria-label', 'Đóng thông báo');
+    closeBtn.textContent = '✕';
+    closeBtn.addEventListener('click', dismiss);
+    toast.appendChild(closeBtn);
+
     elements.toastContainer.appendChild(toast);
 
     // Thời gian hiển thị: trước đây tham số thứ 3 của showToast bị BỎ QUA hoàn
@@ -10314,12 +10337,7 @@ window.dispatchEvent(new CustomEvent('ts:data-changed', { detail: { keys: [STORA
     // 9 giây lại biến mất sau 3.2 giây — người dùng không kịp đọc.
     const lifetime = Number(duration) > 0 ? Number(duration) : 3200;
 
-    setTimeout(() => {
-      toast.style.transition = 'opacity 0.3s ease, transform 0.3s ease';
-      toast.style.opacity = '0';
-      toast.style.transform = 'translateX(100%)';
-      setTimeout(() => toast.remove(), 300);
-    }, lifetime);
+    hideTimer = setTimeout(dismiss, lifetime);
   }
 
   /**

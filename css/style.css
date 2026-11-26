@@ -11606,9 +11606,8 @@ label:not([class]):has(> input[type="radio"]) {
    Nền nghịch đảo, bo và ô ký hiệu đã có ở 2.7h; `.toast .btn` ở đó đã đặt sẵn
    màu chữ và chiều cao cho nút này. Phần dưới chỉ bỏ vẻ "nút viền" mà `.btn`
    mang theo và thêm lớp trạng thái.
-   Tương thích ngược: js/admin.js dựng toast KHÔNG có nút đóng (việc của A12),
-   và mọi quy tắc dưới đây đều nằm sau `.toast-close`, nên toast của trang quản
-   trị không bị chạm tới.
+   A12 đã nhân bản nút này sang js/admin.js (cùng class, cùng aria-label,
+   không đổi chữ ký showToast), nên từ đây hai trang dùng CHUNG khối này.
    -------------------------------------------------------------------------- */
 .toast-close {
   flex: none;
@@ -15609,3 +15608,127 @@ input.admin-checkbox:focus-visible::before,
   }
 }
 
+
+/* ==========================================================================
+   10  PRINT — A12: BẢN IN TRANG QUẢN TRỊ (LUÔN SÁNG)
+   --------------------------------------------------------------------------
+   Giữ nguyên hai thứ đã đạt từ bước 1.2 và A5, KHÔNG viết lại ở đây:
+     • thẻ Người trực 1/2/3 cùng nền, cùng viền, cùng màu chữ (khối 08);
+     • nhãn `.member-role-tag` ("Người trực 1/2") bị ẩn (khối 08).
+
+   Việc của A12:
+     1. `is-warning` / `is-empty` KHÔNG được in bằng NỀN. Trên giấy đen trắng
+        hai container cảnh báo ra hai mức xám gần nhau, còn khi người dùng tắt
+        "Đồ hoạ nền" thì mất hẳn — trạng thái biến mất im lặng. Ô in trắng,
+        viền đen, và trạng thái đọc được bằng CHỮ: `.shift-status-pill` đã có
+        đúng chuỗi trong DOM ("Thiếu 1 bạn", "Thiếu người trực chính", "Trống",
+        "✓ Đủ 2 bạn" — js/admin.js), nên chỉ cần bỏ vẻ pill tô màu và in nó ra
+        như chữ thường có viền.
+     2. Lịch tuần in khổ A4 NGANG qua trang có tên `schedule`.
+     3. Toàn cảnh tháng ngắt trang theo tuần.
+     4. Ẩn mọi chrome mới của GĐ4 / GĐ4b.
+   ========================================================================== */
+@media print {
+  @page schedule {
+    size: A4 landscape;
+    margin: 12mm;
+  }
+
+  /* Lịch tuần và toàn cảnh tháng là thứ duy nhất cần khổ ngang.
+     PHẢI bó trong `.admin-page`: index.html cũng có một `.timetable-card`
+     (lịch trực chung của sinh viên). Không bó thì bản in thẻ cá nhân sinh ra
+     THÊM một trang A4 ngang trắng — đã thấy trong PDF khi thử lần đầu.
+
+     `.print-header-banner` phải mang CÙNG tên trang, nếu không nó ở lại trang
+     A4 DỌC số 1 một mình còn lịch nhảy sang trang 2: tiêu đề rời khỏi bảng mà
+     nó đang giới thiệu. */
+  .admin-page .print-header-banner,
+  .admin-page .timetable-card,
+  .admin-page #admin-master-month-container {
+    page: schedule;
+  }
+
+  /* Liên kết "bỏ qua tới nội dung" chỉ có nghĩa với bàn phím, không có nghĩa
+     trên giấy — và nó cao 50px nên tự mình đẩy ra một trang. */
+  .skip-link {
+    display: none !important;
+  }
+
+  /* --- 1. Ô lịch: trạng thái in bằng CHỮ, không bằng nền ---------------- */
+  .admin-page .shift-duty-slot,
+  .admin-page .shift-duty-slot.is-full,
+  .admin-page .shift-duty-slot.is-warning,
+  .admin-page .shift-duty-slot.is-empty,
+  .admin-page .shift-duty-slot:has(.shift-status-pill.warning),
+  .admin-page .shift-duty-slot:has(.shift-status-pill.empty),
+  .shift-duty-slot,
+  .shift-duty-slot.is-full,
+  .shift-duty-slot.is-warning,
+  .shift-duty-slot.is-empty {
+    background: #ffffff !important;
+    border: 1px solid #000000 !important;
+    border-left-color: #000000 !important;
+    box-shadow: none !important;
+  }
+
+  /* Pill trạng thái in ra như một mẩu chữ có viền: giữ nguyên chuỗi, bỏ nền. */
+  .shift-status-pill,
+  .shift-status-pill.full,
+  .shift-status-pill.warning,
+  .shift-status-pill.empty,
+  .master-week-badge,
+  .master-week-badge.is-full,
+  .master-week-badge.is-warning {
+    display: inline !important;
+    padding: 0 !important;
+    background: transparent !important;
+    color: #000000 !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    font-weight: 700 !important;
+    text-transform: none !important;
+  }
+
+  /* --- 2. Ô lịch và bảng: kẻ đủ ranh giới trên giấy --------------------- */
+  .grid-cell,
+  .grid-header,
+  .timetable-grid .grid-cell,
+  #admin-timetable-grid .grid-cell,
+  .master-week-section,
+  .period-cell,
+  table th,
+  table td {
+    border-color: #000000 !important;
+    background: #ffffff !important;
+    color: #000000 !important;
+  }
+
+  /* --- 3. Toàn cảnh tháng: mỗi tuần một trang -------------------------- */
+  .master-week-section {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .master-week-section + .master-week-section {
+    break-before: page;
+    page-break-before: always;
+  }
+
+  /* --- 4. Chrome mới của GĐ4 / GĐ4b không in --------------------------- */
+  .header-subnav,
+  .header-tools,
+  .danger-zone,
+  .danger-zone > summary,
+  #admin-sticky-hero-bar,
+  .sticky-hero-bar,
+  .master-month-nav-bar,
+  .admin-build-slot,
+  .admin-build-tag,
+  .modal-footer--split,
+  .modal-footer-group,
+  .table-toolbar,
+  .icon-sprite,
+  #toast-container {
+    display: none !important;
+  }
+}
