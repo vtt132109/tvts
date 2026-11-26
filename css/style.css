@@ -10923,8 +10923,11 @@ label:not([class]):has(> input[type="radio"]) {
    (44px, yêu cầu của KC5) khỏi KÍCH THƯỚC NHÌN THẤY (20px, đúng M3): padding
    trên input dạng checkbox/radio bị Chromium bỏ qua, còn transform không đổi
    hộp bố cục nên script audit vẫn đo 20px.
-   Ô vuông / vòng tròn vẽ ở ::before, dấu tích và chấm giữa ở ::after. */
-.admin-checkbox,
+   Ô vuông / vòng tròn vẽ ở ::before, dấu tích và chấm giữa ở ::after.
+   Selector phải viết `input.admin-checkbox` (0,1,1) chứ không phải
+   `.admin-checkbox` (0,1,0): lô 2.7f có `input[type="checkbox"]` ở hạng
+   (0,1,1) đặt 24px, và một selector thấp hạng hơn thì thua dù đứng sau. */
+input.admin-checkbox,
 .mode-radio-card input[type="radio"] {
   appearance: none;
   -webkit-appearance: none;
@@ -10941,7 +10944,7 @@ label:not([class]):has(> input[type="radio"]) {
   place-content: center;
 }
 
-.admin-checkbox::before,
+input.admin-checkbox::before,
 .mode-radio-card input[type="radio"]::before {
   content: "";
   display: block;
@@ -10956,13 +10959,13 @@ label:not([class]):has(> input[type="radio"]) {
   border-radius: 50%;
 }
 
-.admin-checkbox:checked::before,
+input.admin-checkbox:checked::before,
 .mode-radio-card input[type="radio"]:checked::before {
   background: var(--m3-primary);
   border-color: var(--m3-primary);
 }
 
-.admin-checkbox::after,
+input.admin-checkbox::after,
 .mode-radio-card input[type="radio"]::after {
   content: "";
   position: absolute;
@@ -10976,7 +10979,7 @@ label:not([class]):has(> input[type="radio"]) {
   opacity: 0;
 }
 
-.admin-checkbox::after {
+input.admin-checkbox::after {
   width: 11px;
   height: 6px;
   margin: -5px 0 0 -6px;
@@ -10988,12 +10991,12 @@ label:not([class]):has(> input[type="radio"]) {
   transform: rotate(-45deg);
 }
 
-.admin-checkbox:checked::after,
+input.admin-checkbox:checked::after,
 .mode-radio-card input[type="radio"]:checked::after {
   opacity: 1;
 }
 
-.admin-checkbox:focus-visible::before,
+input.admin-checkbox:focus-visible::before,
 .mode-radio-card input[type="radio"]:focus-visible::before {
   outline: 3px solid var(--m3-primary);
   outline-offset: 2px;
