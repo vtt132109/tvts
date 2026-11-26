@@ -402,3 +402,57 @@ test('sinh viên: lịch đã công bố không để lộ vai trò trong DOM (1
   const bodyText = (await page.locator('body').innerText()).toLowerCase();
   expect(bodyText.includes('tập sự'), 'Trang sinh viên không được hiện chữ "tập sự"').toBe(false);
 });
+
+// ---------------------------------------------------------------------------
+// (f) BƯỚC A2 — APP BAR HAI TẦNG CỦA TRANG QUẢN TRỊ
+// ---------------------------------------------------------------------------
+/**
+ * Trước A2, tám nút và ba tab nằm chung một `.header-actions`: ở 390px khối đó
+ * cao 397px (nửa màn hình) và không có dấu hiệu nào phân biệt tab thật với nút
+ * mở hộp thoại. D10 chốt BA HÀNG, KHÔNG DÍNH, tổng ≤ 170px; test để mức 180px
+ * làm biên an toàn cho khác biệt font giữa các máy.
+ */
+test('admin 390px: app bar ba hàng, không dính, mọi nút header ≥ 44px', async ({ browser }) => {
+  const context = await browser.newContext({
+    viewport: { width: 390, height: 844 },
+    hasTouch: true
+  });
+  const page = await context.newPage();
+  try {
+    await blockExternalRequests(page);
+    await seed(page, { local: fixtures.adminLocal, session: fixtures.adminSession });
+    await page.goto('/admin.html');
+    await expect(page.locator('#admin-dashboard-container')).toBeVisible();
+    await page.waitForTimeout(400);
+
+    const header = await page.evaluate(() => {
+      const el = document.querySelector('header.app-header');
+      return {
+        height: Math.round(el.getBoundingClientRect().height),
+        position: getComputedStyle(el).position,
+        rows: el.querySelectorAll(':scope > *').length
+      };
+    });
+    expect(header.height, 'App bar quản trị ở 390px phải ≤ 180px').toBeLessThanOrEqual(180);
+    expect(header.position, 'D10: app bar quản trị không dính trên điện thoại').toBe('relative');
+    expect(header.rows, 'App bar gồm đúng hai vỏ: .header-container và .header-subnav').toBe(2);
+
+    // Tám điểm chạm của header: 2 nút theme, 1 đăng xuất, 5 nút công cụ.
+    const small = await page.evaluate(() => {
+      const sel = '.theme-pill-btn, #btn-admin-logout, .header-tool-btn';
+      return [...document.querySelectorAll(sel)]
+        .map(el => ({ id: el.id, r: el.getBoundingClientRect() }))
+        .filter(x => x.r.width < 44 || x.r.height < 44)
+        .map(x => `${x.id || '(không id)'} ${Math.round(x.r.width)}×${Math.round(x.r.height)}`);
+    });
+    expect(small, `Điểm chạm header nhỏ hơn 44px: ${small.join(', ')}`).toEqual([]);
+
+    // Năm nút công cụ phải tự khai báo là nút mở hộp thoại.
+    const haspopup = await page.locator('.header-tools [aria-haspopup="dialog"]').count();
+    expect(haspopup, 'Năm nút công cụ phải có aria-haspopup="dialog"').toBe(5);
+
+    await noHorizontalOverflow(page, 'admin 390px app bar');
+  } finally {
+    await context.close();
+  }
+});

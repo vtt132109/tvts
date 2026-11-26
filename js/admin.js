@@ -1230,16 +1230,21 @@
       elements.adminUserAvatar.textContent = initial;
     }
 
-    // Nhãn phiên bản nhỏ: giúp phát hiện trình duyệt còn chạy bundle cũ.
+    // Nhãn phiên bản: giúp phát hiện trình duyệt còn chạy bundle cũ.
+    // Bước A2 dời nhãn khỏi thanh hồ sơ ở header sang chân hộp thoại Nhật Ký
+    // (D12, chữ "Phiên bản giao diện: …"): ở header nó là chữ 10px — lỗi
+    // "chữ < 12px" duy nhất của trang trong bản audit mốc — và chen thêm một
+    // mẩu chữ vào đúng chỗ hẹp nhất của app bar trên điện thoại.
+    // Trình bày đi qua class .admin-build-tag thay cho style.cssText.
     try {
-      const profile = elements.adminUserName && elements.adminUserName.parentElement;
-      if (profile && !document.getElementById('admin-build-tag')) {
+      const slot = document.getElementById('admin-build-slot');
+      if (slot && !document.getElementById('admin-build-tag')) {
         const tag = document.createElement('span');
         tag.id = 'admin-build-tag';
+        tag.className = 'admin-build-tag';
         tag.title = 'Phiên bản giao diện đang chạy (token ?v= của js/admin.js)';
-        tag.textContent = `build ${ADMIN_BUILD}`;
-        tag.style.cssText = 'font-size:10px;opacity:.55;margin-left:6px;font-weight:600;letter-spacing:.02em;';
-        profile.appendChild(tag);
+        tag.textContent = `Phiên bản giao diện: ${ADMIN_BUILD}`;
+        slot.appendChild(tag);
       }
     } catch (e) { /* chỉ là nhãn phụ */ }
   }
@@ -5724,8 +5729,17 @@ window.adminDeleteStudent = async function(studentId) {
     }
 
     function updateThemeUI(isDark) {
-      if (btnLight) btnLight.classList.toggle('active', !isDark);
-      if (btnDark) btnDark.classList.toggle('active', isDark);
+      // `aria-pressed` đi kèm class `active` (§3.5): công thức button group của
+      // lô 2.7b chọn theo CẢ HAI, và trình đọc màn hình chỉ nghe được thuộc
+      // tính này — class không nói lên trạng thái bật/tắt.
+      if (btnLight) {
+        btnLight.classList.toggle('active', !isDark);
+        btnLight.setAttribute('aria-pressed', String(!isDark));
+      }
+      if (btnDark) {
+        btnDark.classList.toggle('active', isDark);
+        btnDark.setAttribute('aria-pressed', String(isDark));
+      }
     }
 
     const currentDark = document.documentElement.getAttribute('data-theme') === 'dark';

@@ -10297,6 +10297,303 @@ label:not([class]):has(> input[type="radio"]) {
   }
 }
 
+/* --------------------------------------------------------------------------
+   A2 · APP BAR HAI TẦNG
+   --------------------------------------------------------------------------
+   Trạng thái trước: `.header-actions` chứa 3 tab thật + bộ chuyển theme +
+   5 nút mở hộp thoại + thanh hồ sơ, tất cả cùng dáng `.btn-secondary.btn-sm`
+   — ở 390px khối này cao 397px, tức nửa màn hình, và không có cách nào nhìn
+   ra tab khác nút. Khối <style> nội trang (nạp SAU stylesheet) còn ghi đè nút
+   theme và nút đóng hộp thoại bằng 24 mã hex, nên lô 2.7a/2.7b không với tới.
+   Sau A2:
+     - Tầng 1 (`.header-container`): thương hiệu · bộ chuyển theme · hồ sơ.
+     - Tầng 2 (`.header-subnav`, markup mới): pill tab bên trái, 5 nút công cụ
+       dạng `btn--text` bên phải, mỗi nút `aria-haspopup="dialog"`.
+     - 1024–1279px: nút công cụ chỉ còn biểu tượng, nhãn vào `.sr-only`.
+     - ≤768px: ba hàng, KHÔNG dính (D10), tổng ≤ 170px.
+   Khối <style> nội trang đã bị xoá hẳn ở bước này; bản token của
+   `.theme-switch-pill` / `.view-mode-*` / `.modal-close-btn` vốn đã có sẵn
+   trong file (dòng ~2833, ~2971 và lô 2.7a) nên không cần chép lại, chỉ cần
+   nâng điểm chạm lên 44px ở đây.
+   -------------------------------------------------------------------------- */
+.admin-page .app-header {
+  background: var(--m3-surface-c-low);
+  border-bottom: 1px solid var(--m3-outline-variant);
+}
+
+.admin-page .header-container {
+  padding: var(--sp-3) var(--sp-6);
+  gap: var(--sp-4);
+}
+
+.admin-page .brand-icon {
+  background: var(--m3-primary);
+  background-image: none;
+  border-radius: 22px 8px 22px 8px;
+  color: var(--m3-on-primary);
+}
+
+.admin-page .brand-text h1 {
+  font-size: var(--m3-title-l);
+  line-height: 1.3;
+}
+
+/* --- Tầng 2 ------------------------------------------------------------- */
+.header-subnav {
+  max-width: 1400px;
+  margin: 0 auto;
+  padding: 0 var(--sp-6) var(--sp-3);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-4);
+  flex-wrap: wrap;
+}
+
+.header-tools {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.header-tool-btn {
+  position: relative;
+  gap: var(--sp-2);
+  font-weight: 700;
+}
+
+.header-tool-ico {
+  font-variant-emoji: text;
+  line-height: 1;
+}
+
+/* 1024–1279px: app bar hết chỗ cho 5 nhãn, giữ lại biểu tượng + tooltip.
+   Nhãn đi vào .sr-only (clip) chứ KHÔNG display:none — bài học QA 1. */
+@media (min-width: 1024px) and (max-width: 1279.98px) {
+  .header-tool-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    clip-path: inset(50%);
+    white-space: nowrap;
+    border: 0;
+  }
+
+  .header-tool-btn {
+    width: var(--touch-sm);
+    min-width: var(--touch-sm);
+    padding: 0;
+    justify-content: center;
+  }
+}
+
+/* --- Bộ chuyển theme: điểm chạm 44px (bản audit mốc đo 77×26 và 66×26) ---
+   Neo vào `.admin-page`: `.theme-switch-pill` dùng chung với cổng sinh viên,
+   mà phần đó thuộc bước S1 của GĐ3 — hai phiên không được đụng vào bề mặt
+   của nhau. */
+.admin-page .theme-switch-pill {
+  padding: var(--sp-1);
+  gap: var(--sp-1);
+  border-color: transparent;
+}
+
+.admin-page .theme-pill-btn {
+  min-height: var(--touch-sm);
+  padding: 0 var(--sp-3);
+  font-size: var(--m3-body-m);
+}
+
+/* --- Thanh hồ sơ: avatar tertiary-container, nút đăng xuất 44px ---------- */
+.admin-user-profile {
+  border-color: transparent;
+  padding: var(--sp-1) var(--sp-1) var(--sp-1) var(--sp-3);
+  gap: var(--sp-2);
+}
+
+.admin-user-avatar {
+  width: 32px;
+  height: 32px;
+  background: var(--m3-tertiary-container);
+  color: var(--m3-on-tertiary-container);
+  font-size: var(--m3-body-m);
+}
+
+.admin-user-name {
+  font-size: var(--m3-body-m);
+}
+
+.btn-admin-logout {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1);
+  min-height: var(--touch-sm);
+  padding: 0 var(--sp-3);
+  background: var(--m3-error-container);
+  color: var(--m3-on-error-container);
+  border-color: transparent;
+  font-size: var(--m3-body-m);
+}
+
+.btn-admin-logout:hover {
+  background: var(--m3-error);
+  color: var(--m3-on-error);
+}
+
+/* Nhãn phiên bản giao diện ở chân hộp thoại Nhật Ký (dời từ header, D12). */
+.admin-build-slot {
+  margin-right: auto;
+  font-size: var(--m3-body-s);
+}
+
+.admin-build-tag {
+  color: var(--m3-on-surface-variant);
+  font-size: var(--m3-body-s);
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.modal-footer--split {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+}
+
+.modal-footer-group {
+  display: flex;
+  gap: var(--sp-2);
+  flex-wrap: wrap;
+}
+
+/* --- ≤768px: ba hàng, không dính (D10) ---------------------------------- */
+@media (max-width: 768px) {
+  /* Ngân sách chiều cao của D10 (≤170px cho cả ba hàng) rất chặt: hàng 1 là
+     44px điểm chạm + đệm vỏ pill, hàng 2 là tab 48px, hàng 3 là nút công cụ
+     44px. Vì thế đệm dọc của ba vỏ bị bóp xuống 2–4px. Đo được: 58 + 52 + 44
+     + hai khe 4px = 162px. */
+  .admin-page .header-container {
+    padding: var(--sp-1) var(--sp-4);
+    gap: var(--sp-2);
+    flex-wrap: nowrap;
+  }
+
+  .admin-page .theme-switch-pill,
+  .admin-page .nav-tabs {
+    padding: 2px;
+  }
+
+  /* `flex-wrap: nowrap` ở hàng 1 chỉ an toàn khi MỌI track co được: thiếu
+     `min-width: 0` thì tiêu đề dài "Bảng Điều Hành Quản Trị (Admin)" đẩy cả
+     trang tràn ngang ở 320/390px (bài học QA 5). */
+  .admin-page .brand {
+    min-width: 0;
+    gap: var(--sp-2);
+  }
+
+  .admin-page .brand-text {
+    min-width: 0;
+  }
+
+  .admin-page .brand-icon {
+    width: 36px;
+    height: 36px;
+    flex: none;
+  }
+
+  .admin-page .brand-text h1 {
+    font-size: var(--m3-title-m);
+    display: block;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .admin-page .header-actions {
+    flex: none;
+  }
+
+  /* Hàng 1 chỉ còn thương hiệu + theme; phụ đề và tên cán bộ bỏ đi để giữ
+     tổng chiều cao ba hàng dưới 170px. */
+  .admin-page .brand-text p,
+  .admin-page .admin-user-name {
+    display: none;
+  }
+
+  /* Khối ≤480px cũ (dòng ~3800) xếp .header-actions thành CỘT và cho mỗi con
+     `width: 100%`: ở admin điều đó biến tầng 1 thành hai hàng nữa (tổng 4
+     hàng). D10 chốt đúng ba hàng, nên trả lại hàng ngang ở đây. */
+  .admin-page .header-actions {
+    flex-direction: row;
+    align-items: center;
+    gap: var(--sp-2);
+    flex-wrap: nowrap;
+  }
+
+  .admin-page .header-actions > * {
+    width: auto;
+  }
+
+  .admin-page .theme-pill-label,
+  .logout-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    clip-path: inset(50%);
+    white-space: nowrap;
+    border: 0;
+  }
+
+  .admin-page .theme-pill-btn,
+  .btn-admin-logout {
+    min-width: var(--touch-sm);
+    padding: 0 var(--sp-2);
+    justify-content: center;
+  }
+
+  /* Hàng 2 (tab) và hàng 3 (công cụ) cuộn ngang riêng, không xuống dòng.
+     `flex-wrap: nowrap` là BẮT BUỘC: một flex container dạng cột mà còn
+     `wrap` thì mỗi dòng tự lấy bề rộng theo con rộng nhất, nên hàng công cụ
+     giãn ra 774px và kéo cả trang tràn ngang ở 320/390px (đo bằng
+     tests/e2e/ui.spec.js:91). */
+  .header-subnav {
+    padding: 0 var(--sp-4) var(--sp-1);
+    flex-direction: column;
+    flex-wrap: nowrap;
+    align-items: stretch;
+    gap: var(--sp-1);
+  }
+
+  .header-tools {
+    width: 100%;
+    min-width: 0;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    position: relative;
+  }
+
+  .header-tools::-webkit-scrollbar {
+    display: none;
+  }
+
+  .header-tool-btn {
+    flex: none;
+    scroll-snap-align: start;
+  }
+}
+
 /* === end GĐ4 === */
 
 
