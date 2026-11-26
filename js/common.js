@@ -57,8 +57,31 @@
     return `Còn ${hours} giờ ${mins} phút`;
   }
 
+  /**
+   * Markup một icon trong sprite SVG dùng chung (bước 2.8).
+   * Sprite nằm ngay sau skip link của index.html / admin.html, mọi symbol có
+   * id dạng `i-<tên>`. Icon luôn `aria-hidden` — nó chỉ đi kèm chữ nhìn thấy
+   * hoặc nhãn `.sr-only`, không bao giờ là nguồn thông tin duy nhất.
+   *
+   * Tên được lọc về [a-z0-9-] trước khi ghép chuỗi: template gọi hàm này nằm
+   * trong `innerHTML`, nên một tên bẩn (hoặc đến từ dữ liệu) không được phép
+   * thoát ra khỏi thuộc tính href.
+   *
+   * @param {string} name tên symbol, không có tiền tố `i-` (ví dụ 'calendar')
+   * @returns {string} chuỗi HTML, hoặc '' nếu tên rỗng/không hợp lệ
+   */
+  function icon(name) {
+    const safeName = String(name == null ? '' : name)
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9-]/g, '');
+    if (!safeName) return '';
+    return `<svg class="icon" aria-hidden="true" focusable="false"><use href="#i-${safeName}"/></svg>`;
+  }
+
   window.CommonUtils = {
     formatVNDateTime,
-    getRemainingText
+    getRemainingText,
+    icon
   };
 })();

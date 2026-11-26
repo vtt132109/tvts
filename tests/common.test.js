@@ -25,6 +25,7 @@ const adminSrc = fs.readFileSync(path.resolve(__dirname, '../js/admin.js'), 'utf
 const studentSrc = fs.readFileSync(path.resolve(__dirname, '../js/student.js'), 'utf8');
 const adminHtml = fs.readFileSync(path.resolve(__dirname, '../admin.html'), 'utf8');
 const indexHtml = fs.readFileSync(path.resolve(__dirname, '../index.html'), 'utf8');
+const styleCss = fs.readFileSync(path.resolve(__dirname, '../css/style.css'), 'utf8');
 
 // 2. Test runner ------------------------------------------------------------
 let passedTests = 0;
@@ -214,6 +215,126 @@ runTest('Cache-busting: mọi script VÀ stylesheet nội bộ trong 2 trang dù
   assert.strictEqual(indexTokens.size, 1, 'index.html dùng lẫn nhiều token: ' + [...indexTokens].join(', '));
   assert.deepStrictEqual([...adminTokens], [...indexTokens],
     'Hai trang phải dùng cùng token để tránh cache lệch phiên bản');
+});
+
+// ============================================================================
+// GROUP 5: HẠ TẦNG ICON (bước 2.8)
+// ============================================================================
+/** Lấy nguyên văn khối sprite `<svg class="icon-sprite">…</svg>` của một trang. */
+function extractSprite(html) {
+  const match = /<svg class="icon-sprite"[\s\S]*?<\/svg>/.exec(html);
+  return match ? match[0] : null;
+}
+
+runTest('Sprite icon: hai trang có sprite và GIỐNG HỆT NHAU từng byte', () => {
+  const indexSprite = extractSprite(indexHtml);
+  const adminSprite = extractSprite(adminHtml);
+
+  assert.ok(indexSprite, 'index.html phải có sprite <svg class="icon-sprite">');
+  assert.ok(adminSprite, 'admin.html phải có sprite <svg class="icon-sprite">');
+  // So từng byte: sprite lệch nhau nghĩa là một trang thiếu symbol, và
+  // <use href="#i-…"> ở trang đó im lặng không vẽ gì — không lỗi, không log.
+  assert.strictEqual(indexSprite, adminSprite,
+    'Sprite của index.html và admin.html phải giống hệt nhau (sửa thì sửa cả hai)');
+  assert.strictEqual(
+    (indexHtml.match(/<svg class="icon-sprite"/g) || []).length, 1,
+    'index.html chỉ được có đúng một sprite');
+  assert.strictEqual(
+    (adminHtml.match(/<svg class="icon-sprite"/g) || []).length, 1,
+    'admin.html chỉ được có đúng một sprite');
+});
+
+runTest('Sprite icon: nằm ngay sau skip link, bị ẩn, không chứa <div>', () => {
+  [{ name: 'index.html', html: indexHtml }, { name: 'admin.html', html: adminHtml }].forEach(page => {
+    const skipEnd = page.html.indexOf('</a>', page.html.indexOf('class="skip-link"'));
+    const spriteAt = page.html.indexOf('<svg class="icon-sprite"');
+    assert.ok(skipEnd > 0, `${page.name}: phải có skip link`);
+    assert.ok(spriteAt > skipEnd, `${page.name}: sprite phải nằm SAU skip link`);
+
+    // Giữa skip link và sprite chỉ được có khoảng trắng và comment — sprite là
+    // phần tử đầu tiên của <body> sau skip link (yêu cầu §3.9 của kế hoạch).
+    const between = page.html.slice(skipEnd + 4, spriteAt).replace(/<!--[\s\S]*?-->/g, '').trim();
+    assert.strictEqual(between, '',
+      `${page.name}: giữa skip link và sprite chỉ được có comment/khoảng trắng, đang có: ${between.slice(0, 60)}`);
+
+    const sprite = extractSprite(page.html);
+    assert.ok(/aria-hidden="true"/.test(sprite), `${page.name}: sprite phải có aria-hidden="true"`);
+    assert.ok(/focusable="false"/.test(sprite), `${page.name}: sprite phải có focusable="false"`);
+    // clean_code.js cân bằng <div>; một <div> lọt vào sprite sẽ phá cân bằng đó.
+    assert.ok(!/<\/?div\b/i.test(sprite), `${page.name}: sprite không được chứa <div>`);
+  });
+});
+
+runTest('Sprite icon: mọi symbol có id tiền tố i-, không trùng, có viewBox; đủ icon thương hiệu', () => {
+  const sprite = extractSprite(indexHtml);
+  const symbols = [...sprite.matchAll(/<symbol id="([^"]+)" viewBox="([^"]+)"/g)];
+  const allSymbolTags = (sprite.match(/<symbol\b/g) || []).length;
+
+  assert.ok(symbols.length >= 20, `Sprite phải có ít nhất 20 symbol, đang có ${symbols.length}`);
+  assert.strictEqual(symbols.length, allSymbolTags,
+    'Mọi <symbol> phải khai báo id="i-…" và viewBox ngay sau thẻ mở');
+
+  const ids = symbols.map(m => m[1]);
+  ids.forEach(id => assert.ok(/^i-[a-z0-9-]+$/.test(id), `id symbol sai mẫu i-<tên>: ${id}`));
+  assert.strictEqual(new Set(ids).size, ids.length, 'Có id symbol bị trùng trong sprite');
+  symbols.forEach(m => assert.strictEqual(m[2], '0 0 24 24',
+    `${m[1]}: nét icon phải vẽ trên lưới 24px (viewBox "0 0 24 24")`));
+
+  ['i-book-open', 'i-shield'].forEach(id =>
+    assert.ok(ids.includes(id), `Sprite thiếu ${id} (icon tile thương hiệu)`));
+});
+
+runTest('CommonUtils.icon trả <svg class="icon" aria-hidden="true" …><use href="#i-…"/>', () => {
+  assert.strictEqual(typeof CU.icon, 'function', 'CommonUtils phải có hàm icon()');
+  const out = CU.icon('x');
+  assert.ok(out.startsWith('<svg class="icon"'), `icon() phải mở bằng <svg class="icon": ${out}`);
+  assert.ok(out.includes('aria-hidden="true"'), 'icon() phải đặt aria-hidden="true"');
+  assert.ok(out.includes('focusable="false"'), 'icon() phải đặt focusable="false"');
+  assert.ok(out.includes('<use href="#i-x"/>'), `icon('x') phải trỏ #i-x: ${out}`);
+  assert.ok(out.endsWith('</svg>'), 'icon() phải đóng thẻ <svg>');
+  assert.strictEqual(CU.icon('book-open'), CU.icon('Book-Open'),
+    'Tên icon không phân biệt hoa thường');
+});
+
+runTest('CommonUtils.icon lọc tên: không chèn được HTML lạ vào innerHTML', () => {
+  const SHAPE = /^<svg class="icon" aria-hidden="true" focusable="false"><use href="#i-[a-z0-9-]+"\/><\/svg>$/;
+  ['cal"><img src=x onerror=alert(1)>', 'cal endar', 'ĐĂNG-ký', '../../x'].forEach(dirty => {
+    const out = CU.icon(dirty);
+    assert.ok(SHAPE.test(out), `icon(${JSON.stringify(dirty)}) phải giữ đúng khuôn, đang trả: ${out}`);
+  });
+  assert.strictEqual(CU.icon(''), '', 'icon("") phải trả chuỗi rỗng');
+  assert.strictEqual(CU.icon(null), '', 'icon(null) phải trả chuỗi rỗng');
+  assert.strictEqual(CU.icon('!!!'), '', 'Tên không còn ký tự hợp lệ thì trả chuỗi rỗng');
+});
+
+runTest('CSS icon: .icon dùng currentColor, .icon-sprite bị ẩn, tile thương hiệu bo bất đối xứng', () => {
+  const block = /\/\* === ICONS \(2\.8\) === \*\/[\s\S]*?\/\* === end ICONS === \*\//.exec(styleCss);
+  assert.ok(block, 'css/style.css phải có đúng một khối liền mạch "=== ICONS (2.8) ===" … "=== end ICONS ==="');
+  const css = block[0];
+
+  assert.ok(/\.icon-sprite\s*\{[^}]*width:\s*0[^}]*\}/.test(css.replace(/\s+/g, ' ')),
+    '.icon-sprite phải thu về 0×0 để sprite không chiếm chỗ');
+  assert.ok(/\.icon\s*\{[\s\S]*?stroke:\s*currentColor/.test(css),
+    '.icon phải tô nét bằng currentColor (tự hợp cả hai theme)');
+  assert.ok(/\.icon\s*\{[\s\S]*?fill:\s*none/.test(css), '.icon phải đặt fill: none');
+  assert.ok(/border-radius:\s*22px\s+8px\s+22px\s+8px/.test(css),
+    'Tile thương hiệu phải bo bất đối xứng 22px 8px 22px 8px');
+});
+
+runTest('Tile thương hiệu: hai trang dùng icon sprite thay emoji', () => {
+  const brandIndex = /<div class="brand-icon"[^>]*>([\s\S]*?)<\/div>/.exec(indexHtml);
+  const brandAdmin = /<div class="brand-icon"[^>]*>([\s\S]*?)<\/div>/.exec(adminHtml);
+
+  assert.ok(brandIndex, 'index.html phải còn .brand-icon');
+  assert.ok(brandAdmin, 'admin.html phải còn .brand-icon');
+  assert.ok(brandIndex[1].includes('<use href="#i-book-open"/>'),
+    'Tile thương hiệu trang sinh viên phải dùng icon book-open');
+  assert.ok(brandAdmin[1].includes('<use href="#i-shield"/>'),
+    'Tile thương hiệu trang quản trị phải dùng icon shield');
+  [['index.html', brandIndex[1]], ['admin.html', brandAdmin[1]]].forEach(([name, inner]) => {
+    assert.ok(!/[\u{1F300}-\u{1FAFF}]/u.test(inner), `${name}: tile thương hiệu không còn emoji`);
+    assert.ok(/aria-hidden="true"/.test(inner), `${name}: icon tile phải aria-hidden (chữ h1 đã mang nghĩa)`);
+  });
 });
 
 // ============================================================================
