@@ -7380,7 +7380,432 @@ input[type="checkbox"]:checked {
 /* Nút filled / tonal / outlined / text / danger / icon / FAB, lớp trạng thái
    color-mix() có fallback, :active morph bo góc (spring), disabled,
    .is-loading / [aria-busy], :focus-visible 3px offset 2, .sr-only.
-   Chưa có quy tắc nào: chờ lô 2.7a. */
+
+   VÌ SAO MỌI QUY TẮC NẰM GỌN TRONG KHỐI NÀY (§3.1): dự án không dùng @layer,
+   mà dùng THỨ TỰ NGUỒN. Các quy tắc dưới đây có cùng độ ưu tiên (0,1,0) với
+   quy tắc nút cũ ở lớp 03 nhưng đứng sau nên thắng — không cần sửa hay xoá
+   một dòng nào của lớp 03 (nhiều phiên đang sửa cùng file này).
+
+   BẪY ĐỘ ƯU TIÊN đã vấp một lần khi viết lô này: quy tắc nền tảng ở a2 gom
+   cả `button.btn` và `a.btn` nên với một <button> nó có độ ưu tiên (0,1,1),
+   CAO HƠN `.btn-primary` (0,1,0) — nền primary bị `background: transparent`
+   của a2 nuốt mất. Vì vậy MỌI biến thể dưới đây viết là `.btn.btn-primary`,
+   `.btn.btn-secondary`… (0,2,0): thắng a2 ở cả <button> lẫn <a>.
+   Hai ngoại lệ còn giữ dáng cũ vì quy tắc cũ dùng !important, mà bước này
+   KHÔNG được thêm !important mới: `.master-arrow-btn` (dòng ~3112, bo 8px)
+   và `.btn-view-payroll-highlight` (dòng ~4177, xanh lá cứng).
+   `.btn-chip-clear` (dòng ~4457) cũng vậy: đỏ #dc2626 !important, tương phản
+   4,41:1 — phải xoá quy tắc cũ mới sửa được, để lại cho bước dọn dẹp. */
+
+/* --- a1. Vòng focus toàn cục: 3px, offset 2 ------------------------------
+   Thay vòng 2px ở dòng ~368. Cố ý KHÔNG viết `:where(a,button,…)` như bản
+   dựng thử: `:where()` có độ ưu tiên 0 nên sẽ THUA `button:focus-visible`
+   (0,1,1) của quy tắc cũ. Liệt kê thẳng từng thẻ để cùng (0,1,1) và thắng
+   nhờ đứng sau. Cũng cố ý KHÔNG thêm `[tabindex]`: vỏ modal mang
+   tabindex="-1" (H4) và nhận focus bằng JS, sẽ viền quanh cả hộp thoại. */
+a:focus-visible,
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+summary:focus-visible {
+  outline: 3px solid var(--m3-primary);
+  outline-offset: 2px;
+}
+
+/* .sr-only đã đủ ở dòng ~3855 (đã có !important). Chỉ thêm clip-path cho
+   trình duyệt mới; không quy tắc nào khác đặt clip-path nên không cần
+   !important. */
+.sr-only {
+  clip-path: inset(50%);
+}
+
+/* --- a2. Nền tảng .btn: viên thuốc, sàn 44px, chữ 14/700 -----------------
+   D11/KC5: MỌI .btn và .btn-sm phải cao ít nhất 44px. Trước bước này
+   `#btn-header-admin-login` chỉ cao 43,58px: ở `(pointer: coarse)` quy tắc
+   `.btn-sm { min-height: 40px }` (dòng ~6532) hạ sàn, rồi chiều cao thật do
+   nội dung quyết định (0,6rem × 2 + 1,6 × 14px + 2px viền = 43,58px). Chú
+   thích ở dòng ~6529 cho rằng 40px là "mức thấp nhất còn dễ chạm" — sàn 44px
+   của kế hoạch (D11) thay cho lập luận đó. Khối (pointer: coarse) ở a9 đặt
+   lại sàn 44px vì nó phải đứng sau dòng ~6532 mới thắng.
+   Đệm ngang 20px (--sp-5) chỉ hơn 18,4px cũ 1,6px nên không làm tràn ngang
+   ở 320–390px (đã kiểm bằng ui_audit: 0/24 và 0/8 tổ hợp). */
+.btn,
+button.btn,
+a.btn {
+  min-height: var(--touch-sm);
+  padding: var(--sp-2) var(--sp-5);
+  border: 1px solid transparent;
+  border-radius: var(--m3-shape-full);
+  background: transparent;
+  color: var(--m3-on-surface);
+  font-size: var(--m3-label-l);
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: 0.01em;
+  box-shadow: none;
+  /* CỐ Ý KHÔNG chuyển động `color`: đổi theme làm chữ chạy 240ms qua một dải
+     màu trung gian không ai kiểm tương phản (ui_audit đo đúng lúc đó thấy
+     4,33:1 trên nền primary tối, trong khi màu cuối là 7,9:1). Bài học 12. */
+  transition:
+    background-color var(--m3-ease-standard),
+    border-color var(--m3-ease-standard),
+    box-shadow var(--m3-ease-standard),
+    border-radius var(--m3-spring-fast);
+}
+
+/* Giữ cỡ chữ 14px (--m3-label-l) cho .btn-sm: bước này chỉ nâng sàn chiều
+   cao, không hạ cỡ chữ. Đệm nhỏ hơn .btn nên hàng công cụ vẫn gọn. */
+.btn.btn-sm {
+  min-height: var(--touch-sm);
+  padding: var(--sp-1) var(--sp-4);
+  font-size: var(--m3-label-l);
+}
+
+/* Morph bo góc khi nhấn (D20: spring CHỈ cho border-radius/transform).
+   `.btn:active` cũ ở dòng ~5002 đặt transform: scale(.96) !important — vẫn
+   giữ, ở đây chỉ thêm bo góc. */
+.btn:active {
+  border-radius: var(--m3-shape-md);
+}
+
+/* --- a3. Nút filled: nền primary đặc, mỗi vùng chỉ một nút -----------------
+   Bỏ gradient `linear-gradient(135deg, var(--primary), #6366f1)` của quy tắc
+   cũ: ở chế độ tối nửa gradient là #6366f1 trong khi chữ là --m3-on-primary
+   (#2E1986), nên ui_audit không đo nổi tương phản (backgroundHasImage). */
+.btn.btn-primary,
+.btn.btn-hero-primary,
+.btn.btn--filled {
+  background: var(--m3-primary);
+  color: var(--m3-on-primary);
+  border-color: transparent;
+}
+
+.btn.btn-primary:hover,
+.btn.btn-hero-primary:hover,
+.btn.btn--filled:hover {
+  box-shadow: var(--m3-elev-1);
+  background: var(--m3-primary-hover);
+  background: color-mix(in srgb, var(--m3-on-primary) var(--m3-state-hover), var(--m3-primary));
+}
+
+.btn.btn-primary:active,
+.btn.btn-hero-primary:active,
+.btn.btn--filled:active {
+  background: var(--m3-primary-hover);
+  background: color-mix(in srgb, var(--m3-on-primary) var(--m3-state-pressed), var(--m3-primary));
+}
+
+/* --- a4. Nút tonal: định nghĩa trước, gắn vào markup ở S* và A* ------------- */
+.btn.btn--tonal {
+  background: var(--m3-secondary-container);
+  color: var(--m3-on-secondary-container);
+  border-color: transparent;
+}
+
+.btn.btn--tonal:hover {
+  box-shadow: var(--m3-elev-1);
+  background: var(--m3-secondary-container);
+  background: color-mix(in srgb, var(--m3-on-secondary-container) var(--m3-state-hover), var(--m3-secondary-container));
+}
+
+.btn.btn--tonal:active {
+  background: var(--m3-secondary-container);
+  background: color-mix(in srgb, var(--m3-on-secondary-container) var(--m3-state-pressed), var(--m3-secondary-container));
+}
+
+/* --- a5. Nút outlined (mặc định của hệ) ----------------------------------
+   Viền control dùng --m3-outline (≥3:1), KHÔNG dùng --m3-outline-variant
+   (chỉ để trang trí). .btn-success / .btn-warning giữ màu ngữ nghĩa ở viền
+   và chữ, KHÔNG tô nền (§3.4): nền xanh #059669 cũ cho chữ trắng chỉ đạt
+   3,77:1. Lớp trạng thái của nút nền trong suốt là một lớp màu mờ — fallback
+   là một nền đặc surface-c. */
+.btn.btn-secondary,
+.btn.btn--outlined {
+  background: transparent;
+  color: var(--m3-on-surface);
+  border: 1px solid var(--m3-outline);
+}
+
+.btn.btn-secondary:hover,
+.btn.btn--outlined:hover {
+  background: var(--m3-surface-c);
+  background: color-mix(in srgb, var(--m3-primary) var(--m3-state-hover), transparent);
+  border-color: var(--m3-outline);
+  color: var(--m3-on-surface);
+}
+
+.btn.btn-secondary:active,
+.btn.btn--outlined:active {
+  background: var(--m3-surface-c-high);
+  background: color-mix(in srgb, var(--m3-primary) var(--m3-state-pressed), transparent);
+}
+
+.btn.btn-success {
+  background: transparent;
+  color: var(--m3-on-success-container);
+  border: 1px solid var(--m3-success);
+}
+
+.btn.btn-success:hover {
+  box-shadow: none;
+  background: var(--m3-success-container);
+  background: color-mix(in srgb, var(--m3-success) var(--m3-state-hover), var(--m3-success-container));
+}
+
+.btn.btn-warning {
+  background: transparent;
+  color: var(--m3-on-warning-container);
+  border: 1px solid var(--m3-warning);
+}
+
+.btn.btn-warning:hover {
+  background: var(--m3-warning-container);
+  background: color-mix(in srgb, var(--m3-warning) var(--m3-state-hover), var(--m3-warning-container));
+}
+
+/* --- a6. Nút text: định nghĩa trước, gắn vào markup ở S* và A* -------------- */
+.btn.btn--text {
+  background: transparent;
+  color: var(--m3-primary);
+  border-color: transparent;
+  padding: var(--sp-2) var(--sp-4);
+}
+
+.btn.btn--text:hover {
+  background: var(--m3-surface-c);
+  background: color-mix(in srgb, var(--m3-primary) var(--m3-state-hover), transparent);
+}
+
+/* --- a7. Nút nguy hiểm ---------------------------------------------------
+   Viền --m3-error, chữ --m3-on-error-container (đọc được trên CẢ hai theme);
+   nền đặc --m3-error CHỈ dành cho nút xác nhận trong hộp thoại (.btn-danger). */
+.btn.btn-danger-outline,
+.btn.btn--danger-out {
+  background: transparent;
+  color: var(--m3-on-error-container);
+  border: 1px solid var(--m3-error);
+}
+
+.btn.btn-danger-outline:hover,
+.btn.btn--danger-out:hover {
+  background: var(--m3-error-container);
+  background: color-mix(in srgb, var(--m3-error) var(--m3-state-hover), var(--m3-error-container));
+  border-color: var(--m3-error);
+  color: var(--m3-on-error-container);
+}
+
+.btn.btn-warning-outline,
+.btn.btn--warn-out {
+  background: transparent;
+  color: var(--m3-on-warning-container);
+  border: 1px solid var(--m3-warning);
+}
+
+.btn.btn-warning-outline:hover,
+.btn.btn--warn-out:hover {
+  background: var(--m3-warning-container);
+  background: color-mix(in srgb, var(--m3-warning) var(--m3-state-hover), var(--m3-warning-container));
+}
+
+.btn.btn-danger,
+.btn.btn--danger {
+  background: var(--m3-error);
+  color: var(--m3-on-error);
+  border-color: transparent;
+}
+
+.btn.btn-danger:hover,
+.btn.btn--danger:hover {
+  box-shadow: var(--m3-elev-1);
+  background: var(--m3-error);
+  background: color-mix(in srgb, var(--m3-on-error) var(--m3-state-hover), var(--m3-error));
+}
+
+/* --- a8. Nút icon: vuông 44px, tròn, BẮT BUỘC aria-label hoặc .sr-only ---
+   Gom cả ba tên cũ đang có trong markup (.modal-close-btn 16 chỗ, .modal-close
+   1 chỗ ở hộp thoại lịch sử, .btn-close 1 chỗ) và tên mới .btn-icon. Alias
+   .btn--icon để markup chép từ bản dựng thử không bị lệch tên.
+   Hover xoay 90° của quy tắc cũ (dòng ~1802) được giữ nguyên.
+
+   Phải viết thêm `button.modal-close-btn` (0,1,1): admin.html có khối <style>
+   nội trang đặt .modal-close-btn 34x34 và khối đó nạp SAU style.css nên thắng
+   mọi selector (0,1,0) ở đây. Mọi nút đóng trong markup đều là <button>.
+   Khối <style> ấy sẽ dọn về style.css ở bước A2. */
+.btn-icon,
+.btn.btn-icon,
+.btn--icon,
+.btn.btn--icon,
+.modal-close-btn,
+button.modal-close-btn,
+.modal-close,
+button.modal-close,
+.btn-close,
+button.btn-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: var(--touch-sm);
+  height: var(--touch-sm);
+  min-width: var(--touch-sm);
+  min-height: var(--touch-sm);
+  padding: 0;
+  border-radius: var(--m3-shape-full);
+  cursor: pointer;
+  line-height: 1;
+}
+
+.btn-icon,
+.btn.btn-icon,
+.btn--icon,
+.btn.btn--icon {
+  background: transparent;
+  color: var(--m3-on-surface-variant);
+  border: 1px solid transparent;
+}
+
+/* Nút đóng giữ một nền tonal nhẹ để vẫn thấy vùng bấm; dùng token thay cho
+   rgba(0,0,0,.05) + #e2e8f0 của khối <style> nội trang admin.html. */
+.modal-close-btn,
+button.modal-close-btn,
+.modal-close,
+button.modal-close,
+.btn-close,
+button.btn-close {
+  background: var(--m3-surface-c-high);
+  color: var(--m3-on-surface-variant);
+  border: 1px solid transparent;
+}
+
+.btn-icon:hover,
+.btn.btn-icon:hover,
+.btn--icon:hover,
+.btn.btn--icon:hover {
+  background: var(--m3-surface-c-high);
+  background: color-mix(in srgb, var(--m3-primary) var(--m3-state-hover), transparent);
+  color: var(--m3-on-surface);
+}
+
+/* --- a9. Con trỏ thô: nới điểm chạm lên 48px -----------------------------
+   Khối này PHẢI đứng sau dòng ~6532 (`@media (pointer: coarse) .btn-sm`) mới
+   thắng được sàn 40px cũ — media query không cộng độ ưu tiên, chỉ thứ tự
+   nguồn quyết định. */
+@media (pointer: coarse) {
+  .btn,
+  button.btn,
+  a.btn,
+  .btn.btn-sm {
+    min-height: var(--touch-sm);
+  }
+
+  .btn-icon,
+  .btn.btn-icon,
+  .btn--icon,
+  .btn.btn--icon,
+  .modal-close-btn,
+  button.modal-close-btn,
+  .modal-close,
+  button.modal-close,
+  .btn-close,
+  button.btn-close {
+    width: var(--touch);
+    height: var(--touch);
+    min-width: var(--touch);
+    min-height: var(--touch);
+  }
+}
+
+/* --- a10. FAB mở rộng: nút gửi đăng ký của sinh viên ---------------------
+   Nền primary-container, bo --m3-shape-lg, elev-2, :active bo xl.
+   `#btn-submit-reg` còn style inline (font-size, padding, min-height: 48px,
+   flex, max-width) ở index.html:598 nên chiều cao vẫn là 48px chứ chưa đạt
+   56–60px của §3.4; bước S4 dọn style inline đó rồi mới nới cao được. */
+#btn-submit-reg {
+  background: var(--m3-primary-container);
+  color: var(--m3-on-primary-container);
+  border: 1px solid transparent;
+  border-radius: var(--m3-shape-lg);
+  box-shadow: var(--m3-elev-2);
+  min-height: var(--touch);
+  transition:
+    background-color var(--m3-ease-standard),
+    box-shadow var(--m3-ease-standard),
+    border-radius var(--m3-spring-fast);
+}
+
+#btn-submit-reg:hover {
+  box-shadow: var(--m3-elev-3);
+  background: var(--m3-primary-container);
+  background: color-mix(in srgb, var(--m3-on-primary-container) var(--m3-state-hover), var(--m3-primary-container));
+}
+
+#btn-submit-reg:active {
+  border-radius: var(--m3-shape-xl);
+}
+
+/* --- a11. Vô hiệu hoá ---------------------------------------------------
+   Nền surface-c-high, chữ on-surface-variant. KHÔNG hạ opacity của chữ (§3.4)
+   để vẫn đạt tương phản. Khối này đặt SAU mọi quy tắc :hover/:active ở trên
+   (cùng độ ưu tiên 0,2,0) nên nút bị vô hiệu hoá không đổi màu khi trỏ vào. */
+.btn:disabled,
+.btn[disabled],
+.btn[aria-disabled="true"],
+.btn:disabled:hover,
+.btn[disabled]:hover,
+.btn[aria-disabled="true"]:hover,
+.btn-icon:disabled,
+.btn--icon:disabled,
+.modal-close-btn:disabled,
+.modal-close:disabled,
+.btn-close:disabled {
+  background: var(--m3-surface-c-high);
+  color: var(--m3-on-surface-variant);
+  border-color: transparent;
+  box-shadow: none;
+  cursor: not-allowed;
+}
+
+/* --- a12. Đang xử lý: .is-loading / aria-busy ---------------------------
+   Vòng xoay dùng @keyframes spin đã có ở dòng ~7350 (test 6.5: mọi
+   khai báo animation phải có @keyframes ở cùng file). Chữ nhãn được GIỮ nguyên
+   để trình đọc màn hình và các test đọc textContent không bị ảnh hưởng.
+   Chưa chỗ nào trong js/*.js đặt class này — đây là công thức sẵn cho S* và A*. */
+.btn.is-loading,
+.btn[aria-busy="true"] {
+  cursor: progress;
+  pointer-events: none;
+}
+
+.btn.is-loading::after,
+.btn[aria-busy="true"]::after {
+  content: "";
+  flex: none;
+  width: 1em;
+  height: 1em;
+  border: 2px solid currentColor;
+  border-top-color: transparent;
+  border-radius: var(--m3-shape-full);
+  animation: spin 720ms linear infinite;
+}
+
+/* Tôn trọng prefers-reduced-motion mà KHÔNG thêm !important mới: quy tắc *
+   ở dòng ~5038 đã hạ animation-duration/iteration-count bằng !important,
+   còn `animation-name` thì chưa — đặt về none ở đây là đủ để vòng xoay đứng
+   yên (vẫn hiện thành một vòng tròn tĩnh). */
+@media (prefers-reduced-motion: reduce) {
+  .btn.is-loading::after,
+  .btn[aria-busy="true"]::after {
+    animation: none;
+  }
+
+  .btn,
+  button.btn,
+  a.btn,
+  #btn-submit-reg {
+    transition: none;
+  }
+}
 /* === end 04a === */
 
 
