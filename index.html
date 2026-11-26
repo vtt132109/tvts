@@ -561,11 +561,11 @@
                    ========================================================== -->
               <div class="sv-summary" aria-live="polite" aria-atomic="true">
                 <div class="selected-counter" id="selected-shift-count">
-                  <span class="counter-total">0 ca đã chọn</span>
+                  <span class="counter-total"><b>0</b> ca đã chọn</span>
                   <span class="counter-breakdown">T1: 0 • T2: 0 • T3: 0 • T4: 0</span>
                 </div>
                 <div class="sv-summary-note">
-                  <span class="sv-summary-note-title">✔ Số ca đã chọn cập nhật ngay khi bạn tick</span>
+                  <span class="sv-summary-note-title">Số ca đã chọn cập nhật ngay khi bạn tick</span>
                   <span class="sv-summary-note-hint">Bạn có thể chọn bất kỳ số ca nào — không giới hạn. Ca rảnh được tính lại từ đầu mỗi tháng.</span>
                 </div>
               </div>
@@ -576,12 +576,18 @@
               </div>
 
               <!-- Thanh Hành Động Gửi Đăng Ký & Xóa Toàn Bộ Ca -->
-              <div class="student-action-bar sv-action-bar" style="margin-top: 1.25rem; padding-bottom: env(safe-area-inset-bottom, 0px); display: flex; gap: 0.85rem; justify-content: center; align-items: center; flex-wrap: wrap;">
+              <!-- Dưới 768px thanh này DÍNH ĐÁY màn hình (xem khối GĐ3): nút
+                   gửi phải luôn trong tầm tay, không phải cuộn hết 10 ô mới
+                   thấy. Nút xoá đứng TRƯỚC nút gửi và cách >= 24px. -->
+              <div class="student-action-bar sv-action-bar">
                 <button type="button" class="btn btn-danger-outline" id="btn-clear-all-shifts" title="Xóa toàn bộ ca rảnh đã đăng ký với Ban Điều Hành (có xác nhận)">
-                  <span>🗑️ Hủy Đăng Ký / Xóa Hết Ca</span>
+                  <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-trash"/></svg>
+                  <span class="sv-action-label">Hủy Đăng Ký / Xóa Hết Ca</span>
+                  <span class="sr-only sv-action-sr">Hủy đăng ký, xóa hết ca đã chọn</span>
                 </button>
-                <button type="button" class="btn btn-primary" id="btn-submit-reg" style="font-size: 1rem; padding: 0.85rem 2rem; font-weight: 700; min-height: 48px; flex: 1; max-width: 380px;">
-                  <span>✓ Gửi Đăng Ký Ca Trực</span>
+                <button type="button" class="btn btn-primary sv-fab" id="btn-submit-reg">
+                  <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-send"/></svg>
+                  <span>Gửi Đăng Ký Ca Trực</span>
                 </button>
               </div>
 

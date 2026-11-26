@@ -4,7 +4,7 @@
     "_regex": "/style=\"/g",
     "max": {
       "admin.html": 406,
-      "index.html": 45,
+      "index.html": 43,
       "js/admin.js": 272,
       "js/student.js": 36
     }

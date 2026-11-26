@@ -9694,6 +9694,20 @@ label:not([class]):has(> input[type="radio"]) {
   .student-page .sv-bar-links {
     width: 100%;
   }
+
+  /* Ở 320px hai nhãn ở cỡ 14px rộng hơn hàng và bị cắt mất chữ. */
+  .student-page .sv-bar-links > .btn {
+    gap: 5px;
+    padding: 0 10px;
+    font-size: var(--m3-label-m);
+    white-space: normal;
+    line-height: 1.15;
+  }
+
+  .student-page .sv-bar-links > .btn .icon {
+    width: 15px;
+    height: 15px;
+  }
 }
 
 /* --------------------------------------------------------------------------
@@ -9895,6 +9909,10 @@ label:not([class]):has(> input[type="radio"]) {
   max-width: 1040px;
   margin: 0 auto;
   box-shadow: none;
+  /* `overflow: hidden` của .card biến thẻ thành một scroll container, nên
+     thanh gửi `position: sticky; bottom: 0` bên trong không bao giờ dính
+     (đo thật ở 320px: thanh nằm dưới mép dưới màn hình 95px). */
+  overflow: visible;
 }
 
 /* flex-direction: row BẮT BUỘC viết lại: khối 768px cũ đặt .card-header thành
@@ -9907,6 +9925,12 @@ label:not([class]):has(> input[type="radio"]) {
   align-items: flex-start;
   flex-wrap: wrap;
   gap: var(--sp-3);
+  /* Thẻ M3 là MỘT bề mặt tonal liền: dải nền riêng cho header là kiểu cũ, và
+     nó cũng là lý do thẻ phải `overflow: hidden` (góc vuông của header sẽ thò
+     ra ngoài bo góc 28px) — mà overflow: hidden thì chặn luôn thanh gửi dính
+     đáy ở S4. */
+  background: transparent;
+  border-bottom-color: transparent;
 }
 
 .student-page .sv-card-head-main {
@@ -9998,16 +10022,20 @@ label:not([class]):has(> input[type="radio"]) {
   text-align: center;
 }
 
+/* `display: block` chứ không phải inline-flex: với flex, dấu * và chữ là hai
+   flex item riêng nên ở 320px dấu * rơi xuống một dòng của riêng nó. */
 .student-page .sv-mssv-label {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex-wrap: wrap;
-  gap: var(--sp-2);
+  display: block;
   margin-bottom: var(--sp-2);
   font-size: var(--m3-title-m);
   font-weight: 700;
+  line-height: 1.35;
+  text-align: center;
   color: var(--m3-on-surface);
+}
+
+.student-page .sv-mssv-label > .icon {
+  margin-right: 6px;
 }
 
 .student-page .sv-mssv-wrap {
@@ -10183,10 +10211,11 @@ label:not([class]):has(> input[type="radio"]) {
     width: 100%;
   }
 
+  /* `flex: 0 1 auto` chứ không phải `1 1 0`: chia đều ba bước thì ở 320px mỗi
+     nhãn gãy thành ba dòng và chip thành hình tròn. */
   .student-page .sv-header-step {
-    flex: 1 1 0;
+    flex: 0 1 auto;
     min-width: 0;
-    justify-content: center;
     padding: 6px 10px 6px 6px;
   }
 }
@@ -10810,6 +10839,196 @@ label:not([class]):has(> input[type="radio"]) {
   background: color-mix(in srgb, var(--m3-on-secondary-container) var(--m3-state-hover), var(--m3-secondary-container));
   color: var(--m3-on-secondary-container);
   border-color: transparent;
+}
+
+/* --------------------------------------------------------------------------
+   S4 — DẢI TÓM TẮT VÀ THANH GỬI ĐĂNG KÝ
+   -------------------------------------------------------------------------- */
+.student-page .sv-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  margin: var(--sp-3) 0 0;
+  padding: var(--sp-3) var(--sp-4);
+  border: none;
+  border-radius: var(--m3-shape-lg-i);
+  background: var(--m3-surface-c-high);
+  color: var(--m3-on-surface);
+}
+
+/* #selected-shift-count giữ nguyên id và nội dung do updateSelectedCount()
+   ghi; ở đây chỉ đổi cách trình bày: số to là thứ mắt tìm sau mỗi lần tick. */
+.student-page .sv-summary .selected-counter {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0;
+  margin: 0;
+  padding: 0;
+  background: none;
+  border: none;
+  min-width: 0;
+}
+
+.student-page .sv-summary .counter-total {
+  display: flex;
+  align-items: baseline;
+  gap: var(--sp-2);
+  flex-wrap: wrap;
+  font-size: var(--m3-body-m);
+  font-weight: 700;
+  line-height: 1.3;
+  color: var(--m3-on-surface-variant);
+}
+
+.student-page .sv-summary .counter-total b {
+  font-size: var(--m3-display-s);
+  font-weight: 800;
+  line-height: 1.05;
+  letter-spacing: -0.03em;
+  color: var(--m3-primary);
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+.student-page .sv-summary .counter-breakdown {
+  margin-top: 2px;
+  font-size: var(--m3-label-m);
+  font-weight: 700;
+  color: var(--m3-on-surface-variant);
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+.student-page .sv-summary-note {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1 1 240px;
+  min-width: 0;
+  text-align: right;
+}
+
+.student-page .sv-summary-note-title {
+  font-size: var(--m3-label-l);
+  font-weight: 700;
+  color: var(--m3-on-surface);
+}
+
+.student-page .sv-summary-note-hint {
+  font-size: var(--m3-label-m);
+  line-height: 1.4;
+  color: var(--m3-on-surface-variant);
+}
+
+@media (max-width: 768px) {
+  .student-page .sv-summary {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .student-page .sv-summary-note {
+    text-align: left;
+  }
+}
+
+/* --- Thanh hành động ----------------------------------------------------- */
+.student-page .sv-action-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-6);
+  margin-top: var(--sp-5);
+}
+
+/* FAB mở rộng. Nền / bóng / bo góc đã do công thức #btn-submit-reg của 2.7a
+   lo (primary-container, elev-2, shape-lg); ở đây chỉ nâng kích thước lên
+   mức FAB của bản M3. Selector phải mang CẢ id mới thắng được quy tắc kia
+   (min-height: var(--touch) = 48px). */
+.student-page .sv-action-bar #btn-submit-reg {
+  flex: 0 1 380px;
+  min-height: 60px;
+  padding: 0 var(--sp-8);
+  font-size: var(--m3-title-m);
+  font-weight: 700;
+}
+
+.student-page .sv-fab .icon {
+  width: 22px;
+  height: 22px;
+}
+
+.student-page .sv-action-bar .btn-danger-outline {
+  flex: 0 0 auto;
+  min-height: var(--touch);
+}
+
+.student-page .sv-action-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Dưới 480px nút xoá chỉ còn icon; nhãn vẫn đọc được qua .sr-only (bài học
+   QA 1: `clip`, không `display: none`). */
+@media (max-width: 480px) {
+  .student-page .sv-action-bar .btn-danger-outline {
+    width: var(--touch);
+    min-width: var(--touch);
+    padding: 0;
+    border-radius: var(--m3-shape-full);
+  }
+
+  .student-page .sv-action-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    clip-path: inset(50%);
+    white-space: nowrap;
+    border: 0;
+  }
+}
+
+/* Thanh dính đáy trên điện thoại: nút gửi luôn trong tầm tay mà không phải
+   cuộn hết ma trận. Dùng --z-action-bar (60) — trên nội dung, dưới toast. */
+@media (max-width: 768px) {
+  .student-page .sv-action-bar {
+    position: sticky;
+    bottom: 0;
+    z-index: var(--z-action-bar);
+    gap: var(--sp-3);
+    margin: var(--sp-4) calc(var(--sp-4) * -1) calc(var(--sp-4) * -1);
+    padding: var(--sp-3) var(--sp-4);
+    padding-bottom: calc(var(--sp-3) + env(safe-area-inset-bottom, 0px));
+    border-radius: var(--m3-shape-xl) var(--m3-shape-xl) 0 0;
+    background: var(--m3-surface-c-low);
+    box-shadow: var(--m3-elev-3);
+  }
+
+  .student-page .sv-action-bar #btn-submit-reg {
+    flex: 1 1 auto;
+    min-width: 0;
+    padding: 0 var(--sp-4);
+  }
+}
+
+/* WCAG 2.4.11 — phần tử vừa nhận focus không được nằm dưới thanh dính. */
+@media (max-width: 768px) {
+  html:has(body.student-page) {
+    scroll-padding-bottom: 96px;
+  }
 }
 /* === end GĐ3 === */
 

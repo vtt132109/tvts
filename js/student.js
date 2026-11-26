@@ -1094,21 +1094,29 @@ function paintSlotAvailability() {
   function updateSubmitButtonState() {
     if (!elements.btnSubmit) return;
 
+    // Icon lấy từ sprite dùng chung thay cho emoji: emoji không nhận màu
+    // on-primary của nút và mỗi hệ điều hành vẽ một kiểu.
+    const icon = (name) => (window.CommonUtils && window.CommonUtils.icon)
+      ? window.CommonUtils.icon(name)
+      : '';
+
     if (!canRegisterShifts) {
       elements.btnSubmit.disabled = true;
-      elements.btnSubmit.style.opacity = '0.6';
-      elements.btnSubmit.style.cursor = 'not-allowed';
+      // Dáng "vô hiệu hoá" do công thức nút M3 lo (nền surface-c-high, chữ
+      // on-surface-variant): opacity 0,6 kéo tương phản chữ xuống dưới ngưỡng.
+      elements.btnSubmit.style.opacity = '';
+      elements.btnSubmit.style.cursor = '';
       elements.btnSubmit.innerHTML = isRegOpen && isSchedulePublished
-        ? '<span>🔒 Lịch Đã Công Bố — Đã Khoá Đăng Ký</span>'
-        : '<span>🔒 Cổng Đăng Ký Đang Đóng</span>';
+        ? icon('lock') + '<span>Lịch Đã Công Bố — Đã Khoá Đăng Ký</span>'
+        : icon('lock') + '<span>Cổng Đăng Ký Đang Đóng</span>';
     } else {
       elements.btnSubmit.disabled = false;
-      elements.btnSubmit.style.opacity = '1';
-      elements.btnSubmit.style.cursor = 'pointer';
+      elements.btnSubmit.style.opacity = '';
+      elements.btnSubmit.style.cursor = '';
 
       elements.btnSubmit.innerHTML = detectedStudent
-        ? '<span>🔄 Cập Nhật Ca Trực & Thông Tin</span>'
-        : '<span>Gửi Đăng Ký Ca Trực</span>';
+        ? icon('send') + '<span>Cập Nhật Ca Trực &amp; Thông Tin</span>'
+        : icon('send') + '<span>Gửi Đăng Ký Ca Trực</span>';
     }
   }
 
@@ -1656,8 +1664,11 @@ function paintSlotAvailability() {
 
     // Update main counter
     if (elements.selectedCountDisplay) {
+      // <b> bọc riêng con số để S4 phóng to MỘT mình nó (display-s) thay vì
+      // cả câu: "40 ca đã chọn / tháng" ở cỡ 32px chiếm hai dòng trên điện
+      // thoại. Chuỗi hiển thị không đổi một ký tự nào (E2E so "40 ca đã chọn").
       elements.selectedCountDisplay.innerHTML = `
-        <span class="counter-total">${total} ca đã chọn / tháng</span>
+        <span class="counter-total"><b>${total}</b> ca đã chọn / tháng</span>
         <span class="counter-breakdown">T1: ${c1} • T2: ${c2} • T3: ${c3} • T4: ${c4}</span>
       `;
       try {
