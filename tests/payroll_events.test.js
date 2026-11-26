@@ -151,6 +151,9 @@ if (fs.existsSync(adminJsPath)) {
   const adminJsContent = fs.readFileSync(adminJsPath, 'utf8');
   // Tiện ích dùng chung phải nạp trước (giống thứ tự <script> trong admin.html).
   eval(fs.readFileSync(path.resolve(__dirname, '../js/common.js'), 'utf8'));
+  // js/event_board.js nạp TRƯỚC payroll_events.js (đúng thứ tự thẻ <script>
+  // trong admin.html): EventManager.seatPlanOf dùng window.EventBoard.
+  eval(fs.readFileSync(path.resolve(__dirname, '..', 'js', 'event_board.js'), 'utf8'));
   eval(fs.readFileSync(path.resolve(__dirname, '..', 'js', 'payroll_events.js'), 'utf8'));
   eval(fs.readFileSync(path.resolve(__dirname, '..', 'js', 'web_backup.js'), 'utf8'));
   eval(adminJsContent);
@@ -1232,6 +1235,225 @@ runTest('6.5: Tương thích ngược (Backward Compatibility): Khôi phục b�
   assert.doesNotThrow(() => {
     WebBackupManager.restoreFromWebBackup('wbk_legacy_v0');
   }, 'Khôi phục bản sao lưu cũ không có events phải an toàn và không gây lỗi');
+});
+
+// ============================================================================
+// NHÓM 7: ĐĂNG KÝ TRỰC TUYẾN — SỬA TẠI CHỖ, HẠN MỨC GHẾ & CÔNG TỰ ĐỘNG
+// (tasks/event-registration-plan.md bước E2)
+// ============================================================================
+
+runTest('7.1: updateEvent sửa TẠI CHỖ, giữ nguyên id và createdAt', () => {
+  mockLocalStorage.clear();
+  const created = EventManager.addEvent({
+    title: 'Ngày hội tư vấn Gia Định', date: '2026-12-05', timeOfDay: 'morning'
+  });
+  const createdAt = created.createdAt;
+  assert.ok(createdAt > 0, 'addEvent phải ghi createdAt');
+
+  const updated = EventManager.updateEvent(created.id, {
+    title: 'Ngày hội tư vấn Gia Định (bổ sung)', date: '2026-12-06'
+  });
+  assert.strictEqual(updated.id, created.id, 'id phải ổn định — nó là khoá trên Firebase');
+  assert.strictEqual(updated.createdAt, createdAt, 'createdAt không được đặt lại khi sửa');
+  assert.strictEqual(updated.title, 'Ngày hội tư vấn Gia Định (bổ sung)');
+  assert.strictEqual(updated.monthKey, '2026-12');
+  assert.strictEqual(EventManager.getEvents().length, 1, 'không được nhân đôi bản ghi');
+  assert.strictEqual(EventManager.updateEvent('khong-ton-tai', { title: 'X', date: '2026-12-01' }), null);
+});
+
+runTest('7.2: normalizeRegistration đưa giá trị sai về mặc định an toàn (chưa mở đăng ký)', () => {
+  const reg = window.PayrollEvents.normalizeRegistration(
+    { enabled: 'có', capacity: -4, mode: 'linh tinh', open: false, description: 'x'.repeat(900) },
+    { date: '2026-12-05', timeOfDay: 'morning' }, null);
+  assert.strictEqual(reg.enabled, false, 'giá trị sai KHÔNG được tự mở cổng đăng ký');
+  assert.strictEqual(reg.open, false);
+  assert.strictEqual(reg.mode, 'any');
+  assert.strictEqual(reg.capacity, 1, 'sức chứa âm bị kẹp về mức nhỏ nhất, không âm');
+  const noNumber = window.PayrollEvents.normalizeRegistration(
+    { enabled: true, capacity: 'mười' }, { date: '2026-12-05', timeOfDay: 'morning' }, null);
+  assert.strictEqual(noNumber.capacity, 10, 'sức chứa không phải số thì về mặc định 10');
+  const tooBig = window.PayrollEvents.normalizeRegistration(
+    { enabled: true, capacity: 9999 }, { date: '2026-12-05', timeOfDay: 'morning' }, null);
+  assert.strictEqual(tooBig.capacity, 200, 'sức chứa bị kẹp ở trần 200 (khoá ghế chỉ 1–3 chữ số)');
+  assert.strictEqual(reg.description.length, 500, 'mô tả bị cắt còn 500 ký tự');
+  assert.strictEqual(reg.startTime, '07:30');
+  assert.strictEqual(reg.endTime, '11:30');
+});
+
+runTest('7.3: Hạn đăng ký mặc định = giờ bắt đầu sự kiện, không bao giờ muộn hơn', () => {
+  const start = window.PayrollEvents.eventStartMs('2026-12-05', '07:30');
+  const reg = window.PayrollEvents.normalizeRegistration({ enabled: true },
+    { date: '2026-12-05', timeOfDay: 'morning' }, null);
+  assert.strictEqual(reg.deadline, start, 'mặc định phải là giờ bắt đầu sự kiện');
+
+  const late = window.PayrollEvents.normalizeRegistration(
+    { enabled: true, deadline: start + 86400000 },
+    { date: '2026-12-05', timeOfDay: 'morning' }, null);
+  assert.strictEqual(late.deadline, start, 'hạn muộn hơn giờ bắt đầu bị kéo về giờ bắt đầu');
+
+  const early = window.PayrollEvents.normalizeRegistration(
+    { enabled: true, deadline: start - 3600000 },
+    { date: '2026-12-05', timeOfDay: 'morning' }, null);
+  assert.strictEqual(early.deadline, start - 3600000, 'hạn sớm hơn thì giữ nguyên');
+});
+
+runTest('7.4: Chia hạn mức: tổng = hai ô cộng lại, mã nhóm sinh MỘT LẦN', () => {
+  mockLocalStorage.clear();
+  const evt = EventManager.addEvent({
+    title: 'Tư vấn THPT', date: '2026-12-10', timeOfDay: 'afternoon',
+    registration: { enabled: true, mode: 'split', oldSeats: 3, newSeats: 5 }
+  });
+  assert.strictEqual(evt.registration.mode, 'split');
+  assert.strictEqual(evt.registration.capacity, 8, 'tổng phải bằng 3 + 5');
+  const firstMap = evt.registration.poolOf;
+  assert.ok(firstMap && firstMap.old !== firstMap.new, 'phải có ánh xạ hai mã khác nhau');
+  assert.ok(['p', 'q'].includes(firstMap.old) && ['p', 'q'].includes(firstMap.new));
+
+  const edited = EventManager.updateEvent(evt.id, {
+    title: evt.title, date: evt.date, timeOfDay: evt.timeOfDay,
+    registration: { enabled: true, mode: 'split', oldSeats: 4, newSeats: 5, poolOf: { old: 'z', new: 'z' } }
+  });
+  assert.deepStrictEqual(edited.registration.poolOf, firstMap,
+    'ánh xạ mã nhóm KHÔNG được đổi khi sửa (ghế đang ngồi sẽ thành sai nhóm)');
+  assert.strictEqual(edited.registration.capacity, 9);
+});
+
+runTest('7.5: seatPlanOf sinh đúng sơ đồ ghế theo ánh xạ mã nhóm', () => {
+  mockLocalStorage.clear();
+  const evtAny = EventManager.addEvent({
+    title: 'Ai cũng đăng ký được', date: '2026-12-11',
+    registration: { enabled: true, mode: 'any', capacity: 4 }
+  });
+  assert.deepStrictEqual(Object.keys(EventManager.seatPlanOf(evtAny)).sort(),
+    ['a0', 'a1', 'a2', 'a3']);
+
+  const evtSplit = EventManager.addEvent({
+    title: 'Có hạn mức', date: '2026-12-12',
+    registration: { enabled: true, mode: 'split', oldSeats: 2, newSeats: 3, poolOf: { old: 'q', new: 'p' } }
+  });
+  const seats = EventManager.seatPlanOf(evtSplit);
+  assert.strictEqual(Object.keys(seats).filter(k => k[0] === 'q').length, 2,
+    'ánh xạ old→q nên nhóm q có 2 ghế');
+  assert.strictEqual(Object.keys(seats).filter(k => k[0] === 'p').length, 3);
+  assert.strictEqual(EventManager.seatGroupOfStudent(evtSplit, { role: 'old' }), 'q');
+  assert.strictEqual(EventManager.seatGroupOfStudent(evtSplit, { role: 'new' }), 'p');
+  assert.strictEqual(EventManager.seatGroupOfStudent(evtAny, { role: 'old' }), 'a',
+    'không chia hạn mức thì mọi người cùng một nhóm ghế chung');
+});
+
+runTest('7.6: Chặn đổi cách chia hạn mức khi đã có người đăng ký', () => {
+  mockLocalStorage.clear();
+  const evt = EventManager.addEvent({
+    title: 'Đã có người', date: '2026-12-15',
+    registration: { enabled: true, mode: 'split', oldSeats: 2, newSeats: 2 }
+  });
+  EventManager.syncRegistrants({ [evt.id]: { '2299001': { seat: 'p0', uid: 'u1' } } });
+  assert.strictEqual(EventManager.isModeLocked(EventManager.getEvents()[0]), true);
+
+  assert.throws(() => {
+    EventManager.updateEvent(evt.id, {
+      title: evt.title, date: evt.date,
+      registration: { enabled: true, mode: 'any', capacity: 4 }
+    });
+  }, /không đổi được/i, 'phải chặn và nói rõ lý do');
+
+  // Vẫn sửa được những thứ khác.
+  const ok = EventManager.updateEvent(evt.id, {
+    title: 'Đã có người (đổi tên)', date: evt.date,
+    registration: { enabled: true, mode: 'split', oldSeats: 2, newSeats: 2 }
+  });
+  assert.strictEqual(ok.title, 'Đã có người (đổi tên)');
+});
+
+runTest('7.7: Chặn giảm sức chứa xuống dưới số người đã đăng ký', () => {
+  mockLocalStorage.clear();
+  const evt = EventManager.addEvent({
+    title: 'Giảm sức chứa', date: '2026-12-16',
+    registration: { enabled: true, mode: 'any', capacity: 5 }
+  });
+  EventManager.syncRegistrants({
+    [evt.id]: { '2299001': { seat: 'a0' }, '2299002': { seat: 'a1' }, '2299003': { seat: 'a2' } }
+  });
+  assert.throws(() => {
+    EventManager.updateEvent(evt.id, {
+      title: evt.title, date: evt.date,
+      registration: { enabled: true, mode: 'any', capacity: 2 }
+    });
+  }, /nhỏ hơn số người đã đăng ký/);
+  const ok = EventManager.updateEvent(evt.id, {
+    title: evt.title, date: evt.date,
+    registration: { enabled: true, mode: 'any', capacity: 3 }
+  });
+  assert.strictEqual(ok.registration.capacity, 3, 'giảm đúng bằng số đã đăng ký thì được');
+});
+
+runTest('7.8: syncRegistrants ghi và XOÁ registeredMssvs theo dữ liệu Cloud', () => {
+  mockLocalStorage.clear();
+  const evt = EventManager.addEvent({
+    title: 'Đồng bộ đăng ký', date: '2026-12-18',
+    registration: { enabled: true, mode: 'any', capacity: 5 }
+  });
+  let res = EventManager.syncRegistrants({
+    [evt.id]: { '2299002': { seat: 'a1' }, '2299001': { seat: 'a0' } }
+  });
+  assert.strictEqual(res.total, 2);
+  assert.deepStrictEqual(EventManager.getEvents()[0].registeredMssvs, ['2299001', '2299002'],
+    'danh sách phải được xếp ổn định');
+
+  // Cán bộ gỡ một người trên Cloud ⇒ lần đồng bộ kế tiếp xoá khỏi máy.
+  res = EventManager.syncRegistrants({ [evt.id]: { '2299001': { seat: 'a0' } } });
+  assert.deepStrictEqual(EventManager.getEvents()[0].registeredMssvs, ['2299001']);
+  // Không còn ai đăng ký.
+  EventManager.syncRegistrants({});
+  assert.deepStrictEqual(EventManager.getEvents()[0].registeredMssvs, []);
+});
+
+runTest('7.9: Đăng ký TỰ ĐỘNG tính công, hợp với phân công tay và KHÔNG cộng trùng', () => {
+  const events = [{
+    id: 'evt_cong',
+    title: 'Sự kiện tính công',
+    date: '2026-12-20',
+    monthKey: '2026-12',
+    timeOfDay: 'fullday',
+    workUnits: 2,
+    assignedStudentIds: ['2299001'],
+    registeredMssvs: ['2299001', '2299002']
+  }];
+
+  // Người vừa được phân công tay vừa tự đăng ký: chỉ 1 sự kiện, 2 công.
+  const both = PayrollCalculator.calculateEventWorkUnits(
+    { id: 's1', studentId: '2299001' }, events, '2026-12');
+  assert.strictEqual(both.count, 1, 'không được đếm hai lần');
+  assert.strictEqual(both.workUnits, 2);
+
+  // Người CHỈ tự đăng ký cũng có công.
+  const onlyRegistered = PayrollCalculator.calculateEventWorkUnits(
+    { id: 's2', studentId: '2299002' }, events, '2026-12');
+  assert.strictEqual(onlyRegistered.count, 1, 'đăng ký trực tuyến phải tự vào công (D3)');
+  assert.strictEqual(onlyRegistered.workUnits, 2);
+
+  // Người bị cán bộ gỡ khỏi danh sách đăng ký thì mất công.
+  const removed = PayrollCalculator.calculateEventWorkUnits(
+    { id: 's3', studentId: '2299003' }, events, '2026-12');
+  assert.strictEqual(removed.count, 0);
+  assert.strictEqual(removed.workUnits, 0);
+});
+
+runTest('7.10: Bản ghi sự kiện CŨ (không có khối registration) vẫn đọc được', () => {
+  mockLocalStorage.clear();
+  mockLocalStorage.setItem(STORAGE_KEYS.EVENTS, JSON.stringify([{
+    id: 'evt_legacy', title: 'Sự kiện bản cũ', date: '2026-11-01',
+    monthKey: '2026-11', timeOfDay: 'morning', workUnits: 1,
+    assignedStudentIds: ['2299009'], note: '', createdAt: 1
+  }]));
+  const legacy = EventManager.getEvents()[0];
+  const reg = EventManager.registrationOf(legacy);
+  assert.strictEqual(reg.enabled, false, 'sự kiện cũ không tự mở đăng ký');
+  assert.deepStrictEqual(EventManager.registrantsOf(legacy), []);
+  assert.strictEqual(EventManager.isModeLocked(legacy), false);
+  const updated = EventManager.updateEvent('evt_legacy', { title: 'Sự kiện bản cũ', date: '2026-11-01' });
+  assert.strictEqual(updated.createdAt, 1, 'createdAt của bản cũ được giữ');
+  assert.ok(updated.registration, 'sau khi sửa thì có khối registration chuẩn hoá');
 });
 
 // ============================================================================

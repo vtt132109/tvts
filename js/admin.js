@@ -7986,12 +7986,24 @@ async function handleDeleteWebBackup(backupId) {
       };
     }
 
+    // Sửa = cập nhật TẠI CHỖ, không còn "xoá rồi thêm lại".
+    //
+    // Cặp xoá+thêm giữ được `id` nhưng đặt lại `createdAt`, và quan trọng hơn:
+    // nó xoá mất `registration.poolOf` cùng `registeredMssvs`. Với đăng ký trực
+    // tuyến thì `id` là khoá của ba nhánh trên Firebase, nên bản ghi phải ổn
+    // định tuyệt đối.
     let savedItem;
-    if (payload.id) {
-      EventManager.deleteEvent(payload.id);
-      savedItem = EventManager.addEvent(payload);
-    } else {
-      savedItem = EventManager.addEvent(payload);
+    try {
+      savedItem = payload.id
+        ? EventManager.updateEvent(payload.id, payload)
+        : EventManager.addEvent(payload);
+    } catch (err) {
+      showToast(err && err.message ? err.message : 'Không lưu được sự kiện!', 'error');
+      return null;
+    }
+    if (!savedItem) {
+      showToast('Không tìm thấy sự kiện cần sửa!', 'error');
+      return null;
     }
 
     closeEventModal();
