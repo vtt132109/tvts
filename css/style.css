@@ -11071,6 +11071,336 @@ label:not([class]):has(> input[type="radio"]) {
   margin-right: auto;
 }
 
+/* --------------------------------------------------------------------------
+   A5 · ĐIỀU HƯỚNG THÁNG, THANH CÔNG CỤ LƯỚI, Ô LỊCH
+   --------------------------------------------------------------------------
+   Ba thay đổi đo được:
+   1. `#admin-month-status-badge` bỏ style inline `rgba(16,185,129,.15)` +
+      `#10b981` — cặp đó chỉ đạt 1,91:1, lỗi tương phản nặng nhất của trang.
+      Ô tháng bỏ luôn `var(--bg-body, rgba(99,102,241,.05))`, token KHÔNG tồn
+      tại (§1.5): nó vẫn rơi về giá trị dự phòng và không bao giờ đổi theo
+      theme. A4/A5 không định nghĩa `--bg-body`, chỉ xoá chỗ dùng.
+   2. Ô lịch nhận class trạng thái `is-full` / `is-warning` / `is-empty` do
+      js/admin.js đặt (ghi chú chuyển đổi của bản dựng M3). Nền dùng cặp
+      container, CỘNG một vạch dọc 3px bên trái (M4) để trạng thái còn đọc
+      được khi in đen trắng và với người không phân biệt màu.
+      `:has(.shift-status-pill...)` là fallback cho DOM dựng trước khi nạp
+      bản JS mới (D19), đặt TRƯỚC để class thật luôn thắng.
+   3. D17: thẻ Người trực 1 / 2 / 3 trên MÀN HÌNH dùng một kiểu trung tính
+      duy nhất. Trước đây vị trí 1 là `role-old` (tertiary-container) và vị
+      trí 2 là `role-new` (primary-container) — mà ở ca 2 người, vị trí CHÍNH
+      LÀ vai trò (js/scheduler.js:834-835), nên màu đó là một kênh lộ vai trò
+      ngay trên màn hình. Bản in đã trung hoà từ bước 1.2 và giữ nguyên.
+   -------------------------------------------------------------------------- */
+.schedule-month-card {
+  margin-bottom: var(--sp-5);
+  padding: var(--sp-4) var(--sp-5);
+  background: var(--m3-surface-c-low);
+  border: 1px solid transparent;
+  border-radius: var(--m3-shape-xl);
+  box-shadow: none;
+}
+
+.month-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--sp-4);
+}
+
+.month-bar-nav,
+.month-bar-tools,
+.month-quick-pick {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.month-quick-pick {
+  gap: var(--sp-2);
+}
+
+.month-bar-title {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  flex-wrap: wrap;
+  padding: var(--sp-1) var(--sp-3);
+  background: var(--m3-surface-c);
+  border: 1px solid transparent;
+  border-radius: var(--m3-shape-lg);
+}
+
+.month-bar-name {
+  font-size: var(--m3-headline-s);
+  font-weight: 800;
+  color: var(--m3-primary);
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+.month-status-badge {
+  background: var(--m3-success-container);
+  color: var(--m3-on-success-container);
+  border: 1px solid transparent;
+  font-size: var(--m3-label-s);
+  font-weight: 700;
+}
+
+.month-nav-btn {
+  min-height: var(--touch-sm);
+  font-weight: 700;
+}
+
+.month-quick-label {
+  font-size: var(--m3-body-m);
+  font-weight: 700;
+  color: var(--m3-on-surface-variant);
+  cursor: pointer;
+}
+
+.month-quick-select {
+  width: auto;
+  min-width: 170px;
+  min-height: var(--touch);
+  padding: 0 var(--sp-3);
+  font-size: var(--m3-body-m);
+  font-weight: 700;
+}
+
+.month-bar-note {
+  margin-top: var(--sp-2);
+  padding-top: var(--sp-2);
+  border-top: 1px dashed var(--m3-outline-variant);
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  font-size: var(--m3-body-m);
+  color: var(--m3-on-surface-variant);
+}
+
+/* ≤768px: ba cột cho hàng điều hướng tháng (bản M3 dòng 736-742). */
+@media (max-width: 768px) {
+  .month-bar-nav {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    width: 100%;
+    gap: var(--sp-2);
+  }
+
+  .month-bar-title {
+    justify-content: center;
+  }
+
+  .month-bar-tools,
+  .month-quick-pick {
+    width: 100%;
+  }
+
+  .month-quick-select {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+}
+
+/* --- Thanh công cụ của thẻ lưới ---------------------------------------- */
+.card-body--tight {
+  padding: var(--sp-4);
+}
+
+.card-title-month {
+  color: var(--m3-primary);
+}
+
+.grid-toolbar {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  flex-wrap: wrap;
+}
+
+.grid-toolbar-group {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-width: 0;
+}
+
+.grid-toolbar-label {
+  font-size: var(--m3-body-m);
+  font-weight: 700;
+  color: var(--m3-on-surface-variant);
+  white-space: nowrap;
+}
+
+.master-layout-toggle {
+  margin-left: var(--sp-2);
+}
+
+/* --- Lưới và ô lịch ----------------------------------------------------- */
+.admin-page .timetable-grid {
+  background: var(--m3-outline-variant);
+  border-color: transparent;
+  border-radius: var(--m3-shape-lg-i);
+  overflow: hidden;
+}
+
+.admin-page .grid-header {
+  background: var(--m3-surface-c-high);
+}
+
+.admin-page .period-cell {
+  background: var(--m3-tertiary-container);
+  color: var(--m3-on-tertiary-container);
+  border-right-color: transparent;
+}
+
+.admin-page .period-cell .period-name,
+.admin-page .period-cell .period-time {
+  color: var(--m3-on-tertiary-container);
+}
+
+/* Fallback cho DOM cũ (chưa có class is-*), đặt TRƯỚC để class thật thắng. */
+.admin-page .shift-duty-slot:has(.shift-status-pill.warning) {
+  background: var(--m3-warning-container);
+}
+
+.admin-page .shift-duty-slot:has(.shift-status-pill.empty) {
+  background: var(--m3-error-container);
+}
+
+.admin-page .shift-duty-slot {
+  background: var(--m3-surface-c-lowest);
+  border-left: 3px solid transparent;
+  gap: var(--sp-2);
+  padding: var(--sp-2);
+}
+
+.admin-page .shift-duty-slot.is-full {
+  background: var(--m3-surface-c);
+  border-left-color: var(--m3-success);
+}
+
+.admin-page .shift-duty-slot.is-warning {
+  background: var(--m3-warning-container);
+  border-left-color: var(--m3-warning);
+}
+
+.admin-page .shift-duty-slot.is-empty {
+  background: var(--m3-error-container);
+  border-left-color: var(--m3-error);
+}
+
+.admin-page .shift-duty-slot:hover {
+  background: var(--m3-surface-c-high);
+}
+
+.admin-page .shift-duty-slot.is-warning:hover {
+  background: var(--m3-warning-container);
+}
+
+.admin-page .shift-duty-slot.is-empty:hover {
+  background: var(--m3-error-container);
+}
+
+.admin-page .shift-slot-header {
+  border-bottom-color: var(--m3-outline-variant);
+  color: var(--m3-on-surface-variant);
+  gap: var(--sp-2);
+}
+
+/* --- D17: thẻ thành viên trung tính trên màn hình ----------------------- */
+.admin-page .duty-member-card.role-old,
+.admin-page .duty-member-card.role-new,
+.admin-page .duty-member-card.role-third {
+  background: var(--m3-surface-c-lowest);
+  border: 1px solid var(--m3-outline-variant);
+  border-radius: var(--m3-shape-md);
+  color: var(--m3-on-surface);
+}
+
+.admin-page .duty-member-card.role-old .member-name,
+.admin-page .duty-member-card.role-new .member-name,
+.admin-page .duty-member-card.role-third .member-name {
+  color: var(--m3-on-surface);
+}
+
+.admin-page .duty-member-card.role-old .member-mssv,
+.admin-page .duty-member-card.role-new .member-mssv,
+.admin-page .duty-member-card.role-third .member-mssv {
+  color: var(--m3-on-surface-variant);
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+/* Nhãn vị trí: 12px, không còn mang màu vai trò. */
+.admin-page .duty-member-card.role-old .member-role-tag,
+.admin-page .duty-member-card.role-new .member-role-tag,
+.admin-page .duty-member-card.role-third .member-role-tag {
+  color: var(--m3-on-surface-variant);
+  font-size: var(--m3-label-s);
+}
+
+/* Ô trống: nút viền nét đứt trung tính (trước đây nền đỏ, nằm lọt trong một
+   ô cũng nền đỏ nên không đọc nổi). */
+.admin-page .duty-member-card.empty-member {
+  width: 100%;
+  min-height: var(--touch-sm);
+  background: transparent;
+  border: 1px dashed var(--m3-outline);
+  border-radius: var(--m3-shape-md);
+  color: var(--m3-on-surface-variant);
+  font-size: var(--m3-body-m);
+  font-style: normal;
+  font-family: inherit;
+  cursor: pointer;
+  text-align: center;
+}
+
+.admin-page .duty-member-card.empty-member:hover {
+  background: var(--m3-surface-c-high);
+  background: color-mix(in srgb, var(--m3-primary) var(--m3-state-hover), transparent);
+  color: var(--m3-on-surface);
+}
+
+/* D8: ô trống "+ Thêm người thứ 3" bị ẩn — mỗi ô lịch chỉ còn tối đa hai lối
+   tác vụ khi chưa tương tác. Nút "➕ Thêm người" ở chân ô vẫn mở đúng chỗ
+   trống đó, và thẻ vẫn nằm trong innerHTML nên H25 vẫn đếm đủ 160. */
+.admin-page .duty-member-card.empty-member--third {
+  display: none;
+}
+
+.add-member-link {
+  width: 100%;
+  min-height: var(--touch-sm);
+  margin-top: var(--sp-1);
+  font-size: var(--m3-body-m);
+  font-weight: 700;
+}
+
+/* Nút đổi người: nút icon tròn 44px, không còn mờ 60% khi chưa hover. */
+.admin-page .duty-change-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: var(--touch-sm);
+  height: var(--touch-sm);
+  padding: 0;
+  border-radius: var(--m3-shape-full);
+  background: transparent;
+  color: var(--m3-on-surface-variant);
+  opacity: 1;
+  font-size: var(--m3-body-l);
+}
+
+.admin-page .duty-change-btn:hover {
+  background: var(--m3-surface-c-high);
+  background: color-mix(in srgb, var(--m3-primary) var(--m3-state-hover), transparent);
+  color: var(--m3-on-surface);
+}
+
 /* === end GĐ4 === */
 
 

@@ -3,9 +3,9 @@
   "inlineStyleAttributes": {
     "_regex": "/style=\"/g",
     "max": {
-      "admin.html": 347,
+      "admin.html": 327,
       "index.html": 81,
-      "js/admin.js": 269,
+      "js/admin.js": 267,
       "js/student.js": 36
     }
   },

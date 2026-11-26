@@ -495,3 +495,49 @@ test('admin: vùng nguy hiểm đóng sẵn, hộp xác nhận xoá đạt bộ 
     await context.close();
   }
 });
+
+// ---------------------------------------------------------------------------
+// (h) BƯỚC A5 — CLASS TRẠNG THÁI CỦA Ô LỊCH DO JS ĐẶT
+// ---------------------------------------------------------------------------
+/**
+ * Mỗi `.shift-duty-slot` phải mang ĐÚNG MỘT trong `is-full` / `is-warning` /
+ * `is-empty`, và class đó phải khớp pill trạng thái bên trong. CSS tô nền và
+ * vạch 3px theo class này, nên lệch một cái là ô báo sai trạng thái.
+ */
+test('admin: mỗi ô lịch có đúng một class is-* khớp pill trạng thái', async ({ browser }) => {
+  const { context, page } = await openAdmin(browser, 1440);
+  try {
+    await page.locator('#btn-admin-auto-schedule').click();
+    await page.waitForTimeout(1200);
+
+    const report = await page.evaluate(() => {
+      const states = ['is-full', 'is-warning', 'is-empty'];
+      const bad = [];
+      let count = 0;
+      document.querySelectorAll('#admin-timetable-grid .shift-duty-slot').forEach(slot => {
+        count++;
+        const found = states.filter(s => slot.classList.contains(s));
+        const pill = slot.querySelector('.shift-status-pill');
+        const pillState = pill && ['full', 'warning', 'empty'].find(s => pill.classList.contains(s));
+        if (found.length !== 1) {
+          bad.push(`${slot.dataset.shiftId}: ${found.length} class is-*`);
+        } else if (found[0] !== `is-${pillState}`) {
+          bad.push(`${slot.dataset.shiftId}: ${found[0]} nhưng pill là ${pillState}`);
+        }
+      });
+      return { count, bad };
+    });
+    expect(report.count, 'Lưới một tuần phải có 10 ca').toBe(10);
+    expect(report.bad, `Ô lịch sai class trạng thái: ${report.bad.join('; ')}`).toEqual([]);
+
+    // D8: ô trống "+ Thêm người thứ 3" vẫn nằm trong DOM nhưng bị ẩn.
+    const thirdHidden = await page.evaluate(() => {
+      const list = [...document.querySelectorAll('#admin-timetable-grid .empty-member--third')];
+      return { total: list.length, visible: list.filter(el => el.offsetParent !== null).length };
+    });
+    expect(thirdHidden.total, 'Ô trống thứ 3 vẫn phải nằm trong innerHTML').toBeGreaterThan(0);
+    expect(thirdHidden.visible, 'D8: ô trống thứ 3 phải bị ẩn').toBe(0);
+  } finally {
+    await context.close();
+  }
+});

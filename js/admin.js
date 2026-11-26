@@ -4898,10 +4898,16 @@ function renderStudentTable() {
       ? [newMem, thirdMem].filter(Boolean).length
       : [thirdMem].filter(Boolean).length;
 
+    // Ô TRỐNG là một nút thật (bước A5): trước đây nó là <div onclick> với
+    // `cursor:pointer` ở style inline — bàn phím không tới được và trình đọc
+    // màn hình không biết đó là chỗ bấm. Giữ nguyên `onclick` inline (H25:
+    // manual_assignment đếm đúng 160 lời gọi adminOpenReassignModal).
+    // `o.extraClass` mang `empty-member--third` cho ô "+ Thêm người thứ 3":
+    // D8 ẩn ô đó bằng CSS, nó VẪN nằm trong innerHTML nên tổng vẫn là 160.
     const memberCard = (member, openRole, opts) => {
       const o = opts || {};
       if (!member) {
-        return `<div class="duty-member-card empty-member" onclick="${open(openRole)}" style="cursor:pointer;" title="${escapeHtml(o.emptyTitle || '')}"><span>${escapeHtml(o.emptyLabel || '+ Chưa có')}</span></div>`;
+        return `<button type="button" class="duty-member-card empty-member${o.extraClass ? ' ' + o.extraClass : ''}" onclick="${open(openRole)}" title="${escapeHtml(o.emptyTitle || '')}"><span>${escapeHtml(o.emptyLabel || '+ Chưa có')}</span></button>`;
       }
       return `
         <div class="duty-member-card ${o.className || 'role-old'}" title="${escapeHtml(o.title || '')}">
@@ -4910,7 +4916,7 @@ function renderStudentTable() {
             <span class="member-name">${escapeHtml(member.fullName)}</span>
             <span class="member-mssv">MSSV: ${escapeHtml(member.studentId)}</span>
           </div>
-          <button class="duty-change-btn" onclick="${open(openRole)}" title="Đổi bạn khác">🔄</button>
+          <button class="duty-change-btn" onclick="${open(openRole)}" aria-label="Đổi người trực" title="Đổi bạn khác">🔄</button>
         </div>`;
     };
 
@@ -4939,7 +4945,8 @@ function renderStudentTable() {
         tag: '👥 Người thêm thứ 3',
         title: 'Người thêm thứ 3 (gán tay)',
         emptyLabel: '+ Thêm người thứ 3',
-        emptyTitle: 'Nhấn để thêm người thứ 3 vào ca'
+        emptyTitle: 'Nhấn để thêm người thứ 3 vào ca',
+        extraClass: 'empty-member--third'
       });
       if (oldMem) {
         statusClass = 'full';
@@ -4964,7 +4971,8 @@ function renderStudentTable() {
         className: 'role-third', tag: '👥 Người thêm thứ 3',
         title: 'Người thứ 3 xếp thêm (thủ công)',
         emptyLabel: '+ Thêm người thứ 3',
-        emptyTitle: 'Nhấn để thêm người thứ 3 vào ca'
+        emptyTitle: 'Nhấn để thêm người thứ 3 vào ca',
+        extraClass: 'empty-member--third'
       });
       if (oldMem && newMem) {
         statusClass = 'full';
@@ -4977,12 +4985,20 @@ function renderStudentTable() {
     }
 
     const statusPill = `<span class="shift-status-pill ${statusClass}">${statusLabel}</span>`;
+    // "➕ Thêm người" là nút dạng chữ (btn--text) cao 44px; chuỗi và onclick
+    // giữ nguyên từng ký tự (H13, manual_assignment:593 đếm ≥ 40 lần).
+    // Bỏ style inline: cỡ 0,72rem = 11,52px là lỗi "chữ < 12px" nhiều nhất
+    // của trang quản trị trong bản audit mốc (10/13 dòng).
     const addButton = nextExtraRole
-      ? `<button type="button" class="btn btn-secondary btn-sm" onclick="${open(nextExtraRole)}" style="margin-top:0.35rem;font-size:0.72rem;font-weight:700;width:100%;" title="Thêm người vào ca này (tối đa 3 người)">➕ Thêm người</button>`
+      ? `<button type="button" class="btn btn-secondary btn-sm btn--text add-member-link" onclick="${open(nextExtraRole)}" title="Thêm người vào ca này (tối đa 3 người)">➕ Thêm người</button>`
       : '';
 
+    // `is-${statusClass}` là hook TRẠNG THÁI do JS đặt (§3.4, ghi chú chuyển
+    // đổi của bản dựng M3): CSS tô ô thiếu / trống bằng container cảnh báo mà
+    // không phải dò `:has(.shift-status-pill.warning)`. Class được THÊM VÀO
+    // CUỐI danh sách nên mọi selector cũ vẫn khớp.
     return `
-      <div class="grid-cell shift-duty-slot" data-shift-id="${escapeHtml(shiftId)}"${weekNum ? ` data-week-number="${weekNum}"` : ''}>
+      <div class="grid-cell shift-duty-slot is-${statusClass}" data-shift-id="${escapeHtml(shiftId)}"${weekNum ? ` data-week-number="${weekNum}"` : ''}>
         <div class="shift-slot-header">
           <span>${escapeHtml(info.dayName || '')}</span>
           ${statusPill}
