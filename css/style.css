@@ -8922,8 +8922,192 @@ p.hero-cluster-hint--danger {
 
 
 /* === 04f FORMS (2.7f) === */
-/* Ô nhập cao 48, nền surface-c-lowest, viền outline, bo 16, aria-invalid.
-   Chưa có quy tắc nào: chờ lô 2.7f. */
+/* Công thức M3 cho ô nhập, ô chọn, vùng văn bản, nhãn, chú thích, trạng thái
+   lỗi và checkbox/radio. Selector GOM CLASS CŨ (.form-group / .form-label /
+   .form-input / .form-select / .form-hint) theo §3.4 — không đổi tên gì.
+   Chỉ đọc vai trò --m3-* và các thang token: không hex trần, không cờ ưu tiên.
+
+   16px CHỐNG TỰ ĐỘNG ZOOM CỦA iOS — hai quy tắc cũ được GIỮ NGUYÊN:
+     • khối @media (max-width: 768px) ở ~dòng 4914 (4 ô MSSV/PIN, có cờ ưu tiên);
+     • khối @media (max-width: 768px) ở ~dòng 6511 (input/select/textarea và
+       .form-input/.form-select/.form-textarea).
+   Khối này đặt sàn 16px cho MỌI độ rộng (font-size: var(--m3-body-l) = 1rem,
+   không nở ra ở ≥769px), nên không quy tắc nào đứng sau hạ ô nhập xuống dưới
+   16px nữa — hai quy tắc kia vẫn là lưới an toàn.
+
+   Nhãn và chú thích đều ≥ 12px (D18): --m3-label-l = 14px, --m3-body-m = 14px.
+
+   VÙNG CHẠM của checkbox/radio: 24×24 ⇒ ≥ 24px (WCAG 2.5.8). Nơi chúng là đích
+   CHÍNH thì nhãn bọc ngoài đã ≥ 44px (.slot-checkbox-label, .matrix-cell label,
+   .admin-slot-cb-label: min-height 48px ở ~dòng 4833; .slot-toggle 52px;
+   .mode-radio-card / .role-card-label là thẻ lớn), và quy tắc
+   `label:not([class]):has(> input…)` dưới đây đặt sàn 44px cho những nhãn
+   không có class còn lại. `:has()` ở đây chỉ nới vùng chạm, không mang thông
+   tin trạng thái, nên không cần khai báo fallback đứng trước (D19). */
+
+/* --- Nhóm field: nhãn trên, ô giữa, chú thích dưới --- */
+.form-group {
+  margin-bottom: var(--sp-5);
+}
+
+.form-label {
+  display: block;
+  margin-bottom: var(--sp-2);
+  font-size: var(--m3-label-l);
+  font-weight: 700;
+  color: var(--m3-on-surface);
+}
+
+.form-label .required {
+  margin-left: var(--sp-1);
+  color: var(--m3-on-error-container);
+}
+
+.form-hint {
+  margin-top: var(--sp-1);
+  font-size: var(--m3-body-m);
+  color: var(--m3-on-surface-variant);
+}
+
+/* --- Ô nhập, ô chọn, vùng văn bản --- */
+.form-input,
+.form-select,
+.form-textarea,
+textarea.form-input {
+  width: 100%;
+  min-width: 0;
+  min-height: var(--touch);
+  padding: var(--sp-3) var(--sp-4);
+  font-family: inherit;
+  font-size: var(--m3-body-l);
+  color: var(--m3-on-surface);
+  background-color: var(--m3-surface-c-lowest);
+  border: 1.5px solid var(--m3-outline);
+  border-radius: var(--m3-shape-lg);
+  transition: border-color var(--m3-ease-standard), background-color var(--m3-ease-standard);
+}
+
+.form-textarea,
+textarea.form-input {
+  min-height: calc(var(--touch) * 2);
+  resize: vertical;
+}
+
+/* Mũi nhọn của ô chọn vẽ bằng hai gradient `currentColor`: không thêm tệp ảnh,
+   không hex trần, và tự đổi màu theo theme.
+   CHỈ áp cho `.form-select`. `select.form-input` giữ mũi nhọn gốc của trình
+   duyệt vì `appearance: none` bỏ chỗ trống UA dành cho mũi nhọn, mà chỗ đó
+   phải bù lại bằng `padding-right` — thứ bị style INLINE đè (admin.html:851
+   `#admin-select-quick-month` có `padding: 0.4rem 0.75rem; width: auto`, nên
+   mũi nhọn sẽ đè lên chữ). Chuyển nốt khi lô dọn style inline đổi các select
+   đó sang class `.form-select`. */
+.form-select {
+  appearance: none;
+  -webkit-appearance: none;
+  padding-right: var(--sp-10);
+  background-image: linear-gradient(45deg, transparent 50%, currentColor 50%),
+                    linear-gradient(135deg, currentColor 50%, transparent 50%);
+  background-position: calc(100% - 22px) calc(50% + 2px), calc(100% - 16px) calc(50% + 2px);
+  background-size: 6px 6px, 6px 6px;
+  background-repeat: no-repeat;
+}
+
+.form-input:hover,
+.form-select:hover,
+.form-textarea:hover,
+textarea.form-input:hover {
+  border-color: var(--m3-on-surface-variant);
+}
+
+/* Vòng focus 3px, offset 2 (bài học QA 8; bản M3 dòng 156-158). Bỏ quầng
+   box-shadow cũ để không có hai vòng lồng nhau. */
+.form-input:focus,
+.form-input:focus-visible,
+.form-select:focus,
+.form-select:focus-visible,
+.form-textarea:focus,
+.form-textarea:focus-visible,
+textarea.form-input:focus,
+textarea.form-input:focus-visible {
+  border-color: var(--m3-primary);
+  outline: 3px solid var(--m3-primary);
+  outline-offset: 2px;
+  box-shadow: none;
+}
+
+/* Vô hiệu: hạ bằng BỀ MẶT, không bằng opacity (opacity kéo chữ xuống dưới
+   4,5:1 — xem công thức nút ở §3.4). */
+.form-input:disabled,
+.form-select:disabled,
+.form-textarea:disabled,
+textarea.form-input:disabled {
+  background-color: var(--m3-surface-c-high);
+  color: var(--m3-on-surface-variant);
+  border-color: var(--m3-outline-variant);
+  cursor: not-allowed;
+}
+
+/* --- Trạng thái lỗi: [aria-invalid="true"] (§3.4) ---
+   Màu chỉ là kênh phụ: nội dung lỗi luôn nằm ở dòng chữ mà aria-describedby
+   trỏ tới, nên người không phân biệt được màu vẫn đọc được lỗi. */
+.form-input[aria-invalid="true"],
+.form-select[aria-invalid="true"],
+.form-textarea[aria-invalid="true"],
+textarea.form-input[aria-invalid="true"] {
+  border-color: var(--m3-error);
+  border-width: 2px;
+}
+
+.form-input[aria-invalid="true"]:focus,
+.form-input[aria-invalid="true"]:focus-visible,
+.form-select[aria-invalid="true"]:focus,
+.form-select[aria-invalid="true"]:focus-visible,
+.form-textarea[aria-invalid="true"]:focus,
+.form-textarea[aria-invalid="true"]:focus-visible,
+textarea.form-input[aria-invalid="true"]:focus,
+textarea.form-input[aria-invalid="true"]:focus-visible {
+  border-color: var(--m3-error);
+  outline-color: var(--m3-error);
+}
+
+/* Dòng thông báo lỗi đi kèm ô (đích của aria-describedby). */
+.form-hint--error {
+  color: var(--m3-on-error-container);
+  font-weight: 600;
+}
+
+/* --- Checkbox và radio ---
+   Phải liệt kê kèm các selector cũ có độ ưu tiên cao hơn (0,1,x), nếu không
+   chúng vẫn giữ 17–22px và vùng chạm nhỏ hơn 24px. */
+input[type="checkbox"],
+input[type="radio"],
+.slot-checkbox-label input[type="checkbox"],
+.matrix-cell input[type="checkbox"],
+.mode-radio-card input[type="radio"],
+.admin-slot-cb,
+.cb-student-row,
+.event-student-cb {
+  width: 24px;
+  height: 24px;
+  flex: 0 0 auto;
+  margin: 0;
+  accent-color: var(--m3-primary);
+  cursor: pointer;
+}
+
+input[type="checkbox"]:focus-visible,
+input[type="radio"]:focus-visible {
+  outline: 3px solid var(--m3-primary);
+  outline-offset: 2px;
+}
+
+/* Nhãn không có class bọc trực tiếp một checkbox/radio: sàn 44px cho vùng
+   chạm. Chỉ nhắm `label:not([class])` để KHÔNG hạ các nhãn đã cao hơn
+   (.slot-toggle 52px, .slot-checkbox-label 48px, .mode-radio-card…). */
+label:not([class]):has(> input[type="checkbox"]),
+label:not([class]):has(> input[type="radio"]) {
+  min-height: var(--touch-sm);
+}
 /* === end 04f === */
 
 
