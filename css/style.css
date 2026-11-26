@@ -2129,23 +2129,10 @@ select.form-input,
   color: var(--danger-text);
 }
 
-/* 3. Hiệu ứng ca đã chọn trước đó trên ma trận */
-.slot-toggle.pre-checked {
-  box-shadow: 0 0 0 2px #3b82f6 !important;
-}
-
-.slot-toggle.pre-checked::after {
-  content: '✓ Đã lưu';
-  position: absolute;
-  top: 2px;
-  right: 4px;
-  font-size: var(--m3-body-s);
-  font-weight: 700;
-  color: #1d4ed8;
-  background: #dbeafe;
-  padding: 1px 4px;
-  border-radius: 3px;
-}
+/* 3. ~~Hiệu ứng ca đã chọn trước đó trên ma trận~~ — XOÁ ở bước S3.
+   Class `pre-checked` không còn được gắn ở đâu cả (js/student.js chỉ còn một
+   dòng classList.remove), nên hai quy tắc này là CSS chết; chúng mang một
+   `!important` và ba mã hex xanh dương không có bản chế độ tối. */
 
 /* 4. Trạng thái khóa ma trận khi đóng cổng */
 .matrix-container-locked {
@@ -4435,34 +4422,12 @@ select.form-input,
   gap: 0.35rem;
 }
 
-.btn-chip-copy {
-  background: #e0f2fe !important;
-  color: #0369a1 !important;
-  border: 1.5px solid #7dd3fc !important;
-  font-weight: 700 !important;
-}
-
-.btn-chip-copy:hover {
-  background: #bae6fd !important;
-  border-color: #38bdf8 !important;
-  color: #0284c7 !important;
-}
-
-[data-theme="dark"] .btn-chip-copy {
-  background: rgba(14, 165, 233, 0.18) !important;
-  color: #7dd3fc !important;
-  border-color: rgba(14, 165, 233, 0.35) !important;
-}
-
-.btn-chip-clear {
-  color: #dc2626 !important;
-  border-color: #fca5a5 !important;
-}
-
-.btn-chip-clear:hover {
-  background: #fef2f2 !important;
-  border-color: #ef4444 !important;
-}
+/* ~~.btn-chip-copy / .btn-chip-clear~~ — XOÁ ở bước S3.
+   Hai chip này chỉ có ở index.html. Mười lăm `!important` kèm hex cứng
+   (#e0f2fe / #0369a1 / #dc2626 / #fca5a5…) khoá chặt cả màu chữ: ở chế độ
+   tối chữ #dc2626 trên nền #1D1B20 chỉ đạt 3,54:1, và không quy tắc nào đè
+   được nếu không thêm `!important` mới. Bản M3 của chúng (chip assist và
+   chip danger, đọc từ --m3-*) nằm trong khối "GĐ3 STUDENT" ở cuối file. */
 
 /* Counter in Card Header */
 .selected-counter {
@@ -4629,15 +4594,7 @@ select.form-input,
 
 /* Mobile Responsiveness */
 @media (max-width: 768px) {
-  .month-week-tabs {
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    padding-bottom: 0.6rem;
-  }
-  .month-week-tab {
-    min-width: 105px;
-    padding: 0.5rem 0.35rem;
-  }
+  /* .month-week-tabs / .month-week-tab: xem khối "GĐ3 STUDENT" (bước S3). */
   .matrix-toolbar-header {
     flex-direction: column;
     align-items: flex-start;
@@ -4860,56 +4817,12 @@ button.btn,
 
 /* Sticky Week Navigation on Mobile */
 @media (max-width: 768px) {
-  .month-week-tabs-container {
-    position: sticky;
-    top: 0;
-    z-index: var(--z-sticky);
-    background: var(--bg-card);
-    padding: 0.5rem 0;
-    box-shadow: 0 4px 12px -2px rgba(0, 0, 0, 0.08);
-    backdrop-filter: blur(10px);
-  }
-
-  .month-week-tabs {
-    display: flex;
-    overflow-x: auto;
-    scroll-snap-type: x mandatory;
-    -webkit-overflow-scrolling: touch;
-    gap: 0.5rem;
-    padding: 0.25rem 0.5rem 0.5rem;
-    scrollbar-width: none;
-  }
-
-  .month-week-tabs::-webkit-scrollbar {
-    display: none;
-  }
-
-  .month-week-tab {
-    scroll-snap-align: start;
-    flex-shrink: 0;
-    min-width: 120px;
-    min-height: 46px;
-    border-radius: var(--radius-md, 12px);
-    font-size: var(--m3-label-l);
-  }
-
-  /* Quick Actions Grid on Mobile (2x2) */
-  .matrix-quick-toolbar,
-  .matrix-quick-btns {
-    display: grid !important;
-    grid-template-columns: repeat(2, 1fr) !important;
-    gap: 0.6rem !important;
-    width: 100% !important;
-  }
-
-  .matrix-quick-toolbar .btn-quick-fill,
-  .matrix-quick-btns .btn-chip {
-    width: 100% !important;
-    min-height: 46px !important;
-    padding: 0.6rem 0.5rem !important;
-    font-size: var(--m3-label-l) !important;
-    text-align: center;
-  }
+  /* ~~.month-week-tabs-container / .month-week-tabs / .month-week-tab và lưới
+     2x2 cho .matrix-quick-btns~~ — XOÁ ở bước S3.
+     Cả năm class đều CHỈ có ở index.html; bản mới của chúng nằm trong khối
+     "GĐ3 STUDENT" ở cuối file (thẻ tuần dạng nhóm pill, chip 44px xếp theo
+     dòng). Riêng .month-week-tabs-container không có trong markup nào.
+     Mười hai `!important` ở đây là lý do bản cũ không thể bị đè tử tế. */
 
   /* MSSV Lookup Input on Mobile (Prevent iOS auto-zoom) */
   #input-lookup-mssv,
@@ -5935,572 +5848,6 @@ input[type="checkbox"]:checked {
 }
 
 
-
-/* ==========================================================================
-   CỔNG SINH VIÊN - LỚP GIAO DIỆN MỚI (tiền tố .sv-)
-   --------------------------------------------------------------------------
-   File này dùng CHUNG với admin.html. Toàn bộ khối bên dưới chỉ khai báo
-   class mới có tiền tố `sv-` (kèm style lại các rule cũ của index.html theo
-   đúng phạm vi class sv- để không đụng vào trang quản trị).
-   Nội dung:
-     1. Bộ chọn tuần ‹ ›  (thay thanh 5 tab bị cắt ở 375px)
-     2. 5 chip tuần gọn, vừa đủ bề rộng 375px, không cuộn ngang
-     3. Ma trận ca dọc theo ngày: 5 cột Thứ 2 → Thứ 6, mỗi ngày 2 ca
-        Sáng/Chiều xếp cạnh nhau -> thấy đủ 10 ô, KHÔNG cuộn ngang
-     4. Chữ trong ô ca >= 12px (desktop) và >= 13px (điện thoại)
-     5. Nhóm nút "Bỏ chọn" tách biệt khỏi nhóm "Chọn nhanh"
-     6. Thanh tóm tắt số ca đã chọn dính ngay dưới ma trận
-     7. Ô MSSV / ô tra cứu to & rõ trên điện thoại
-     8. Hook sẵn cho trạng thái "ca đã có người xếp" (.sv-slot-taken / .sv-slot-free)
-   ========================================================================== */
-
-/* --------------------------------------------------------------------------
-   1. BỘ CHỌN TUẦN: nút ‹ › + nhãn tuần đang chọn (luôn hiện)
-   -------------------------------------------------------------------------- */
-.sv-week-nav {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  background: var(--bg-card);
-  border: 1.5px solid var(--border-color);
-  border-radius: var(--radius-md);
-  padding: 0.35rem;
-  margin-bottom: 0.6rem;
-  box-shadow: var(--shadow-sm);
-}
-
-.sv-week-arrow {
-  flex: 0 0 auto;
-  min-width: 48px;
-  min-height: 48px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  padding: 0 0.55rem;
-  font-family: inherit;
-  font-size: var(--m3-headline-l);
-  font-weight: 700;
-  line-height: 1;
-  color: var(--primary);
-  background: var(--primary-light);
-  border: 1.5px solid transparent;
-  border-radius: var(--radius-sm);
-  cursor: pointer;
-  user-select: none;
-  -webkit-tap-highlight-color: transparent;
-  transition: color var(--transition-fast), background-color var(--transition-fast),
-              border-color var(--transition-fast), transform var(--transition-fast);
-}
-
-.sv-week-arrow:hover {
-  background: var(--primary);
-  border-color: var(--primary);
-  color: var(--on-primary);
-}
-
-.sv-week-arrow:active {
-  transform: scale(0.92);
-}
-
-.sv-week-arrow:focus-visible {
-  outline: 3px solid var(--border-focus);
-  outline-offset: 2px;
-}
-
-.sv-week-nav-center {
-  flex: 1 1 auto;
-  min-width: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 0.15rem 0.2rem;
-}
-
-/* #current-week-label do js/student.js ghi innerHTML:
-   "📍 Đang chọn ca cho: <strong>Tuần 1 (05/10/2026 - 09/10/2026)</strong>" */
-.sv-week-indicator {
-  width: 100%;
-  justify-content: center;
-  text-align: center;
-  font-size: var(--m3-body-m);
-  font-weight: 600;
-  line-height: 1.35;
-  padding: 0.4rem 0.6rem;
-  border-radius: var(--radius-sm);
-  white-space: normal;
-  overflow-wrap: anywhere;
-}
-
-.sv-week-indicator strong {
-  font-weight: 800;
-  color: var(--primary);
-}
-
-[data-theme="dark"] .sv-week-arrow {
-  color: var(--text-main);
-}
-
-/* --------------------------------------------------------------------------
-   2. 5 CHIP TUẦN: co lại để đủ 5 nút trong 375px, không cuộn ngang
-   -------------------------------------------------------------------------- */
-.sv-week-tabs {
-  overflow-x: auto;
-  -webkit-overflow-scrolling: touch;
-}
-
-.sv-week-tabs::-webkit-scrollbar {
-  height: 5px;
-}
-
-.sv-week-tabs::-webkit-scrollbar-thumb {
-  background: var(--border-color);
-  border-radius: var(--radius-full);
-}
-
-/* --------------------------------------------------------------------------
-   3. NHÓM NÚT CHỌN NHANH / BỎ CHỌN
-   -------------------------------------------------------------------------- */
-.sv-quick-toolbar {
-  margin-bottom: 0.75rem;
-}
-
-.sv-quick-group-title {
-  flex: 0 0 100%;
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  margin: 0.15rem 0 0.05rem;
-  font-size: var(--m3-body-s);
-  font-weight: 800;
-  letter-spacing: 0.09em;
-  text-transform: uppercase;
-  color: var(--text-muted);
-  line-height: 1.2;
-}
-
-.sv-quick-group-title::after {
-  content: '';
-  flex: 1 1 auto;
-  height: 1px;
-  background: var(--border-color);
-}
-
-.sv-quick-group-title--clear {
-  color: #dc2626;
-}
-
-.sv-quick-group-title--clear::after {
-  background: #fecaca;
-}
-
-[data-theme="dark"] .sv-quick-group-title--clear {
-  color: #fca5a5;
-}
-
-[data-theme="dark"] .sv-quick-group-title--clear::after {
-  background: rgba(239, 68, 68, 0.35);
-}
-
-/* Nút chọn nhanh trong khu vực này: dễ đọc hơn (mặc định .btn-chip chỉ 0.76rem) */
-.sv-quick-btns .btn-chip {
-  font-size: var(--m3-label-l);
-  min-height: 38px;
-  padding: 0.45rem 0.85rem;
-}
-
-/* Chip "Bỏ chọn" nổi bật hơn, tránh bấm nhầm khi đang chọn */
-.sv-quick-btns .btn-chip-clear {
-  background: #fef2f2;
-  border-color: #fca5a5;
-  color: #b91c1c;
-  font-weight: 700;
-}
-
-.sv-quick-btns .btn-chip-clear:hover {
-  background: #fee2e2;
-  color: #991b1b;
-  border-color: #f87171;
-}
-
-[data-theme="dark"] .sv-quick-btns .btn-chip-clear {
-  background: rgba(239, 68, 68, 0.14);
-  border-color: rgba(239, 68, 68, 0.45);
-  color: #fca5a5;
-}
-
-/* --------------------------------------------------------------------------
-   4. MA TRẬN CA: chữ to hơn (mục 5 yêu cầu) + hook trạng thái ca đã xếp
-   -------------------------------------------------------------------------- */
-.sv-matrix .slot-toggle .slot-state-text {
-  font-size: var(--m3-body-s);   /* 12px */
-  line-height: 1.25;
-}
-
-.sv-matrix .slot-toggle {
-  min-height: 56px;
-}
-
-/* --- Trạng thái "ca còn trống / đã có người xếp" (js/student.js gắn class) ---
-   paintSlotAvailability() trong js/student.js đọc lịch tháng và gắn
-   sv-slot-free / sv-slot-taken vào ô <td>.
-
-   QUAN TRỌNG: ô "đã xếp" KHÔNG bị khoá. Nhiều CTV có thể cùng đăng ký rảnh một
-   ca — bộ xếp mới chọn 1 Chính Thức + 1 Tập Sự cho ca đó. Nên ô đã xếp vẫn
-   tick/bỏ tick bình thường; chỉ làm mờ + gạch ngang nhãn để nhìn ra là ca đã
-   có người. Không được thêm pointer-events: none hay cursor: not-allowed ở
-   đây — sẽ chặn đăng ký của những người còn lại. */
-.sv-matrix td.sv-slot-free .slot-toggle {
-  border-style: solid;
-  border-color: var(--success);
-  background: var(--success-bg);
-}
-
-.sv-matrix td.sv-slot-taken .slot-toggle:not(:has(input[type="checkbox"]:checked)) {
-  opacity: 0.62;
-  border-style: solid;
-  border-color: var(--border-color);
-  background: var(--bg-card-hover);
-}
-
-.sv-matrix td.sv-slot-taken .slot-state-text {
-  text-decoration: line-through;
-}
-
-/* --------------------------------------------------------------------------
-   5. THANH TÓM TẮT DÍNH NGAY DƯỚI MA TRẬN (giữ #selected-shift-count)
-   -------------------------------------------------------------------------- */
-.sv-summary {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 0.5rem 0.9rem;
-  margin: 0.75rem 0 0;
-  padding: 0.65rem 0.9rem;
-  border: 1.5px solid #c7d2fe;
-  border-radius: var(--radius-md);
-  background: linear-gradient(135deg, rgba(79, 70, 229, 0.09), rgba(6, 182, 212, 0.07));
-}
-
-.sv-summary .selected-counter {
-  flex-direction: row;
-  align-items: center;
-  justify-content: flex-start;
-  flex-wrap: wrap;
-  gap: 0.45rem 0.6rem;
-  background: none;
-  padding: 0;
-}
-
-.sv-summary .counter-total {
-  font-size: var(--m3-body-l);
-  font-weight: 800;
-  color: var(--primary);
-}
-
-.sv-summary .counter-breakdown {
-  font-size: var(--m3-label-m);
-  font-weight: 700;
-}
-
-.sv-summary-note {
-  display: flex;
-  flex-direction: column;
-  gap: 0.1rem;
-  text-align: right;
-  min-width: 0;
-}
-
-.sv-summary-note-title {
-  font-size: var(--m3-label-m);
-  font-weight: 700;
-  color: var(--text-main);
-}
-
-.sv-summary-note-hint {
-  font-size: var(--m3-label-m);
-  color: var(--text-muted);
-  line-height: 1.35;
-}
-
-[data-theme="dark"] .sv-summary {
-  border-color: rgba(129, 140, 248, 0.4);
-  background: linear-gradient(135deg, rgba(99, 102, 241, 0.16), rgba(6, 182, 212, 0.1));
-}
-
-/* --------------------------------------------------------------------------
-   6. CHÚ GIẢI CA (chỉ hiện ở chế độ ma trận dọc trên điện thoại)
-   -------------------------------------------------------------------------- */
-.sv-matrix-legend {
-  display: none;
-}
-
-.sv-matrix-legend b {
-  color: var(--text-main);
-}
-
-/* --------------------------------------------------------------------------
-   7. CÁC BỘ PHẬN PHỤ (bước hướng dẫn trong header, hàng tra cứu)
-   -------------------------------------------------------------------------- */
-.sv-header-steps {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.4rem;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.sv-header-step {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.35rem;
-  padding: 0.3rem 0.7rem;
-  font-size: var(--m3-body-s);
-  font-weight: 600;
-  color: var(--text-muted);
-  background: var(--bg-card-hover);
-  border: 1px solid var(--border-color);
-  border-radius: var(--radius-full);
-}
-
-.sv-header-step-num {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 18px;
-  height: 18px;
-  border-radius: 50%;
-  background: var(--primary);
-  color: var(--on-primary);
-  font-size: var(--m3-label-m);
-  font-weight: 800;
-}
-
-/* ==========================================================================
-   8. THIẾT BỊ DI ĐỘNG (đo thật: viewport 375px, khung ma trận chỉ còn 275px)
-   ========================================================================== */
-@media (max-width: 700px) {
-
-  /* --- Thu hẹp đệm trong card để dành chỗ ngang cho 5 cột --- */
-  .sv-card-body {
-    padding: 1rem 0.65rem !important;
-  }
-
-  .sv-header-steps {
-    display: none;   /* trên điện thoại: ưu tiên đưa ô MSSV lên trên màn hình */
-  }
-
-  /* --- 8.1 Ma trận: bảng -> lưới 5 cột dọc theo ngày ---
-     <thead>/<tbody>/<tr> bị "hoá" bằng display:contents để ô trở thành
-     item của lưới. Sau khi ẩn 2 ô nhãn "Ca / Giờ", thứ tự tự động là:
-       hàng 1 = 5 tiêu đề ngày (Thứ 2 → Thứ 6)
-       hàng 2 = 5 ca Sáng
-       hàng 3 = 5 ca Chiều
-     => thấy đủ 10 ô, không cuộn ngang. */
-  .sv-matrix-wrapper {
-    overflow-x: visible;
-    -webkit-overflow-scrolling: auto;
-  }
-
-  .sv-matrix {
-    display: grid;
-    grid-template-columns: repeat(5, minmax(0, 1fr));
-    gap: 6px;
-    width: 100%;
-    min-width: 0;
-    border-collapse: separate;
-    border-spacing: 0;
-  }
-
-  .sv-matrix > thead,
-  .sv-matrix > tbody,
-  .sv-matrix thead > tr,
-  .sv-matrix tbody > tr {
-    display: contents;
-  }
-
-  /* Ẩn 2 ô tiêu đề hàng bên trái ("Ca / Giờ", "☀️ Sáng", "🌤️ Chiều"):
-     thông tin này đã có ở .sv-matrix-legend ngay dưới ma trận. */
-  .sv-matrix .period-header {
-    display: none;
-  }
-
-  .sv-matrix th,
-  .sv-matrix td {
-    min-width: 0;
-    padding: 0;
-    border: none;
-    background: transparent;
-  }
-
-  .sv-matrix th {
-    background: var(--bg-card-hover);
-    border: 1px solid var(--border-color);
-    border-radius: var(--radius-sm);
-    padding: 0.35rem 0.1rem;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 0.2rem;
-  }
-
-  .sv-matrix .matrix-col-day {
-    font-size: var(--m3-body-m);
-    line-height: 1.15;
-    letter-spacing: -0.02em;
-  }
-
-  .sv-matrix .matrix-col-date {
-    font-size: var(--m3-body-s);
-    margin-top: 0;
-    padding: 0.05rem 0.35rem;
-  }
-
-  .sv-matrix .slot-toggle {
-    min-height: 60px;
-    height: 100%;
-    padding: 0.4rem 0.1rem;
-    gap: 0.15rem;
-    border-radius: var(--radius-sm);
-  }
-
-  .sv-matrix .slot-toggle .slot-state-text {
-    font-size: var(--m3-body-m);   /* 14px trên điện thoại */
-    line-height: 1.2;
-  }
-
-  /* --- 8.2 Chú giải ca (thay cho cột "Ca / Giờ" bị ẩn) --- */
-  .sv-matrix-legend {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.2rem 0.75rem;
-    margin-top: 0.55rem;
-    padding: 0.4rem 0.6rem;
-    font-size: var(--m3-label-m);
-    color: var(--text-muted);
-    background: var(--bg-card-hover);
-    border-radius: var(--radius-sm);
-  }
-
-  .sv-legend-hint {
-    opacity: 0.9;
-  }
-
-  /* --- 8.3 5 chip tuần vừa đủ bề rộng, không cuộn ngang --- */
-  .sv-week-tabs {
-    overflow: visible;
-    gap: 0.22rem;
-    padding: 0.3rem;
-    margin-bottom: 0.75rem;
-  }
-
-  .sv-week-tabs .month-week-tab {
-    flex: 1 1 0;
-    min-width: 0;
-    min-height: 46px;
-    padding: 0.45rem 0.1rem;
-    gap: 0.15rem;
-    border-radius: var(--radius-sm);
-  }
-
-  .sv-week-tabs .tab-week-title {
-    font-size: var(--m3-body-s);   /* 12px */
-    white-space: nowrap;
-    letter-spacing: -0.02em;
-  }
-
-  /* Khoảng ngày đã hiện đầy đủ ở #current-week-label phía trên -> ẩn ở đây
-     cho đỡ chật, và dùng cả chỗ để badge số ca lớn hơn. */
-  .sv-week-tabs .tab-week-dates {
-    display: none;
-  }
-
-  .sv-week-tabs .tab-week-count {
-    font-size: var(--m3-label-m);
-    padding: 0.05rem 0.3rem;
-  }
-
-  .sv-week-tabs .month-week-tab.tab-view-all {
-    border-left: 1px solid var(--border-color);
-  }
-
-  /* --- 8.4 Nhãn tuần đang chọn --- */
-  .sv-week-indicator {
-    font-size: var(--m3-body-m);
-    padding: 0.3rem 0.35rem;
-  }
-
-  /* --- 8.5 Nhóm nút: mỗi nhãn nhóm chiếm nguyên 1 hàng của lưới 2 cột --- */
-  .sv-quick-group-title {
-    grid-column: 1 / -1;
-    margin: 0.3rem 0 0;
-  }
-
-  /* --- 8.6 Thanh tóm tắt: xếp dọc cho dễ đọc --- */
-  .sv-summary {
-    align-items: flex-start;
-    flex-direction: column;
-    gap: 0.35rem;
-    padding: 0.6rem 0.75rem;
-  }
-
-  .sv-summary .counter-total {
-    font-size: var(--m3-body-l);
-  }
-
-  .sv-summary-note {
-    text-align: left;
-  }
-
-  /* --- 8.7 Thanh nút gửi đăng ký: xếp dọc, nút chính ở dưới (gần ngón tay) --- */
-  .sv-action-bar {
-    flex-direction: column !important;
-    align-items: stretch !important;
-    gap: 0.6rem !important;
-  }
-
-  .sv-action-bar .btn {
-    width: 100% !important;
-    max-width: none !important;
-    flex: none !important;
-    min-height: 50px;
-    padding: 0.8rem 1rem !important;
-    white-space: normal;
-  }
-
-  /* --- 8.8 Ô tra cứu: nhập MSSV xong bấm nút nằm dọc, cả hai full width --- */
-  .sv-lookup-row {
-    flex-direction: column !important;
-    align-items: stretch !important;
-    max-width: none !important;
-  }
-
-  .sv-lookup-row .form-input,
-  .sv-lookup-row .btn {
-    width: 100% !important;
-    min-width: 0 !important;
-    min-height: 50px;
-  }
-}
-
-/* Màn hình rất hẹp (iPhone SE 320px): nới lỏng hơn nữa để 5 cột vẫn vừa */
-@media (max-width: 360px) {
-  .sv-card-body {
-    padding: 0.85rem 0.4rem !important;
-  }
-
-  .sv-matrix {
-    gap: 4px;
-  }
-
-  .sv-matrix .slot-toggle .slot-state-text {
-    font-size: var(--m3-body-m);  /* 14px */
-  }
-}
 
 /* =====================================================================
  * MOBILE & TOUCH — chuẩn hoá tối thiểu (2026-10-22)
@@ -10550,8 +9897,12 @@ label:not([class]):has(> input[type="radio"]) {
   box-shadow: none;
 }
 
+/* flex-direction: row BẮT BUỘC viết lại: khối 768px cũ đặt .card-header thành
+   column, mà trong trục dọc thì `flex-basis: 280px` của .sv-card-head-main lại
+   là CHIỀU CAO — đo thật ở 390px: header card cao 371px với 180px trống. */
 .student-page .sv-card-header {
   display: flex;
+  flex-direction: row;
   justify-content: space-between;
   align-items: flex-start;
   flex-wrap: wrap;
@@ -10838,6 +10189,627 @@ label:not([class]):has(> input[type="radio"]) {
     justify-content: center;
     padding: 6px 10px 6px 6px;
   }
+}
+
+/* --------------------------------------------------------------------------
+   S3 — THẺ TUẦN, CHỌN NHANH, MA TRẬN CA
+   --------------------------------------------------------------------------
+   Khối ".sv-" cũ (bộ chọn tuần ‹ ›, lưới ma trận 5 cột theo ngày, nhóm chip,
+   thanh tóm tắt, thanh gửi) đã bị xoá khỏi giữa file ở bước này và viết lại
+   tại đây: bản cũ dùng 14 `!important`, hex trần cho nhóm "Bỏ chọn", và biến
+   bảng thành lưới `display: contents` — mà D6 chốt giữ đúng BẢNG 5 cột của
+   bản M3 (tràn mép thẻ, đầu cột viết tắt T2–T6, ô >= 44px).
+   -------------------------------------------------------------------------- */
+
+/* D5 — ẩn thanh ‹ › : #reg-week-tabs đã là bộ chọn tuần DUY NHẤT.
+   Giữ nguyên id #sv-week-prev / #sv-week-next / #current-week-label và các
+   handler; bật lại chỉ cần xoá quy tắc này. */
+.student-page .sv-week-nav {
+  display: none;
+}
+
+/* Thẻ tuần dạng expressive button group (bản M3 dòng 503-521). */
+.student-page .sv-week-tabs {
+  display: flex;
+  gap: 3px;
+  padding: 3px;
+  margin-bottom: var(--sp-3);
+  border: none;
+  border-radius: var(--m3-shape-full);
+  background: var(--m3-surface-c-high);
+  overflow-x: auto;
+  scrollbar-width: none;
+  scroll-snap-type: x proximity;
+  -webkit-overflow-scrolling: touch;
+}
+
+.student-page .sv-week-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.student-page .sv-week-tabs .month-week-tab {
+  flex: 1 1 0;
+  min-width: 88px;
+  min-height: 68px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 8px 6px;
+  border: none;
+  border-radius: var(--m3-shape-sm);
+  background: transparent;
+  color: var(--m3-on-surface-variant);
+  scroll-snap-align: center;
+  transition: background-color var(--m3-ease-standard), color var(--m3-ease-standard),
+              border-radius var(--m3-spring-fast), flex-grow var(--m3-spring-slow);
+}
+
+.student-page .sv-week-tabs .month-week-tab:first-child {
+  border-radius: var(--m3-shape-xxl) var(--m3-shape-sm) var(--m3-shape-sm) var(--m3-shape-xxl);
+}
+
+.student-page .sv-week-tabs .month-week-tab:last-child {
+  border-radius: var(--m3-shape-sm) var(--m3-shape-xxl) var(--m3-shape-xxl) var(--m3-shape-sm);
+  border-left: none;
+}
+
+.student-page .sv-week-tabs .month-week-tab:hover {
+  background: var(--m3-surface-c-highest);
+  color: var(--m3-on-surface);
+}
+
+.student-page .sv-week-tabs .month-week-tab.active,
+.student-page .sv-week-tabs .month-week-tab[aria-selected="true"] {
+  background: var(--m3-primary);
+  color: var(--m3-on-primary);
+  border-radius: var(--m3-shape-xxl);
+  flex-grow: 1.35;
+}
+
+.student-page .sv-week-tabs .tab-week-title {
+  font-size: var(--m3-label-l);
+  font-weight: 800;
+  white-space: nowrap;
+  letter-spacing: -0.01em;
+}
+
+.student-page .sv-week-tabs .tab-week-dates {
+  font-size: var(--m3-label-m);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums lining-nums;
+  color: inherit;
+}
+
+.student-page .sv-week-tabs .tab-week-count {
+  padding: 0 9px;
+  border-radius: var(--m3-shape-full);
+  background: var(--m3-surface-c-lowest);
+  color: var(--m3-on-surface-variant);
+  font-size: var(--m3-label-m);
+  font-weight: 700;
+  line-height: 20px;
+}
+
+/* Badge trên nền primary: nền ĐẶC on-primary mới đủ 4,5:1 (bài học QA 10). */
+.student-page .sv-week-tabs .month-week-tab.active .tab-week-count,
+.student-page .sv-week-tabs .month-week-tab[aria-selected="true"] .tab-week-count {
+  background: var(--m3-on-primary);
+  color: var(--m3-primary);
+}
+
+.student-page .sv-week-tabs .month-week-tab:focus-visible {
+  outline: 3px solid var(--m3-primary);
+  outline-offset: 2px;
+}
+
+/* Dưới 600px bỏ dòng ngày để 5 thẻ vẫn đọc được mà không phải cuộn. */
+@media (max-width: 599.98px) {
+  .student-page .sv-week-tabs .month-week-tab {
+    min-width: 58px;
+    min-height: 60px;
+    padding: 8px 2px;
+  }
+
+  .student-page .sv-week-tabs .tab-week-dates {
+    display: none;
+  }
+
+  /* 14px thì "Cả Tháng" (nowrap) rộng hơn ô của nó và bị cắt mất chữ. */
+  .student-page .sv-week-tabs .tab-week-title {
+    font-size: var(--m3-label-m);
+  }
+
+  .student-page .sv-week-tabs .tab-week-count {
+    padding: 0 6px;
+  }
+}
+
+/* Chọn nhanh / Bỏ chọn: hai nhóm chip tách bạch, chip cao 44px, nhãn đủ chữ. */
+.student-page .sv-quick-toolbar {
+  margin-bottom: var(--sp-3);
+  padding: 0;
+  border: none;
+  background: transparent;
+}
+
+.student-page .sv-quick-btns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+}
+
+.student-page .sv-quick-group-title {
+  flex: 0 0 100%;
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  margin: var(--sp-1) 0 0;
+  font-size: var(--m3-label-m);
+  font-weight: 800;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--m3-on-surface-variant);
+  line-height: 1.2;
+}
+
+.student-page .sv-quick-group-title::before {
+  content: "";
+  flex: none;
+  width: 14px;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--m3-primary);
+}
+
+/* Nhóm "Bỏ chọn" đi màu lỗi, nhưng qua token: bản cũ viết #dc2626 / #fecaca
+   và phải vá thêm hai quy tắc [data-theme="dark"] cho nó. */
+.student-page .sv-quick-group-title--clear {
+  color: var(--m3-on-error-container);
+}
+
+.student-page .sv-quick-group-title--clear::before {
+  background: var(--m3-error);
+}
+
+.student-page .sv-quick-btns .btn-chip {
+  min-height: var(--touch-sm);
+  gap: 7px;
+  padding: 0 16px;
+  font-size: var(--m3-label-l);
+  font-weight: 600;
+  white-space: normal;
+  text-align: left;
+  line-height: 1.25;
+}
+
+.student-page .sv-quick-btns .btn-chip .icon {
+  width: 17px;
+  height: 17px;
+}
+
+/* Chip "assist" (gợi ý thao tác nhanh): nền tonal, không viền. */
+.student-page .sv-quick-btns .btn-chip-copy {
+  border-color: transparent;
+  background: var(--m3-surface-c-high);
+  color: var(--m3-on-surface);
+  font-weight: 700;
+}
+
+.student-page .sv-quick-btns .btn-chip-copy:hover {
+  background: var(--m3-surface-c-highest);
+  border-color: transparent;
+  color: var(--m3-on-surface);
+}
+
+.student-page .sv-quick-btns .btn-chip-clear {
+  border-color: var(--m3-error);
+  background: transparent;
+  color: var(--m3-on-error-container);
+  font-weight: 700;
+}
+
+.student-page .sv-quick-btns .btn-chip-clear:hover {
+  background: var(--m3-error-container);
+  border-color: var(--m3-error);
+  color: var(--m3-on-error-container);
+}
+
+/* Dưới 600px xếp chip hai cột: sáu chip mỗi chip một dòng đẩy ma trận xuống
+   quá sâu (đo thật ở 390px: 357px chỉ riêng vùng chip). */
+@media (max-width: 599.98px) {
+  .student-page .sv-quick-btns .btn-chip {
+    flex: 1 1 calc(50% - var(--sp-2));
+    min-width: 0;
+    padding: 0 12px;
+  }
+}
+
+/* --- Ma trận chọn ca ------------------------------------------------------
+   Khung tonal không viền; dưới 600px tràn hết mép thẻ để mỗi ô >= 44px (D6).
+   -------------------------------------------------------------------------- */
+.student-page .sv-matrix-wrapper {
+  overflow-x: visible;
+  border: none;
+  border-radius: var(--m3-shape-lg-i);
+  background: var(--m3-surface-c);
+}
+
+@media (max-width: 599.98px) {
+  .student-page .sv-matrix-wrapper {
+    margin-inline: calc(var(--sp-4) * -1);
+    border-radius: 0;
+  }
+}
+
+.student-page .sv-matrix {
+  width: 100%;
+  min-width: 0;
+  table-layout: fixed;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+
+.student-page .sv-matrix th,
+.student-page .sv-matrix td {
+  padding: 0;
+  border: none;
+  background: transparent;
+  vertical-align: middle;
+}
+
+.student-page .sv-matrix thead th {
+  padding: 10px 4px;
+  text-align: center;
+  font-size: var(--m3-label-m);
+  font-weight: 700;
+  color: var(--m3-on-surface-variant);
+}
+
+.student-page .sv-matrix .matrix-col-day {
+  font-size: var(--m3-label-m);
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.student-page .sv-matrix .matrix-col-date {
+  display: block;
+  margin: 0;
+  padding: 0;
+  border: none;
+  background: transparent;
+  font-size: var(--m3-label-m);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums lining-nums;
+  color: inherit;
+}
+
+/* T2…T6 trên màn hẹp, "Thứ Hai"… từ 600px trở lên (D6). */
+.student-page .sv-d-full {
+  display: none;
+}
+
+@media (min-width: 600px) {
+  .student-page .sv-d-full {
+    display: inline;
+  }
+
+  .student-page .sv-d-abbr {
+    display: none;
+  }
+}
+
+/* Cột ca: 44px trên điện thoại (chỉ icon + "Sáng"/"Chiều"), 132px từ 769px. */
+.student-page .sv-matrix .period-header {
+  width: 44px;
+  padding: 10px 2px;
+  text-align: center;
+  background: transparent;
+  color: var(--m3-on-surface-variant);
+}
+
+.student-page .sv-matrix .period-title {
+  display: block;
+  font-size: var(--m3-label-m);
+  font-weight: 800;
+  color: inherit;
+}
+
+.student-page .sv-matrix .period-title .icon {
+  width: 19px;
+  height: 19px;
+  color: var(--m3-tertiary);
+}
+
+.student-page .sv-matrix .period-time {
+  display: none;
+  font-size: var(--m3-label-m);
+  font-variant-numeric: tabular-nums lining-nums;
+  color: inherit;
+}
+
+@media (min-width: 769px) {
+  .student-page .sv-matrix .period-header {
+    width: 132px;
+    padding: 12px 16px;
+    text-align: left;
+  }
+
+  .student-page .sv-matrix .period-title {
+    font-size: var(--m3-title-s);
+  }
+
+  .student-page .sv-matrix .period-time {
+    display: block;
+  }
+}
+
+/* --- Ô chọn ca ----------------------------------------------------------- */
+.student-page .slot-toggle {
+  position: relative;
+  margin: 2px;
+  min-height: 72px;
+  padding: 8px 2px;
+  gap: 5px;
+  border: 2px solid transparent;
+  border-radius: var(--m3-shape-md);
+  background: var(--m3-surface-c-lowest);
+  color: var(--m3-on-surface);
+  transition: background-color var(--m3-ease-standard), color var(--m3-ease-standard),
+              border-color var(--m3-ease-standard), border-radius var(--m3-spring-fast);
+}
+
+@media (min-width: 769px) {
+  .student-page .slot-toggle {
+    min-height: 80px;
+    padding: 10px;
+    margin: 4px;
+  }
+}
+
+.student-page .slot-toggle:hover {
+  background: var(--m3-surface-c-high);
+  border-color: transparent;
+}
+
+/* Ô tick CHỈ ẩn về mặt thị giác, không `display: none`: bản cũ làm nó biến
+   mất khỏi thứ tự Tab, nên không thể chọn ca bằng bàn phím. */
+.student-page .slot-toggle .slot-checkbox {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  padding: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.student-page .slot-toggle .slot-icon {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  flex: none;
+  border: 2px solid var(--m3-outline);
+  border-radius: var(--m3-shape-xs);
+  color: transparent;
+  transition: border-color var(--m3-ease-standard), color var(--m3-ease-standard),
+              border-radius var(--m3-spring-fast);
+}
+
+.student-page .slot-toggle .slot-icon .icon {
+  width: 15px;
+  height: 15px;
+  stroke-width: 3;
+}
+
+.student-page .slot-toggle .slot-state-text {
+  font-size: var(--m3-label-m);
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--m3-on-surface-variant);
+  overflow-wrap: anywhere;
+}
+
+/* Tên người đã nhận ca: chỉ hiện từ 600px, dưới đó ô quá hẹp để đọc một danh
+   sách tên — trạng thái "đã xếp" vẫn thấy qua nền surface-c-high. */
+.student-page .slot-toggle .slot-taken {
+  display: none;
+}
+
+@media (min-width: 600px) {
+  .student-page .slot-toggle .slot-taken {
+    display: inline;
+  }
+}
+
+/* Đã chọn: hai selector song song — `.selected` do js/student.js đặt là bản
+   dự phòng cho trình duyệt chưa có :has() (D19). */
+.student-page .slot-toggle.selected,
+.student-page .slot-toggle:has(.slot-checkbox:checked) {
+  background: var(--m3-primary);
+  border-color: var(--m3-primary);
+  color: var(--m3-on-primary);
+  border-radius: var(--m3-shape-xl);
+}
+
+.student-page .slot-toggle.selected .slot-state-text,
+.student-page .slot-toggle:has(.slot-checkbox:checked) .slot-state-text {
+  color: var(--m3-on-primary);
+}
+
+.student-page .slot-toggle.selected .slot-icon,
+.student-page .slot-toggle:has(.slot-checkbox:checked) .slot-icon {
+  border-color: var(--m3-on-primary);
+  color: var(--m3-on-primary);
+  border-radius: var(--m3-shape-full);
+  transform: none;
+}
+
+.student-page .slot-toggle:has(.slot-checkbox:focus-visible) {
+  outline: 3px solid var(--m3-primary);
+  outline-offset: 3px;
+}
+
+/* Ca đã có người xếp: nền cao hơn một bậc, KHÔNG mờ và KHÔNG gạch ngang —
+   ô vẫn tick được (nhiều CTV cùng đăng ký rảnh một ca là chuyện bình thường),
+   mà opacity 0,62 của bản cũ thì kéo tương phản chữ xuống dưới ngưỡng. */
+.student-page .sv-matrix td.sv-slot-taken .slot-toggle:not(:has(.slot-checkbox:checked)) {
+  opacity: 1;
+  background: var(--m3-surface-c-high);
+  border-color: transparent;
+}
+
+.student-page .sv-matrix td.sv-slot-taken .slot-state-text {
+  text-decoration: none;
+}
+
+.student-page .sv-matrix td.sv-slot-free .slot-toggle {
+  background: var(--m3-surface-c-lowest);
+  border-color: transparent;
+}
+
+/* Khoá (chưa nhập MSSV, hoặc cổng đóng): bề mặt cao nhất + viền nét đứt thay
+   cho `opacity: .45` — mờ cả khối thì mọi dòng chữ trong đó tụt dưới 4,5:1. */
+.student-page .matrix-locked-state,
+.student-page .matrix-container-locked {
+  opacity: 1;
+  filter: none;
+}
+
+.student-page .matrix-locked-state .slot-toggle,
+.student-page .matrix-container-locked .slot-toggle {
+  background: var(--m3-surface-c-highest);
+  border-style: dashed;
+  border-color: var(--m3-outline);
+  border-radius: var(--m3-shape-md);
+}
+
+.student-page .matrix-locked-state .slot-toggle .slot-icon,
+.student-page .matrix-container-locked .slot-toggle .slot-icon {
+  border-style: dashed;
+}
+
+/* Chú giải giờ ca (thay cột "Ca / Giờ" bị thu hẹp trên điện thoại). */
+.student-page .sv-matrix-legend {
+  display: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-1) var(--sp-3);
+  margin-top: var(--sp-2);
+  padding: var(--sp-2) var(--sp-3);
+  border-radius: var(--m3-shape-md);
+  background: var(--m3-surface-c);
+  font-size: var(--m3-label-m);
+  color: var(--m3-on-surface-variant);
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+.student-page .sv-matrix-legend b {
+  color: var(--m3-on-surface);
+}
+
+@media (max-width: 768px) {
+  .student-page .sv-matrix-legend {
+    display: flex;
+  }
+}
+
+/* --- Thanh bước: thuộc tính bố cục nền (khối .sv- cũ bị xoá ở bước này) --- */
+.student-page .sv-header-steps {
+  display: flex;
+  flex-wrap: wrap;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.student-page .sv-header-step {
+  display: inline-flex;
+  align-items: center;
+}
+
+.student-page .sv-header-step-num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+}
+
+/* --- Tổng quan 4 tuần ("Cả Tháng") --------------------------------------- */
+.student-page .month-overview-wrapper {
+  gap: var(--sp-3);
+  margin-top: var(--sp-2);
+}
+
+.student-page .overview-week-card {
+  border: none;
+  border-radius: var(--m3-shape-xl) var(--m3-shape-sm) var(--m3-shape-xl) var(--m3-shape-sm);
+  background: var(--m3-surface-c);
+  box-shadow: none;
+}
+
+.student-page .overview-week-card:hover {
+  background: var(--m3-surface-c-high);
+  box-shadow: none;
+}
+
+.student-page .overview-week-header {
+  border-bottom-color: var(--m3-outline-variant);
+}
+
+.student-page .overview-week-count {
+  border: none;
+  background: var(--m3-primary-container);
+  color: var(--m3-on-primary-container);
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+.student-page .overview-day-row {
+  background: var(--m3-surface-c-lowest);
+  border-radius: var(--m3-shape-md);
+  min-height: var(--touch-sm);
+}
+
+.student-page .overview-shift-pill {
+  min-height: 28px;
+  display: inline-flex;
+  align-items: center;
+  border-radius: var(--m3-shape-full);
+  border-color: transparent;
+}
+
+.student-page .overview-shift-pill.active {
+  background: var(--m3-primary);
+  color: var(--m3-on-primary);
+  border-color: transparent;
+}
+
+.student-page .overview-shift-pill.inactive {
+  background: var(--m3-surface-c-high);
+  color: var(--m3-on-surface-variant);
+  border-color: transparent;
+}
+
+.student-page .overview-week-action {
+  border-top-color: var(--m3-outline-variant);
+}
+
+.student-page .btn-overview-edit {
+  min-height: var(--touch-sm);
+  border: none;
+  border-radius: var(--m3-shape-full);
+  background: var(--m3-secondary-container);
+  color: var(--m3-on-secondary-container);
+  font-weight: 700;
+}
+
+.student-page .btn-overview-edit:hover {
+  background: var(--m3-secondary-container);
+  background: color-mix(in srgb, var(--m3-on-secondary-container) var(--m3-state-hover), var(--m3-secondary-container));
+  color: var(--m3-on-secondary-container);
+  border-color: transparent;
 }
 /* === end GĐ3 === */
 

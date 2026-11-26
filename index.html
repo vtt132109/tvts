@@ -381,7 +381,7 @@
                   <span class="tab-week-count" id="badge-week-count-4">0 ca</span>
                 </button>
                 <button type="button" class="month-week-tab tab-view-all" id="reg-tab-all" data-week="all" role="tab" aria-selected="false" aria-controls="month-overview-container" tabindex="-1">
-                  <span class="tab-week-title">📊 Cả Tháng</span>
+                  <span class="tab-week-title">Cả Tháng</span>
                   <span class="tab-week-dates">Toàn bộ 4 tuần</span>
                   <span class="tab-week-count" id="badge-week-count-all">0 ca</span>
                 </button>
@@ -396,23 +396,23 @@
                 <div class="matrix-quick-btns sv-quick-btns">
                   <div class="sv-quick-group-title">Chọn nhanh</div>
                   <button type="button" class="btn-chip" id="btn-quick-all" title="Chọn toàn bộ 10 ca (Sáng & Chiều) của tuần đang xem">
-                    <span>✅ Chọn cả tuần</span>
+                    <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-check"/></svg><span>Chọn cả tuần</span>
                   </button>
                   <button type="button" class="btn-chip btn-chip-copy" id="btn-quick-copy-all" title="Sao chép ca đã chọn của tuần hiện tại cho các tuần còn lại trong tháng">
-                    <span>⚡ Áp dụng cho các tuần còn lại</span>
+                    <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-copy"/></svg><span>Áp dụng cho các tuần còn lại</span>
                   </button>
                   <button type="button" class="btn-chip" id="btn-quick-morning" title="Đăng ký tất cả ca Sáng (Thứ 2 - Thứ 6) cho cả 4 tuần trong tháng">
-                    <span>☀️ Tất cả ca Sáng cả tháng</span>
+                    <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-sun"/></svg><span>Tất cả ca Sáng cả tháng</span>
                   </button>
                   <button type="button" class="btn-chip" id="btn-quick-afternoon" title="Đăng ký tất cả ca Chiều (Thứ 2 - Thứ 6) cho cả 4 tuần trong tháng">
-                    <span>⛅ Tất cả ca Chiều cả tháng</span>
+                    <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-sunset"/></svg><span>Tất cả ca Chiều cả tháng</span>
                   </button>
                   <div class="sv-quick-group-title sv-quick-group-title--clear">Bỏ chọn</div>
                   <button type="button" class="btn-chip btn-chip-clear" id="btn-clear-current-week" title="Bỏ chọn toàn bộ ca rảnh của tuần đang xem (10 ô)">
-                    <span>⬜ Bỏ chọn tất cả · tuần này</span>
+                    <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-eraser"/></svg><span>Bỏ chọn tất cả · tuần này</span>
                   </button>
                   <button type="button" class="btn-chip btn-chip-clear" id="btn-quick-clear" title="Bỏ chọn toàn bộ ca rảnh đã chọn trong cả tháng (4 tuần)">
-                    <span>🧹 Bỏ chọn tất cả · cả tháng</span>
+                    <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-eraser"/></svg><span>Bỏ chọn tất cả · cả tháng</span>
                   </button>
                 </div>
               </div>
@@ -430,23 +430,23 @@
                     <tr>
                       <th class="period-header">Ca / Giờ</th>
                       <th id="col-header-T2" scope="col">
-                        <div class="matrix-col-day">Thứ Hai</div>
+                        <div class="matrix-col-day"><span class="sv-d-abbr">T2</span><span class="sv-d-full">Thứ Hai</span></div>
                         <div class="matrix-col-date" id="date-badge-T2">05/10</div>
                       </th>
                       <th id="col-header-T3" scope="col">
-                        <div class="matrix-col-day">Thứ Ba</div>
+                        <div class="matrix-col-day"><span class="sv-d-abbr">T3</span><span class="sv-d-full">Thứ Ba</span></div>
                         <div class="matrix-col-date" id="date-badge-T3">06/10</div>
                       </th>
                       <th id="col-header-T4" scope="col">
-                        <div class="matrix-col-day">Thứ Tư</div>
+                        <div class="matrix-col-day"><span class="sv-d-abbr">T4</span><span class="sv-d-full">Thứ Tư</span></div>
                         <div class="matrix-col-date" id="date-badge-T4">07/10</div>
                       </th>
                       <th id="col-header-T5" scope="col">
-                        <div class="matrix-col-day">Thứ Năm</div>
+                        <div class="matrix-col-day"><span class="sv-d-abbr">T5</span><span class="sv-d-full">Thứ Năm</span></div>
                         <div class="matrix-col-date" id="date-badge-T5">08/10</div>
                       </th>
                       <th id="col-header-T6" scope="col">
-                        <div class="matrix-col-day">Thứ Sáu</div>
+                        <div class="matrix-col-day"><span class="sv-d-abbr">T6</span><span class="sv-d-full">Thứ Sáu</span></div>
                         <div class="matrix-col-date" id="date-badge-T6">09/10</div>
                       </th>
                     </tr>
@@ -454,42 +454,42 @@
                   <tbody>
                     <!-- Ca Sáng -->
                     <tr>
-                      <td class="period-header">
-                        <span class="period-title">☀️ Sáng</span>
+                      <th class="period-header" scope="row">
+                        <span class="period-title"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-sun"/></svg> Sáng</span>
                         <span class="period-time">07:30 - 11:30</span>
-                      </td>
+                      </th>
                       <td>
                         <label class="slot-toggle" for="cb-T2_S">
                           <input type="checkbox" id="cb-T2_S" class="slot-checkbox" value="T2_S" aria-label="Rảnh Sáng Thứ Hai">
-                          <span class="slot-icon">✓</span>
+                          <span class="slot-icon" aria-hidden="true"><svg class="icon" focusable="false"><use href="#i-check"/></svg></span>
                           <span class="slot-state-text" id="slot-text-T2_S">Rảnh Sáng T2</span>
                         </label>
                       </td>
                       <td>
                         <label class="slot-toggle" for="cb-T3_S">
                           <input type="checkbox" id="cb-T3_S" class="slot-checkbox" value="T3_S" aria-label="Rảnh Sáng Thứ Ba">
-                          <span class="slot-icon">✓</span>
+                          <span class="slot-icon" aria-hidden="true"><svg class="icon" focusable="false"><use href="#i-check"/></svg></span>
                           <span class="slot-state-text" id="slot-text-T3_S">Rảnh Sáng T3</span>
                         </label>
                       </td>
                       <td>
                         <label class="slot-toggle" for="cb-T4_S">
                           <input type="checkbox" id="cb-T4_S" class="slot-checkbox" value="T4_S" aria-label="Rảnh Sáng Thứ Tư">
-                          <span class="slot-icon">✓</span>
+                          <span class="slot-icon" aria-hidden="true"><svg class="icon" focusable="false"><use href="#i-check"/></svg></span>
                           <span class="slot-state-text" id="slot-text-T4_S">Rảnh Sáng T4</span>
                         </label>
                       </td>
                       <td>
                         <label class="slot-toggle" for="cb-T5_S">
                           <input type="checkbox" id="cb-T5_S" class="slot-checkbox" value="T5_S" aria-label="Rảnh Sáng Thứ Năm">
-                          <span class="slot-icon">✓</span>
+                          <span class="slot-icon" aria-hidden="true"><svg class="icon" focusable="false"><use href="#i-check"/></svg></span>
                           <span class="slot-state-text" id="slot-text-T5_S">Rảnh Sáng T5</span>
                         </label>
                       </td>
                       <td>
                         <label class="slot-toggle" for="cb-T6_S">
                           <input type="checkbox" id="cb-T6_S" class="slot-checkbox" value="T6_S" aria-label="Rảnh Sáng Thứ Sáu">
-                          <span class="slot-icon">✓</span>
+                          <span class="slot-icon" aria-hidden="true"><svg class="icon" focusable="false"><use href="#i-check"/></svg></span>
                           <span class="slot-state-text" id="slot-text-T6_S">Rảnh Sáng T6</span>
                         </label>
                       </td>
@@ -497,42 +497,42 @@
 
                     <!-- Ca Chiều -->
                     <tr>
-                      <td class="period-header">
-                        <span class="period-title">🌤️ Chiều</span>
+                      <th class="period-header" scope="row">
+                        <span class="period-title"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-sunset"/></svg> Chiều</span>
                         <span class="period-time">13:00 - 16:30</span>
-                      </td>
+                      </th>
                       <td>
                         <label class="slot-toggle" for="cb-T2_C">
                           <input type="checkbox" id="cb-T2_C" class="slot-checkbox" value="T2_C" aria-label="Rảnh Chiều Thứ Hai">
-                          <span class="slot-icon">✓</span>
+                          <span class="slot-icon" aria-hidden="true"><svg class="icon" focusable="false"><use href="#i-check"/></svg></span>
                           <span class="slot-state-text" id="slot-text-T2_C">Rảnh Chiều T2</span>
                         </label>
                       </td>
                       <td>
                         <label class="slot-toggle" for="cb-T3_C">
                           <input type="checkbox" id="cb-T3_C" class="slot-checkbox" value="T3_C" aria-label="Rảnh Chiều Thứ Ba">
-                          <span class="slot-icon">✓</span>
+                          <span class="slot-icon" aria-hidden="true"><svg class="icon" focusable="false"><use href="#i-check"/></svg></span>
                           <span class="slot-state-text" id="slot-text-T3_C">Rảnh Chiều T3</span>
                         </label>
                       </td>
                       <td>
                         <label class="slot-toggle" for="cb-T4_C">
                           <input type="checkbox" id="cb-T4_C" class="slot-checkbox" value="T4_C" aria-label="Rảnh Chiều Thứ Tư">
-                          <span class="slot-icon">✓</span>
+                          <span class="slot-icon" aria-hidden="true"><svg class="icon" focusable="false"><use href="#i-check"/></svg></span>
                           <span class="slot-state-text" id="slot-text-T4_C">Rảnh Chiều T4</span>
                         </label>
                       </td>
                       <td>
                         <label class="slot-toggle" for="cb-T5_C">
                           <input type="checkbox" id="cb-T5_C" class="slot-checkbox" value="T5_C" aria-label="Rảnh Chiều Thứ Năm">
-                          <span class="slot-icon">✓</span>
+                          <span class="slot-icon" aria-hidden="true"><svg class="icon" focusable="false"><use href="#i-check"/></svg></span>
                           <span class="slot-state-text" id="slot-text-T5_C">Rảnh Chiều T5</span>
                         </label>
                       </td>
                       <td>
                         <label class="slot-toggle" for="cb-T6_C">
                           <input type="checkbox" id="cb-T6_C" class="slot-checkbox" value="T6_C" aria-label="Rảnh Chiều Thứ Sáu">
-                          <span class="slot-icon">✓</span>
+                          <span class="slot-icon" aria-hidden="true"><svg class="icon" focusable="false"><use href="#i-check"/></svg></span>
                           <span class="slot-state-text" id="slot-text-T6_C">Rảnh Chiều T6</span>
                         </label>
                       </td>
@@ -544,9 +544,9 @@
               <!-- Chú giải ca: chỉ hiện trên điện thoại, nơi nhãn Ca/Giờ bên trái
                    bị ẩn để ô được rộng ra (thay cho cột "Ca / Giờ" của bảng) -->
               <div class="sv-matrix-legend">
-                <span class="sv-legend-item"><b>☀️ Sáng</b> 07:30 – 11:30</span>
-                <span class="sv-legend-item"><b>🌤️ Chiều</b> 13:00 – 16:30</span>
-                <span class="sv-legend-hint">Chạm vào ô để tick ⇄ bỏ tick</span>
+                <span class="sv-legend-item"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-sun"/></svg> <b>Sáng</b> 07:30 – 11:30</span>
+                <span class="sv-legend-item"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-sunset"/></svg> <b>Chiều</b> 13:00 – 16:30</span>
+                <span class="sv-legend-hint">Chạm vào ô để tick hoặc bỏ tick</span>
               </div>
 
               <!-- ==========================================================

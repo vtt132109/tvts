@@ -318,7 +318,15 @@ function paintSlotAvailability() {
     if (text) {
       // Nêu rõ AI đã nhận để sinh viên biết mình còn cạnh tranh với ai. Ô đang
       // tick của chính mình vẫn bình thường — đây chỉ là thông tin lịch đã xếp.
-      text.textContent = full && names.length ? `Đã xếp: ${names.join(', ')}` : 'Còn trống';
+      // Danh sách tên nằm trong <span class="slot-taken"> riêng để CSS ẩn nó
+      // dưới 600px, nơi ô chỉ rộng khoảng 48px: chữ "Đã xếp" vẫn còn, tên thì
+      // đã có đủ ở Lịch Trực Chung bên dưới.
+      if (full && names.length) {
+        text.innerHTML = 'Đã xếp<span class="slot-taken">: '
+          + escapeHtml(names.join(', ')) + '</span>';
+      } else {
+        text.textContent = 'Còn trống';
+      }
     }
   });
 }
