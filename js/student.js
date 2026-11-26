@@ -2871,7 +2871,7 @@ function paintSlotAvailability() {
 
     if (!studentInfo && myShifts.length === 0) {
       if (elements.swapSenderStatusMsg) {
-        elements.swapSenderStatusMsg.innerHTML = `<span style="color: #ef4444; font-weight: 600;">⚠️ Không tìm thấy sinh viên hoặc ca trực nào với MSSV: <strong>${escapeHtml(mssv)}</strong>. Bạn vui lòng kiểm tra lại mã số.</span>`;
+        elements.swapSenderStatusMsg.innerHTML = `<span class="sv-swap-status-line sv-swap-status-line--error">${svIcon('alert')}<span>Không tìm thấy sinh viên hoặc ca trực nào với MSSV: <strong>${escapeHtml(mssv)}</strong>. Bạn vui lòng kiểm tra lại mã số.</span></span>`;
       }
       if (elements.swapSenderRoleBadge) elements.swapSenderRoleBadge.style.display = 'none';
       if (elements.selectMyShift) {
@@ -2890,14 +2890,14 @@ function paintSlotAvailability() {
 
     if (myShifts.length === 0) {
       if (elements.swapSenderStatusMsg) {
-        elements.swapSenderStatusMsg.innerHTML = `<span style="color: #b45309; font-weight: 600;">ℹ️ Chào <strong>${escapeHtml(currentLookupStudent.fullName)}</strong>! Bạn chưa được xếp ca trực nào trong lịch 4 tuần nên chưa thể đổi ca.</span>`;
+        elements.swapSenderStatusMsg.innerHTML = `<span class="sv-swap-status-line sv-swap-status-line--warn">${svIcon('info')}<span>Chào <strong>${escapeHtml(currentLookupStudent.fullName)}</strong>! Bạn chưa được xếp ca trực nào trong lịch 4 tuần nên chưa thể đổi ca.</span></span>`;
       }
       if (elements.selectMyShift) {
         elements.selectMyShift.innerHTML = `<option value="">-- Bạn chưa có ca trực nào để đổi --</option>`;
       }
     } else {
       if (elements.swapSenderStatusMsg) {
-        elements.swapSenderStatusMsg.innerHTML = `<span style="color: #047857; font-weight: 600;">✓ Chào <strong>${escapeHtml(currentLookupStudent.fullName)}</strong>! Đã tìm thấy <strong>${myShifts.length}</strong> ca trực sẵn sàng hoán đổi.</span>`;
+        elements.swapSenderStatusMsg.innerHTML = `<span class="sv-swap-status-line sv-swap-status-line--ok">${svIcon('check-circle')}<span>Chào <strong>${escapeHtml(currentLookupStudent.fullName)}</strong>! Đã tìm thấy <strong>${myShifts.length}</strong> ca trực sẵn sàng hoán đổi.</span></span>`;
       }
 
       if (elements.selectMyShift) {
@@ -2959,20 +2959,22 @@ function paintSlotAvailability() {
 
     elements.swapMyHistorySection.style.display = 'block';
     elements.swapMyHistoryList.innerHTML = myRequests.map(r => {
-      let statusBadge = '<span style="background: #fef3c7; color: #92400e; padding: 0.15rem 0.5rem; border-radius: var(--radius-full); font-size: 0.72rem; font-weight: 700;">⏳ Đang chờ BĐH duyệt</span>';
+      // Pill trạng thái dùng chung công thức 2.7e (.swap-status-pill): luôn có
+      // CHỮ bên cạnh icon, nên màu không phải kênh thông tin duy nhất.
+      let statusBadge = `<span class="swap-status-pill swap-status-pending">${svIcon('clock')}<span>Đang chờ BĐH duyệt</span></span>`;
       if (r.status === 'approved') {
-        statusBadge = '<span style="background: #d1fae5; color: #065f46; padding: 0.15rem 0.5rem; border-radius: var(--radius-full); font-size: 0.72rem; font-weight: 700;">✓ Đã phê duyệt</span>';
+        statusBadge = `<span class="swap-status-pill swap-status-approved">${svIcon('check')}<span>Đã phê duyệt</span></span>`;
       } else if (r.status === 'rejected') {
-        statusBadge = '<span style="background: #fee2e2; color: #991b1b; padding: 0.15rem 0.5rem; border-radius: var(--radius-full); font-size: 0.72rem; font-weight: 700;">✕ Đã từ chối</span>';
+        statusBadge = `<span class="swap-status-pill swap-status-rejected">${svIcon('x')}<span>Đã từ chối</span></span>`;
       }
 
       return `
-        <div style="background: var(--bg-card); border: 1px solid var(--border-color); border-radius: var(--radius-sm); padding: 0.65rem 0.85rem; font-size: 0.8rem; display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
-          <div>
-            <div style="font-weight: 700; color: var(--text-main);">
-              ${r.swapType === 'cover' ? '🤝 Nhờ trực hộ' : '🔄 Đổi ca'}: Tuần ${r.weekNum} (${escapeHtml(r.shiftName)})
+        <div class="sv-swap-history-item">
+          <div class="sv-swap-history-main">
+            <div class="sv-swap-history-shift">
+              ${r.swapType === 'cover' ? `${svIcon('users')}<span>Nhờ trực hộ</span>` : `${svIcon('swap')}<span>Đổi ca</span>`}: Tuần ${r.weekNum} (${escapeHtml(r.shiftName)})
             </div>
-            <div style="color: var(--text-muted); font-size: 0.75rem;">
+            <div class="sv-swap-history-meta">
               Người nhận: <strong>${escapeHtml(r.targetStudentName || r.targetStudentId)}</strong> | Lý do: ${escapeHtml(r.reason)}
             </div>
           </div>
@@ -3219,17 +3221,35 @@ window.dispatchEvent(new CustomEvent('ts:data-changed', { detail: { keys: [STORA
       <span>${escapeHtml(String(message))}</span>
     `;
 
+    // S6: nút đóng thật. Chèn TRƯỚC toastContainer.appendChild, vì
+    // regression_guard 8.1c chỉ đọc đoạn mã từ `function showToast(` tới dòng
+    // appendChild — và vì người đọc chậm hoặc người dùng trình đọc màn hình
+    // không nên bị ép chờ hết thời lượng mới dọn được thông báo.
+    // Nút được THÊM VÀO, không thay chữ của thông điệp: smoke.spec.js đọc
+    // textContent của #toast-container.
+    let hideTimer = null;
+    const dismiss = () => {
+      if (hideTimer) clearTimeout(hideTimer);
+      hideTimer = null;
+      toast.style.transition = 'opacity 0.3s ease, transform 0.3s ease';
+      toast.style.opacity = '0';
+      toast.style.transform = 'translateX(100%)';
+      setTimeout(() => toast.remove(), 300);
+    };
+    const closeBtn = document.createElement('button');
+    closeBtn.type = 'button';
+    closeBtn.className = 'btn btn-sm toast-close';
+    closeBtn.setAttribute('aria-label', 'Đóng thông báo');
+    closeBtn.textContent = '✕';
+    closeBtn.addEventListener('click', dismiss);
+    toast.appendChild(closeBtn);
+
     elements.toastContainer.appendChild(toast);
 
     // Tôn trọng tham số thời lượng thay vì luôn cứng 3.2 giây.
     const lifetime = Number(duration) > 0 ? Number(duration) : 3200;
 
-    setTimeout(() => {
-      toast.style.transition = 'opacity 0.3s ease, transform 0.3s ease';
-      toast.style.opacity = '0';
-      toast.style.transform = 'translateX(100%)';
-      setTimeout(() => toast.remove(), 300);
-    }, lifetime);
+    hideTimer = setTimeout(dismiss, lifetime);
   }
 
   // Quản lý Chế độ Sáng / Tối (Dark / Light Theme Switcher)

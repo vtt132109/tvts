@@ -11292,6 +11292,356 @@ label:not([class]):has(> input[type="radio"]) {
   min-height: 28px;
 }
 
+/* --------------------------------------------------------------------------
+   S6.1 HỘP THOẠI ĐỔI CA / NHỜ TRỰC HỘ
+   Vỏ, panel, bo 48 và bottom sheet <=599,98px đã nằm ở công thức 2.7h; lô này
+   chỉ bỏ bề rộng inline 620px (để panel về đúng cỡ md 640 của §3.4) và dựng
+   phần ruột. `#modal-student-swap` vẫn bật/tắt bằng style.display (H5) và vẫn
+   mang đủ bộ H4 trên THẺ NGOÀI, không đụng tới.
+   -------------------------------------------------------------------------- */
+#modal-student-swap .modal-title {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+}
+
+.sv-swap-subtitle {
+  margin-top: var(--sp-1);
+  font-size: var(--m3-body-m);
+  line-height: 1.5;
+  color: var(--m3-on-surface-variant);
+}
+
+/* Nhãn của hộp thoại này đều là bước đánh số, nên đậm hơn nhãn form thường.
+   Viết ở đây thay cho 6 lần `style="font-weight: 700"` trong markup. */
+#modal-student-swap .form-label {
+  font-weight: 700;
+}
+
+#modal-student-swap .form-input,
+#modal-student-swap .form-select {
+  font-weight: 600;
+}
+
+/* Bước 1 — ô nhập MSSV: khối tonal để tách khỏi form bên dưới. */
+.sv-swap-sender {
+  margin-bottom: var(--sp-5);
+  padding: var(--sp-3) var(--sp-4);
+  background: var(--m3-surface-c-lowest);
+  border: 1px solid transparent;
+  border-radius: var(--m3-shape-lg);
+}
+
+.sv-swap-sender-label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  margin-bottom: var(--sp-2);
+}
+
+.sv-swap-sender-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+}
+
+.sv-swap-sender-input {
+  flex: 1 1 180px;
+  min-width: 0;
+}
+
+.sv-swap-load-btn {
+  flex: 0 0 auto;
+  min-height: var(--touch-sm);
+  white-space: nowrap;
+}
+
+.sv-swap-status {
+  margin-top: var(--sp-2);
+  font-size: var(--m3-body-m);
+  line-height: 1.45;
+  color: var(--m3-on-surface-variant);
+}
+
+/* Ba câu trạng thái do JS dựng: màu đi kèm icon VÀ chữ, không bao giờ là kênh
+   thông tin duy nhất. Trước đây là ba mã hex viết thẳng trong template. */
+.sv-swap-status-line {
+  display: inline-flex;
+  align-items: flex-start;
+  gap: var(--sp-2);
+  font-weight: 600;
+}
+
+.sv-swap-status-line--error {
+  color: var(--m3-error);
+}
+
+.sv-swap-status-line--warn {
+  color: var(--m3-warning);
+}
+
+.sv-swap-status-line--ok {
+  color: var(--m3-success);
+}
+
+/* Hai thẻ lựa chọn hình thức: nền, trạng thái chọn và bo bất đối xứng do công
+   thức 2.7d lo; ở đây chỉ canh icon trong tiêu đề và vùng chạm. */
+.swap-type-card {
+  min-height: var(--touch);
+}
+
+.swap-type-title {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-2);
+}
+
+.sv-swap-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: var(--sp-3);
+  margin-top: var(--sp-5);
+}
+
+/* Lịch sử đề xuất ngay trong hộp thoại. */
+.sv-swap-history-box {
+  margin-top: var(--sp-6);
+  padding-top: var(--sp-4);
+  border-top: 1px solid var(--m3-outline-variant);
+}
+
+.sv-swap-history-head {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  margin-bottom: var(--sp-2);
+  font-size: var(--m3-title-s);
+  font-weight: 700;
+  color: var(--m3-on-surface);
+}
+
+.sv-swap-history-rows {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  max-height: 180px;
+  overflow-y: auto;
+  /* Khung cuộn phải là position: relative, nếu không .sr-only bên trong thoát
+     ra ngoài và làm cả trang cuộn ngang (bài học QA 4). */
+  position: relative;
+}
+
+.sv-swap-history-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  padding: var(--sp-2) var(--sp-3);
+  font-size: var(--m3-body-m);
+  background: var(--m3-surface-c-lowest);
+  border: 1px solid transparent;
+  border-radius: var(--m3-shape-md);
+}
+
+.sv-swap-history-main {
+  min-width: 0;
+}
+
+.sv-swap-history-shift {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--sp-1);
+  font-weight: 700;
+  color: var(--m3-on-surface);
+}
+
+.sv-swap-history-meta {
+  margin-top: var(--sp-1);
+  font-size: var(--m3-body-s);
+  line-height: 1.45;
+  color: var(--m3-on-surface-variant);
+}
+
+/* Pill trạng thái (công thức 2.7e) giờ có icon đứng trước chữ. */
+.swap-status-pill .icon {
+  width: 1em;
+  height: 1em;
+}
+
+/* Bottom sheet: đầu và chân hộp thoại dính, thân cuộn. Mốc 599,98px là mốc
+   riêng của hộp thoại theo §3.7. Vỏ ngoài canh đáy và panel bo hai góc trên đã
+   do 2.7h đặt; ở đây chỉ thêm phần dính và nút chia đều bề ngang. */
+@media (max-width: 599.98px) {
+  #modal-student-swap .modal-box {
+    display: flex;
+    flex-direction: column;
+    max-height: 92vh;
+  }
+
+  #modal-student-swap .modal-header {
+    position: sticky;
+    top: 0;
+    z-index: var(--z-content);
+    flex: none;
+    background: var(--m3-surface-c-high);
+    border-radius: var(--m3-shape-xl) var(--m3-shape-xl) 0 0;
+  }
+
+  #modal-student-swap .modal-body {
+    flex: 1 1 auto;
+    min-height: 0;
+    padding-bottom: 0;
+    overflow-y: auto;
+  }
+
+  /* Thanh nút dính đáy sheet. Lề âm bằng đúng đệm ngang của .modal-body để
+     nền của thanh phủ hết bề ngang — nếu không, nội dung cuộn qua vẫn lộ ra ở
+     hai mép 16px. */
+  #modal-student-swap .sv-swap-actions {
+    position: sticky;
+    bottom: 0;
+    gap: var(--sp-2);
+    margin: var(--sp-4) calc(var(--sp-4) * -1) 0;
+    padding: var(--sp-3) var(--sp-4);
+    background: var(--m3-surface-c-high);
+  }
+
+  #modal-student-swap .sv-swap-actions .btn {
+    flex: 1 1 auto;
+  }
+
+  .sv-swap-load-btn {
+    flex: 1 1 100%;
+  }
+
+  .swap-type-toggle {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   S6.2 TOAST — NÚT ĐÓNG
+   Nền nghịch đảo, bo và ô ký hiệu đã có ở 2.7h; `.toast .btn` ở đó đã đặt sẵn
+   màu chữ và chiều cao cho nút này. Phần dưới chỉ bỏ vẻ "nút viền" mà `.btn`
+   mang theo và thêm lớp trạng thái.
+   Tương thích ngược: js/admin.js dựng toast KHÔNG có nút đóng (việc của A12),
+   và mọi quy tắc dưới đây đều nằm sau `.toast-close`, nên toast của trang quản
+   trị không bị chạm tới.
+   -------------------------------------------------------------------------- */
+.toast-close {
+  flex: none;
+  align-self: flex-start;
+  padding: 0 var(--sp-3);
+  background: transparent;
+  border: 0;
+  border-radius: var(--m3-shape-full);
+  font-size: var(--m3-title-s);
+  line-height: 1;
+  box-shadow: none;
+}
+
+@media (hover: hover) {
+  .toast-close:hover {
+    background: var(--m3-inverse-surface);
+    background: color-mix(in srgb, var(--m3-inverse-on-surface) var(--m3-state-hover), var(--m3-inverse-surface));
+    color: var(--m3-inverse-primary);
+  }
+}
+
+.toast-close:focus-visible {
+  outline: 3px solid var(--m3-inverse-primary);
+  outline-offset: 2px;
+}
+
+/* --------------------------------------------------------------------------
+   S6.3 CHÂN TRANG
+   Bề mặt surface-c bo bất đối xứng như bản đã duyệt
+   (design-preview/m3-expressive/index.html:459-465). Link "Cán Bộ Quản Trị"
+   trước đây cao 27px — dưới ngưỡng 44px của WCAG 2.5.5, và là điểm chạm quá
+   nhỏ DUY NHẤT còn lại trên cổng sinh viên.
+   -------------------------------------------------------------------------- */
+.app-footer {
+  margin-top: var(--sp-8);
+  padding: var(--sp-5);
+  background: var(--m3-surface-c);
+  border: 1px solid transparent;
+  border-radius: var(--m3-shape-xl-i) var(--m3-shape-sm) var(--m3-shape-xl-i) var(--m3-shape-sm);
+}
+
+.footer-container {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--sp-3);
+}
+
+.footer-org-name {
+  font-size: var(--m3-title-m);
+  font-weight: 800;
+  color: var(--m3-on-surface);
+}
+
+.footer-org-desc,
+.footer-hotline {
+  font-size: var(--m3-body-m);
+  color: var(--m3-on-surface-variant);
+}
+
+.footer-hotline {
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+.footer-links {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--sp-3);
+}
+
+.footer-admin-link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-height: var(--touch-sm);
+  padding: 0 var(--sp-3);
+  font-size: var(--m3-body-m);
+  font-weight: 600;
+  color: var(--m3-primary);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--m3-shape-full);
+}
+
+@media (hover: hover) {
+  .footer-admin-link:hover {
+    background: var(--m3-surface-c-high);
+    background: color-mix(in srgb, var(--m3-primary) var(--m3-state-hover), var(--m3-surface-c));
+    color: var(--m3-primary);
+  }
+}
+
+.footer-admin-link:focus-visible {
+  outline: 3px solid var(--m3-primary);
+  outline-offset: 2px;
+}
+
+@media (max-width: 480px) {
+  .footer-container {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}
+
+/* Ghi chú cho S7: chân trang chưa được ẩn khi in. Quy tắc in mới phải nằm ở
+   KHỐI IN CUỐI FILE (§3.2), không đặt trong khối thành phần này. */
+
 /* === end GĐ3b === */
 
 

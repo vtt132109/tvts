@@ -4,11 +4,11 @@
     "_regex": "/style=\"/g",
     "max": {
       "admin.html": 406,
-      "index.html": 35,
+      "index.html": 15,
       "js/admin.js": 272,
-      "js/student.js": 10
+      "js/student.js": 1
     },
-    "_log": "S5: index.html 45 -> 35 và js/student.js 36 -> 10. Bỏ style inline trình bày ở mục chờ lịch, tra cứu, lịch trực chung, bộ chọn tháng và toàn bộ template thẻ tra cứu cá nhân (nhóm B và C của §3.8). Các style inline NHÓM A (hành vi, JS đọc/ghi display) được giữ nguyên: #student-schedule-pending-notice, #lookup-result, #lookup-shifts-prev."
+    "_log": "S5: index.html 45 -> 35 và js/student.js 36 -> 10. Bỏ style inline trình bày ở mục chờ lịch, tra cứu, lịch trực chung, bộ chọn tháng và toàn bộ template thẻ tra cứu cá nhân (nhóm B và C của §3.8). S6: index.html 35 -> 15 và js/student.js 10 -> 1 (hộp thoại đổi ca, lịch sử đổi ca, chân trang). Các style inline NHÓM A (hành vi, JS đọc/ghi display) được giữ nguyên: #student-schedule-pending-notice, #lookup-result, #lookup-shifts-prev, #modal-student-swap, #swap-sender-role-badge, #swap-my-history-section và các khối khác của index.html."
   },
   "cssImportant": {
     "_file": "css/style.css",

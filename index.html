@@ -709,11 +709,11 @@
 
   <!-- Modal Đề Xuất Đổi Ca / Nhờ Trực Hộ (Task 26) -->
   <div class="modal-overlay modal-backdrop" id="modal-student-swap" style="display: none;" role="dialog" aria-modal="true" aria-labelledby="modal-student-swap-title" tabindex="-1">
-    <div class="modal-box" style="max-width: 620px;">
+    <div class="modal-box sv-swap-panel">
       <div class="modal-header">
         <div>
-          <h3 class="modal-title" id="modal-student-swap-title">🔄 Đề Xuất Đổi Ca / Nhờ Trực Hộ</h3>
-          <p style="font-size: 0.8rem; color: var(--text-muted); margin-top: 0.2rem;">
+          <h3 class="modal-title" id="modal-student-swap-title"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-swap"/></svg><span>Đề Xuất Đổi Ca / Nhờ Trực Hộ</span></h3>
+          <p class="sv-swap-subtitle">
             Gửi yêu cầu hoán đổi ca hoặc nhờ CTV khác trực thay lên Ban Điều Hành
           </p>
         </div>
@@ -722,33 +722,33 @@
       <div class="modal-body">
         
         <!-- Bước 1: Nhập MSSV của người gửi để nạp ca trực -->
-        <div class="form-group" style="background: var(--bg-card-hover); padding: 0.85rem 1rem; border-radius: var(--radius-md); border: 1.5px solid var(--border-color); margin-bottom: 1.25rem;">
-          <label class="form-label" for="input-swap-sender-mssv" style="font-weight: 700; margin-bottom: 0.35rem; display: flex; justify-content: space-between; align-items: center;">
+        <div class="form-group sv-swap-sender">
+          <label class="form-label sv-swap-sender-label" for="input-swap-sender-mssv">
             <span>1. Mã Số Sinh Viên (MSSV) của bạn <span class="required">*</span></span>
-            <span id="swap-sender-role-badge" style="display: none; font-size: 0.75rem; padding: 0.15rem 0.5rem; border-radius: var(--radius-full); font-weight: 700;"></span>
+            <span id="swap-sender-role-badge" style="display: none;"></span>
           </label>
-          <div style="display: flex; gap: 0.5rem;">
-            <input type="text" id="input-swap-sender-mssv" class="form-input" inputmode="numeric" pattern="[0-9]*" maxlength="12" placeholder="Ví dụ: 2102001 (Nhập MSSV rồi bấm Tải Ca)…" style="flex: 1; font-weight: 600;" required autocomplete="off" aria-label="Mã Số Sinh Viên của bạn">
-            <button type="button" class="btn btn-secondary btn-sm" id="btn-swap-load-shifts" style="white-space: nowrap; font-weight: 700; border-color: var(--primary); color: var(--primary);">
-              <span>🔍 Tải Ca Trực</span>
+          <div class="sv-swap-sender-row">
+            <input type="text" id="input-swap-sender-mssv" class="form-input sv-swap-sender-input" inputmode="numeric" pattern="[0-9]*" maxlength="12" placeholder="Ví dụ: 2102001 (Nhập MSSV rồi bấm Tải Ca)…" required autocomplete="off" aria-label="Mã Số Sinh Viên của bạn">
+            <button type="button" class="btn btn-secondary btn-sm sv-swap-load-btn" id="btn-swap-load-shifts">
+              <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-search"/></svg><span>Tải Ca Trực</span>
             </button>
           </div>
-          <div id="swap-sender-status-msg" style="font-size: 0.8rem; margin-top: 0.45rem; color: var(--text-muted); line-height: 1.4;">
-            💡 Nhập MSSV và bấm <strong>Tải Ca Trực</strong> để hệ thống tự động lọc các ca bạn được phân công.
+          <div id="swap-sender-status-msg" class="sv-swap-status">
+            <span aria-hidden="true">💡</span> Nhập MSSV và bấm <strong>Tải Ca Trực</strong> để hệ thống tự động lọc các ca bạn được phân công.
           </div>
         </div>
 
         <form id="form-swap-request">
           <!-- Hình thức -->
           <div class="form-group">
-            <label class="form-label" style="font-weight: 700;">2. Hình thức đề xuất <span class="required">*</span></label>
+            <label class="form-label">2. Hình thức đề xuất <span class="required">*</span></label>
             <div class="swap-type-toggle">
               <div class="swap-type-card active" data-type="swap" id="type-opt-swap">
-                <div class="swap-type-title">🔄 Đổi Ca Chéo</div>
+                <div class="swap-type-title"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-swap"/></svg><span>Đổi Ca Chéo</span></div>
                 <div class="swap-type-desc">Hoán đổi ca của bạn lấy ca khác của bạn cùng đội</div>
               </div>
               <div class="swap-type-card" data-type="cover" id="type-opt-cover">
-                <div class="swap-type-title">🤝 Nhờ Trực Hộ</div>
+                <div class="swap-type-title"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-users"/></svg><span>Nhờ Trực Hộ</span></div>
                 <div class="swap-type-desc">Nhờ bạn khác vào trực thay ca này cho bạn</div>
               </div>
             </div>
@@ -757,15 +757,15 @@
 
           <!-- Ca trực của bạn cần đổi -->
           <div class="form-group">
-            <label class="form-label" for="select-my-shift" style="font-weight: 700;">3. Ca của bạn cần đổi / cần nhờ trực <span class="required">*</span></label>
-            <select id="select-my-shift" class="form-select" required style="font-weight: 600;" aria-label="Ca của bạn cần đổi hoặc cần nhờ trực">
+            <label class="form-label" for="select-my-shift">3. Ca của bạn cần đổi / cần nhờ trực <span class="required">*</span></label>
+            <select id="select-my-shift" class="form-select" required aria-label="Ca của bạn cần đổi hoặc cần nhờ trực">
               <option value="">-- Vui lòng nhập MSSV và bấm Tải Ca Trực ở trên --</option>
             </select>
           </div>
 
           <!-- Chọn bạn CTV muốn đổi cùng / nhờ trực -->
           <div class="form-group">
-            <label class="form-label" for="select-target-student" style="font-weight: 700;">4. CTV nhận đổi / trực thay <span class="required">*</span></label>
+            <label class="form-label" for="select-target-student">4. CTV nhận đổi / trực thay <span class="required">*</span></label>
             <select id="select-target-student" class="form-select" required aria-label="Cộng tác viên nhận đổi hoặc trực thay">
               <option value="">-- Chọn CTV nhận đổi hoặc trực thay --</option>
             </select>
@@ -774,24 +774,24 @@
 
           <!-- Lý do -->
           <div class="form-group">
-            <label class="form-label" for="input-swap-reason" style="font-weight: 700;">5. Lý do đổi ca / nhờ trực <span class="required">*</span></label>
+            <label class="form-label" for="input-swap-reason">5. Lý do đổi ca / nhờ trực <span class="required">*</span></label>
             <textarea id="input-swap-reason" class="form-input" rows="2" placeholder="Ví dụ: Trùng lịch thi thực hành, gia đình có việc bận đột xuất…" required aria-label="Lý do đổi ca hoặc nhờ trực"></textarea>
           </div>
 
-          <div style="display: flex; justify-content: flex-end; gap: 0.75rem; margin-top: 1.25rem;">
+          <div class="sv-swap-actions">
             <button type="button" class="btn btn-secondary" id="btn-cancel-swap-modal">Hủy Bỏ</button>
-            <button type="submit" class="btn btn-primary" id="btn-submit-swap" style="font-weight: 700;">
-              <span>🚀 Gửi Đề Xuất Đến BĐH</span>
+            <button type="submit" class="btn btn-primary" id="btn-submit-swap">
+              <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-send"/></svg><span>Gửi Đề Xuất Đến BĐH</span>
             </button>
           </div>
         </form>
 
         <!-- Lịch sử đề xuất của bạn -->
-        <div id="swap-my-history-section" style="margin-top: 1.5rem; padding-top: 1rem; border-top: 1px dashed var(--border-color); display: none;">
-          <div style="font-weight: 700; font-size: 0.88rem; margin-bottom: 0.5rem; color: var(--text-main);">
-            📋 Lịch sử đề xuất gần đây của bạn:
+        <div id="swap-my-history-section" class="sv-swap-history-box" style="display: none;">
+          <div class="sv-swap-history-head">
+            <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-list"/></svg><span>Lịch sử đề xuất gần đây của bạn:</span>
           </div>
-          <div id="swap-my-history-list" style="display: flex; flex-direction: column; gap: 0.5rem; max-height: 180px; overflow-y: auto;">
+          <div id="swap-my-history-list" class="sv-swap-history-rows">
             <!-- Render recent swap history -->
           </div>
         </div>
@@ -804,13 +804,13 @@
   <footer class="app-footer">
     <div class="footer-container">
       <div>
-        <p style="font-weight: 700; color: var(--text-main);">Văn Phòng Tư Vấn Tuyển Sinh</p>
-        <p style="font-size: 0.78rem;">Hệ thống đăng ký & phân bổ ca trực sinh viên tuyển sinh</p>
+        <p class="footer-org-name">Văn Phòng Tư Vấn Tuyển Sinh</p>
+        <p class="footer-org-desc">Hệ thống đăng ký &amp; phân bổ ca trực sinh viên tuyển sinh</p>
       </div>
       <div class="footer-links">
-        <span style="font-size: 0.76rem; color: var(--text-muted);">Hotline: 028.3896.1234 (Phím 1)</span>
+        <span class="footer-hotline">Hotline: 028.3896.1234 (Phím 1)</span>
         <a href="admin.html" class="footer-admin-link" id="link-footer-admin" title="Khu vực dành riêng cho Cán Bộ Quản Trị">
-          <span>🔒 Cán Bộ Quản Trị</span>
+          <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-lock"/></svg><span>Cán Bộ Quản Trị</span>
         </a>
       </div>
     </div>
