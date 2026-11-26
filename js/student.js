@@ -318,7 +318,15 @@ function paintSlotAvailability() {
     if (text) {
       // Nêu rõ AI đã nhận để sinh viên biết mình còn cạnh tranh với ai. Ô đang
       // tick của chính mình vẫn bình thường — đây chỉ là thông tin lịch đã xếp.
-      text.textContent = full && names.length ? `Đã xếp: ${names.join(', ')}` : 'Còn trống';
+      // Danh sách tên nằm trong <span class="slot-taken"> riêng để CSS ẩn nó
+      // dưới 600px, nơi ô chỉ rộng khoảng 48px: chữ "Đã xếp" vẫn còn, tên thì
+      // đã có đủ ở Lịch Trực Chung bên dưới.
+      if (full && names.length) {
+        text.innerHTML = 'Đã xếp<span class="slot-taken">: '
+          + escapeHtml(names.join(', ')) + '</span>';
+      } else {
+        text.textContent = 'Còn trống';
+      }
     }
   });
 }
@@ -564,7 +572,7 @@ function paintSlotAvailability() {
 
     // Tiêu đề card đăng ký ca rảnh
     if (elements.regTitleMonth) {
-      elements.regTitleMonth.textContent = `📝 Đăng Ký Ca Rảnh Trọn Tháng (${curLabel})`;
+      elements.regTitleMonth.textContent = `Đăng Ký Ca Rảnh Trọn Tháng (${curLabel})`;
     }
     if (elements.regMatrixMonthLabel) {
       elements.regMatrixMonthLabel.textContent = `Ca trực ${curLabel}`;
@@ -908,39 +916,39 @@ function paintSlotAvailability() {
     let open = true;
     let title = 'Cổng Đăng Ký Ca Trực Đang Mở';
     let desc = 'Sinh viên vui lòng chọn các ca rảnh trong tuần và nhấn Gửi Đăng Ký.';
-    let icon = '🟢';
+    let icon = 'check-circle';
     let bannerClass = 'open';
     let showCountdown = false;
     let countdownText = '';
 
     if (mode === 'always_open') {
       open = true;
-      icon = '🟢';
+      icon = 'check-circle';
       title = 'Cổng Đăng Ký Ca Trực Đang Mở (Tự Do)';
       desc = 'Hệ thống đang mở nhận đăng ký ca rảnh từ Thứ 2 đến Thứ 6. Bạn có thể đăng ký hoặc cập nhật bất kỳ lúc nào.';
       bannerClass = 'open';
     } else if (mode === 'closed') {
       open = false;
-      icon = '🔒';
+      icon = 'lock';
       title = 'Cổng Đăng Ký Ca Trực Hiện Đang Đóng';
       desc = escapeHtml(cfg.closedNotice) || 'Cổng đăng ký tạm khóa để ban điều hành chốt danh sách xếp lịch.';
       bannerClass = 'closed';
     } else if (mode === 'time_window') {
       if (start && now < start) {
         open = false;
-        icon = '⏳';
+        icon = 'clock';
         title = 'Cổng Đăng Ký Chưa Đến Giờ Mở';
         desc = `Thời gian mở đăng ký bắt đầu từ: <strong>${formatVNDateTime(cfg.startTime)}</strong>. Bạn vẫn có thể xem lịch phân công bên dưới.`;
         bannerClass = 'scheduled';
       } else if (end && now > end) {
         open = false;
-        icon = '🔒';
+        icon = 'lock';
         title = 'Cổng Đăng Ký Đã Hết Hạn';
         desc = escapeHtml(cfg.closedNotice) || `Thời hạn đăng ký đã kết thúc lúc ${formatVNDateTime(cfg.endTime)}. Ban điều hành đã khóa tiếp nhận ca mới.`;
         bannerClass = 'closed';
       } else {
         open = true;
-        icon = '🟢';
+        icon = 'check-circle';
         title = 'Cổng Đăng Ký Ca Trực Đang Mở';
         desc = `Thời hạn nhận đăng ký đến <strong>${formatVNDateTime(cfg.endTime)}</strong>. Hãy nhanh chóng chọn ca rảnh của bạn!`;
         bannerClass = 'open';
@@ -963,7 +971,7 @@ function paintSlotAvailability() {
 
     if (open && isSchedulePublished) {
       const publishedMonth = getActiveMonth();
-      icon = '🔒';
+      icon = 'lock';
       title = 'Lịch Trực Đã Công Bố — Đăng Ký Ca Rảnh Đã Khoá';
       desc = `Lịch <strong>${escapeHtml(formatMonthLabel(publishedMonth.month, publishedMonth.year))}</strong>`
         + ' đã công bố nên phần chọn ca rảnh đã khoá. Bạn hãy tra cứu ca trực của mình bên dưới.'
@@ -977,7 +985,13 @@ function paintSlotAvailability() {
     if (elements.regStatusBanner) {
       elements.regStatusBanner.className = `reg-status-banner ${bannerClass}`;
     }
-    if (elements.regStatusIcon) elements.regStatusIcon.textContent = icon;
+    if (elements.regStatusIcon) {
+      // `icon` giờ là TÊN symbol trong sprite (#i-*), không còn là emoji: emoji
+      // đổi hình theo hệ điều hành và không nhận màu của container trạng thái.
+      elements.regStatusIcon.innerHTML = window.CommonUtils && window.CommonUtils.icon
+        ? window.CommonUtils.icon(icon)
+        : '';
+    }
     if (elements.regStatusTitle) elements.regStatusTitle.innerHTML = title;
     if (elements.regStatusDesc) elements.regStatusDesc.innerHTML = desc;
 
@@ -1080,21 +1094,29 @@ function paintSlotAvailability() {
   function updateSubmitButtonState() {
     if (!elements.btnSubmit) return;
 
+    // Icon lấy từ sprite dùng chung thay cho emoji: emoji không nhận màu
+    // on-primary của nút và mỗi hệ điều hành vẽ một kiểu.
+    const icon = (name) => (window.CommonUtils && window.CommonUtils.icon)
+      ? window.CommonUtils.icon(name)
+      : '';
+
     if (!canRegisterShifts) {
       elements.btnSubmit.disabled = true;
-      elements.btnSubmit.style.opacity = '0.6';
-      elements.btnSubmit.style.cursor = 'not-allowed';
+      // Dáng "vô hiệu hoá" do công thức nút M3 lo (nền surface-c-high, chữ
+      // on-surface-variant): opacity 0,6 kéo tương phản chữ xuống dưới ngưỡng.
+      elements.btnSubmit.style.opacity = '';
+      elements.btnSubmit.style.cursor = '';
       elements.btnSubmit.innerHTML = isRegOpen && isSchedulePublished
-        ? '<span>🔒 Lịch Đã Công Bố — Đã Khoá Đăng Ký</span>'
-        : '<span>🔒 Cổng Đăng Ký Đang Đóng</span>';
+        ? icon('lock') + '<span>Lịch Đã Công Bố — Đã Khoá Đăng Ký</span>'
+        : icon('lock') + '<span>Cổng Đăng Ký Đang Đóng</span>';
     } else {
       elements.btnSubmit.disabled = false;
-      elements.btnSubmit.style.opacity = '1';
-      elements.btnSubmit.style.cursor = 'pointer';
+      elements.btnSubmit.style.opacity = '';
+      elements.btnSubmit.style.cursor = '';
 
       elements.btnSubmit.innerHTML = detectedStudent
-        ? '<span>🔄 Cập Nhật Ca Trực & Thông Tin</span>'
-        : '<span>Gửi Đăng Ký Ca Trực</span>';
+        ? icon('send') + '<span>Cập Nhật Ca Trực &amp; Thông Tin</span>'
+        : icon('send') + '<span>Gửi Đăng Ký Ca Trực</span>';
     }
   }
 
@@ -1122,10 +1144,8 @@ function paintSlotAvailability() {
       if (elements.studentMatrixArea) {
         elements.studentMatrixArea.classList.add('matrix-locked-state');
       }
-      if (elements.inputStudentId) {
-        elements.inputStudentId.style.borderColor = '';
-        elements.inputStudentId.style.boxShadow = '';
-      }
+      setMssvFieldState(null);
+      updateRegStepState();
       return;
     }
 
@@ -1142,10 +1162,17 @@ function paintSlotAvailability() {
       if (elements.matrixGateNotice) elements.matrixGateNotice.style.display = 'none';
       if (elements.studentMatrixArea) elements.studentMatrixArea.classList.remove('matrix-locked-state');
 
-      // Viền xanh input nhận diện thành công
-      if (elements.inputStudentId) {
-        elements.inputStudentId.style.borderColor = '#10b981';
-        elements.inputStudentId.style.boxShadow = '0 0 0 3px rgba(16, 185, 129, 0.15)';
+      // Viền "đã nhận diện" cho ô nhập (trạng thái đọc từ token, không hex).
+      setMssvFieldState('valid');
+
+      // D13 (WCAG 3.3.7 — Redundant entry): MSSV đã nhập một lần thì hai ô còn
+      // lại của trang tự có sẵn. Chỉ điền khi ô kia đang TRỐNG, để không ghi đè
+      // mã mà sinh viên cố ý gõ khác (tra cứu hộ bạn).
+      if (elements.inputLookupMssv && !elements.inputLookupMssv.value.trim()) {
+        elements.inputLookupMssv.value = matched.studentId;
+      }
+      if (elements.inputSwapSenderMssv && !elements.inputSwapSenderMssv.value.trim()) {
+        elements.inputSwapSenderMssv.value = matched.studentId;
       }
 
       // Nạp dữ liệu ca rảnh của sinh viên
@@ -1153,7 +1180,7 @@ function paintSlotAvailability() {
 
       // Hiển thị Thẻ Định Danh Sinh Viên (Họ và tên, MSSV, Ca trực của tháng)
       if (identityCard) {
-        identityCard.style.display = 'block';
+        identityCard.style.display = 'flex';
         if (cardName) cardName.textContent = matched.fullName || ('Sinh viên ' + matched.studentId);
         if (cardMssv) cardMssv.textContent = matched.studentId;
         if (cardMajor) {
@@ -1180,20 +1207,14 @@ function paintSlotAvailability() {
           elements.matrixGateNotice.style.display = 'flex';
           elements.matrixGateNotice.innerHTML = '<span>⚠️ <strong>Mã số sinh viên không tồn tại:</strong> Vui lòng kiểm tra lại MSSV trong danh sách Ban Tư Vấn Tuyển Sinh HCM-UTE!</span>';
         }
-        if (elements.inputStudentId) {
-          elements.inputStudentId.style.borderColor = '#ef4444';
-          elements.inputStudentId.style.boxShadow = '0 0 0 3px rgba(239, 68, 68, 0.15)';
-        }
+        setMssvFieldState('invalid');
       } else {
         if (invalidNotice) invalidNotice.style.display = 'none';
         if (elements.matrixGateNotice) {
           elements.matrixGateNotice.style.display = 'flex';
           elements.matrixGateNotice.innerHTML = '<span>🔒 Đang nhập MSSV… Bảng chọn ca sẽ mở khóa khi nhập đúng MSSV của bạn.</span>';
         }
-        if (elements.inputStudentId) {
-          elements.inputStudentId.style.borderColor = '';
-          elements.inputStudentId.style.boxShadow = '';
-        }
+        setMssvFieldState(null);
       }
 
       monthlyAvailableShifts = { 1: [], 2: [], 3: [], 4: [] };
@@ -1201,6 +1222,63 @@ function paintSlotAvailability() {
       updateSelectedCount();
       updateSubmitButtonState();
     }
+
+    updateRegStepState();
+  }
+
+  /**
+   * Trạng thái của ô nhập MSSV: 'valid' | 'invalid' | null.
+   *
+   * Trước bước S2 hàm này là bốn dòng gán thẳng `style.borderColor = '#10b981'`
+   * / `'#ef4444'` — hai mã màu đó không có bản chế độ tối, và `aria-invalid`
+   * thì không ai đặt, nên trình đọc màn hình chỉ nghe thấy một ô nhập bình
+   * thường trong khi màn hình đang báo đỏ.
+   */
+  function setMssvFieldState(state) {
+    const input = elements.inputStudentId;
+    if (!input) return;
+    input.classList.toggle('is-valid', state === 'valid');
+    input.classList.toggle('is-invalid', state === 'invalid');
+    if (state === 'invalid') {
+      input.setAttribute('aria-invalid', 'true');
+      input.setAttribute('aria-describedby', 'student-invalid-mssv-notice mssv-input-hint');
+    } else {
+      input.removeAttribute('aria-invalid');
+      input.setAttribute('aria-describedby', 'mssv-input-hint');
+    }
+  }
+
+  /**
+   * Thanh bước "1 Nhập MSSV · 2 Tick ca rảnh · 3 Gửi đăng ký" (B2).
+   *
+   * Thẻ đăng ký mang data-sv-step = 1 | 2 | 3 | done; CSS tô bước đã xong và
+   * bước đang làm theo giá trị đó, còn aria-current="step" cho trình đọc màn
+   * hình biết đang ở bước nào. Trước S2 ba bước luôn trông giống hệt nhau nên
+   * chúng chỉ là chữ trang trí.
+   */
+  function updateRegStepState(forceStep) {
+    const card = document.querySelector('.student-reg-card');
+    if (!card) return;
+
+    let step = forceStep;
+    if (!step) {
+      const total = [1, 2, 3, 4]
+        .reduce((sum, w) => sum + ((monthlyAvailableShifts[w] || []).length), 0);
+      if (!detectedStudent) step = '1';
+      else if (total === 0) step = '2';
+      else step = '3';
+    }
+    card.setAttribute('data-sv-step', step);
+
+    const order = { '1': 1, '2': 2, '3': 3, done: 4 };
+    const current = order[step] || 1;
+    card.querySelectorAll('.sv-header-step').forEach((li, idx) => {
+      const pos = idx + 1;
+      li.classList.toggle('is-done', pos < current);
+      li.classList.toggle('is-now', pos === current);
+      if (pos === current && step !== 'done') li.setAttribute('aria-current', 'step');
+      else li.removeAttribute('aria-current');
+    });
   }
 
   function populateStudentData(student) {
@@ -1239,11 +1317,6 @@ function paintSlotAvailability() {
     if (elements.mssvLiveTag) {
       elements.mssvLiveTag.style.display = 'none';
     }
-
-    if (elements.inputStudentId) {
-      elements.inputStudentId.style.borderColor = '';
-      elements.inputStudentId.style.backgroundColor = '';
-    }
   }
 
   function clearDetectedStudentState(resetInputs = false) {
@@ -1256,11 +1329,7 @@ function paintSlotAvailability() {
     if (elements.mssvLiveTag) {
       elements.mssvLiveTag.style.display = 'none';
     }
-    if (elements.inputStudentId) {
-      elements.inputStudentId.style.borderColor = '';
-      elements.inputStudentId.style.backgroundColor = '';
-      elements.inputStudentId.style.boxShadow = '';
-    }
+    setMssvFieldState(null);
     elements.matrixCheckboxes?.forEach(cb => {
       const parent = cb.closest('.slot-toggle');
       if (parent) parent.classList.remove('pre-checked');
@@ -1595,8 +1664,11 @@ function paintSlotAvailability() {
 
     // Update main counter
     if (elements.selectedCountDisplay) {
+      // <b> bọc riêng con số để S4 phóng to MỘT mình nó (display-s) thay vì
+      // cả câu: "40 ca đã chọn / tháng" ở cỡ 32px chiếm hai dòng trên điện
+      // thoại. Chuỗi hiển thị không đổi một ký tự nào (E2E so "40 ca đã chọn").
       elements.selectedCountDisplay.innerHTML = `
-        <span class="counter-total">${total} ca đã chọn / tháng</span>
+        <span class="counter-total"><b>${total}</b> ca đã chọn / tháng</span>
         <span class="counter-breakdown">T1: ${c1} • T2: ${c2} • T3: ${c3} • T4: ${c4}</span>
       `;
       try {
@@ -1607,6 +1679,7 @@ function paintSlotAvailability() {
     }
 
     updateIdentityCardShiftsSummary();
+    updateRegStepState();
   }
 
   function getSelectedShiftsFromDOM() {
@@ -1780,6 +1853,7 @@ function paintSlotAvailability() {
       elements.regSuccessAlert.style.display = 'block';
       elements.regSuccessAlert.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     }
+    updateRegStepState('done');
   }
 
   /**
@@ -3178,8 +3252,18 @@ window.dispatchEvent(new CustomEvent('ts:data-changed', { detail: { keys: [STORA
     }
 
     function updateThemeUI(isDark) {
-      if (btnLight) btnLight.classList.toggle('active', !isDark);
-      if (btnDark) btnDark.classList.toggle('active', isDark);
+      // Hai kênh cho hai đối tượng đọc: class .active cho CSS (công thức button
+      // group M3 chọn theo CẢ .active và [aria-pressed="true"]), aria-pressed
+      // cho trình đọc màn hình — trước S1 nút chỉ có class, nên người dùng
+      // trình đọc không biết giao diện nào đang bật.
+      if (btnLight) {
+        btnLight.classList.toggle('active', !isDark);
+        btnLight.setAttribute('aria-pressed', String(!isDark));
+      }
+      if (btnDark) {
+        btnDark.classList.toggle('active', isDark);
+        btnDark.setAttribute('aria-pressed', String(isDark));
+      }
     }
 
     const currentDark = document.documentElement.getAttribute('data-theme') === 'dark';

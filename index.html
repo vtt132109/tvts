@@ -19,53 +19,10 @@
   <link rel="stylesheet" href="css/style.css?v=20261126_m3">
   <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🏛️</text></svg>">
 
-  <!-- Inline Critical Theme Styles (Guarantees zero unstyled flash) -->
-  <style>
-    .theme-switch-pill {
-      display: inline-flex;
-      align-items: center;
-      background: #e2e8f0;
-      border: 1px solid #cbd5e1;
-      border-radius: 9999px;
-      padding: 3px;
-      gap: 3px;
-      user-select: none;
-      box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.06);
-    }
-    .theme-pill-btn {
-      display: inline-flex;
-      align-items: center;
-      gap: 0.35rem;
-      padding: 0.32rem 0.75rem;
-      border-radius: 9999px;
-      font-size: 0.8rem;
-      font-weight: 700;
-      color: #64748b;
-      border: none;
-      background: transparent;
-      cursor: pointer;
-      transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
-      line-height: 1.2;
-    }
-    .theme-pill-btn:hover { color: #0f172a; }
-    .theme-pill-btn.active {
-      background: #ffffff;
-      color: #4f46e5;
-      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.12), 0 1px 2px rgba(0, 0, 0, 0.08);
-    }
-    [data-theme="dark"] .theme-switch-pill {
-      background: #172138;
-      border-color: #27354f;
-      box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.5);
-    }
-    [data-theme="dark"] .theme-pill-btn { color: #94a3b8; }
-    [data-theme="dark"] .theme-pill-btn:hover { color: #f8fafc; }
-    [data-theme="dark"] .theme-pill-btn.active {
-      background: #0f172a;
-      color: #818cf8;
-      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4);
-    }
-  </style>
+  <!-- Bước S1: CSS của bộ chuyển Sáng/Tối đã chuyển sang css/style.css
+       (khối "GĐ3 STUDENT"). Trang này không còn thẻ <style> nào: quy tắc
+       trong trang viết hex cứng nên chế độ tối phải vá tay, còn trong
+       style.css nó đọc trực tiếp vai trò --m3-*. -->
 
   <!-- Pre-render Theme Activator (Zero flash) -->
   <script>
@@ -159,28 +116,42 @@
       </div>
 
       <div class="header-actions">
-        <!-- Bộ Chuyển Giao Diện Sáng / Tối Dạng Pill (Task 19) -->
+        <!-- Bộ Chuyển Giao Diện Sáng / Tối Dạng Pill (Task 19; M3 button group ở S1).
+             aria-pressed do js/student.js cập nhật cùng lúc với class .active:
+             class là cái CSS đọc, aria-pressed là cái trình đọc màn hình đọc. -->
         <div class="theme-switch-pill" id="theme-switch-control" role="group" aria-label="Giao diện hiển thị">
-          <button type="button" class="theme-pill-btn" data-theme-val="light" id="btn-theme-light" title="Chuyển sang giao diện Sáng">
-            <span>☀️</span> <span>Sáng</span>
+          <button type="button" class="theme-pill-btn" data-theme-val="light" id="btn-theme-light" aria-pressed="true" title="Chuyển sang giao diện Sáng">
+            <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-sun"/></svg>
+            <span class="theme-pill-label">Sáng</span><span class="sr-only">Giao diện sáng</span>
           </button>
-          <button type="button" class="theme-pill-btn" data-theme-val="dark" id="btn-theme-dark" title="Chuyển sang giao diện Tối (Dark Mode)">
-            <span>🌙</span> <span>Tối</span>
+          <button type="button" class="theme-pill-btn" data-theme-val="dark" id="btn-theme-dark" aria-pressed="false" title="Chuyển sang giao diện Tối (Dark Mode)">
+            <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-moon"/></svg>
+            <span class="theme-pill-label">Tối</span><span class="sr-only">Giao diện tối</span>
           </button>
         </div>
 
-        <!-- Nút Đổi Ca Nhanh Trên Thanh Header -->
-        <button type="button" class="btn btn-secondary btn-sm" id="btn-header-open-swap" onclick="window.studentOpenSwapDirectly && window.studentOpenSwapDirectly()" title="Gửi đề xuất hoán đổi ca hoặc nhờ bạn khác trực thay" style="font-weight: 700; color: var(--primary); border: 1.5px solid var(--primary); background: var(--bg-card); display: inline-flex; align-items: center; gap: 0.35rem; cursor: pointer;">
-          <span>🔄</span> <span>Đổi Ca / Trực Hộ</span>
-        </button>
-
-        <span style="font-size: 0.82rem; font-weight: 600; color: #047857; background: #ecfdf5; border: 1px solid #10b981; padding: 0.35rem 0.85rem; border-radius: var(--radius-full); display: inline-flex; align-items: center; gap: 0.35rem;">
-          <span>🌱 Cổng Dành Cho Sinh Viên</span>
+        <span class="sv-portal-tag">
+          <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-id"/></svg>
+          <span>Cổng Dành Cho Sinh Viên</span>
         </span>
 
+      </div>
+
+      <!-- Hai lối đi phụ của thanh tiêu đề. Là con TRỰC TIẾP của
+           .header-container (không nằm trong .header-actions) để trên điện
+           thoại nó xuống hẳn hàng 2 với bề rộng đầy, còn hàng 1 chỉ còn
+           thương hiệu + bộ chuyển giao diện: tổng hai hàng thay vì ba. -->
+      <div class="sv-bar-links">
+        <!-- Nút Đổi Ca Nhanh Trên Thanh Header -->
+        <button type="button" class="btn btn-secondary btn-sm btn--tonal" id="btn-header-open-swap" onclick="window.studentOpenSwapDirectly && window.studentOpenSwapDirectly()" title="Gửi đề xuất hoán đổi ca hoặc nhờ bạn khác trực thay">
+          <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-swap"/></svg>
+          <span>Đổi Ca / Trực Hộ</span>
+        </button>
+
         <!-- Nút Đăng Nhập Cán Bộ Quản Trị -->
-        <a href="admin.html" class="btn btn-secondary btn-sm" id="btn-header-admin-login" title="Đăng nhập trang quản trị dành cho cán bộ điều hành" style="font-weight: 700; text-decoration: none; display: inline-flex; align-items: center; gap: 0.35rem; color: var(--text-main); border: 1px solid var(--border-color); background: var(--bg-card);">
-          <span>🔒</span> <span>Đăng Nhập Cán Bộ</span>
+        <a href="admin.html" class="btn btn-secondary btn-sm btn--text" id="btn-header-admin-login" title="Đăng nhập trang quản trị dành cho cán bộ điều hành">
+          <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-lock"/></svg>
+          <span>Đăng Nhập Cán Bộ</span>
         </a>
       </div>
     </div>
@@ -192,38 +163,43 @@
     <!-- Banner Trạng Thái Cổng Đăng Ký (Được quản lý bởi Admin) -->
     <div id="student-reg-status-banner" class="reg-status-banner open">
       <div class="reg-status-info">
-        <span class="reg-status-icon" id="student-reg-status-icon">🟢</span>
-        <div>
+        <span class="reg-status-icon" id="student-reg-status-icon"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-check-circle"/></svg></span>
+        <div class="reg-status-main">
           <div class="reg-status-title" id="student-reg-status-title">Cổng Đăng Ký Ca Trực Đang Mở</div>
           <div class="reg-status-desc" id="student-reg-status-desc">Sinh viên vui lòng chọn các ca rảnh trong tuần và nhấn Gửi Đăng Ký.</div>
         </div>
       </div>
       <div class="reg-status-countdown" id="student-reg-countdown" style="display: none;">
-        <span>⌛ Hạn chót:</span> <span id="student-reg-countdown-time">--</span>
+        <small>Hạn chót</small> <b id="student-reg-countdown-time">--</b>
       </div>
     </div>
 
     <!-- Banner Nổi Bật: Hỗ Trợ Đổi Ca & Nhờ Trực Hộ Cho Sinh Viên (Task 26) -->
-    <div class="swap-action-callout" id="section-student-swap-callout" style="margin-bottom: 1.5rem; background: linear-gradient(135deg, rgba(99, 102, 241, 0.08), rgba(16, 185, 129, 0.08)); border: 1.5px solid var(--primary-light, #818cf8); border-radius: var(--radius-md); padding: 1rem 1.25rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.85rem; box-shadow: var(--shadow-sm);">
-      <div style="display: flex; align-items: center; gap: 0.85rem;">
-        <span style="font-size: 1.8rem; line-height: 1;">🔄</span>
-        <div>
-          <div style="font-weight: 700; color: var(--text-main); font-size: 0.96rem;">Bạn Bận Lịch Học Đột Xuất Hoặc Cần Đổi Ca Trực?</div>
-          <div style="font-size: 0.82rem; color: var(--text-muted); margin-top: 0.15rem;">Nhấp để gửi yêu cầu hoán đổi ca chéo hoặc nhờ bạn CTV khác trực thay gửi lên Ban Điều Hành.</div>
-        </div>
+    <div class="swap-action-callout sv-banner sv-banner--primary" id="section-student-swap-callout">
+      <span class="sv-ic-round">
+        <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-swap"/></svg>
+      </span>
+      <div class="sv-banner-main">
+        <div class="sv-banner-title">Bạn Bận Lịch Học Đột Xuất Hoặc Cần Đổi Ca Trực?</div>
+        <p class="sv-banner-text">Nhấp để gửi yêu cầu hoán đổi ca chéo hoặc nhờ bạn CTV khác trực thay gửi lên Ban Điều Hành.</p>
       </div>
-      <button type="button" class="btn btn-primary btn-sm" onclick="window.studentOpenSwapDirectly && window.studentOpenSwapDirectly()" style="font-weight: 700; padding: 0.6rem 1.25rem; box-shadow: 0 2px 8px var(--primary-glow); display: inline-flex; align-items: center; gap: 0.4rem; cursor: pointer;">
-        <span>🔄 Gửi Đề Xuất Đổi Ca Ngay</span>
+      <button type="button" class="btn btn-primary btn-sm sv-banner-cta" onclick="window.studentOpenSwapDirectly && window.studentOpenSwapDirectly()">
+        <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-send"/></svg>
+        <span>Gửi Đề Xuất Đổi Ca Ngay</span>
       </button>
     </div>
 
     <!-- Thông báo đăng ký thành công -->
-    <div id="reg-success-alert" role="status" aria-live="polite" style="display: none; margin-bottom: 1.5rem; background: #ecfdf5; border: 1.5px solid #10b981; border-radius: var(--radius-md); padding: 1.25rem 1.5rem;">
-      <div style="display: flex; align-items: flex-start; gap: 0.75rem;">
-        <span style="font-size: 1.5rem; line-height: 1;">🎉</span>
-        <div>
-          <h3 style="color: #065f46; font-size: 1.05rem; font-weight: 700; margin-bottom: 0.25rem;">Ghi nhận đăng ký thành công!</h3>
-          <p id="reg-success-text" style="color: #047857; font-size: 0.88rem; line-height: 1.5;"></p>
+    <!-- style="display: none" là NHÓM A (js/student.js bật/tắt bằng
+         style.display — xem §3.8): giữ nguyên, phần trình bày đã sang class. -->
+    <div id="reg-success-alert" class="sv-banner sv-banner--success" role="status" aria-live="polite" style="display: none;">
+      <div class="sv-banner-row">
+        <span class="sv-ic-round">
+          <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-cal-check"/></svg>
+        </span>
+        <div class="sv-banner-main">
+          <h3 class="sv-banner-title">Ghi nhận đăng ký thành công!</h3>
+          <p id="reg-success-text" class="sv-banner-text"></p>
         </div>
       </div>
     </div>
@@ -234,93 +210,102 @@
     <!-- ====================================================================
          PHẦN 1: FORM ĐĂNG KÝ CA RẢNH TRỌN THÁNG (STREAMLINED CENTERED CARD)
          ==================================================================== -->
-    <section id="section-student-registration" style="margin-bottom: 2.5rem;">
-      <div class="card student-reg-card" style="max-width: 1040px; margin: 0 auto; box-shadow: var(--shadow-lg);">
-        
+    <section id="section-student-registration">
+      <!-- data-sv-step (1 | 2 | 3 | done) do js/student.js đặt: thanh bước ở
+           header card đọc nó để biết bước nào đã xong, bước nào đang làm.
+           Giá trị khởi tạo là "1" vì ô MSSV còn trống khi trang vừa nạp. -->
+      <div class="card student-reg-card" data-sv-step="1">
+
         <!-- Header Khối Tập Trung -->
         <!-- Bộ đếm #selected-shift-count đã chuyển từ đầu card xuống THANH TÓM TẮT
              dính ngay dưới ma trận (#sv-summary) để sinh viên thấy số ca đang chọn
              ngay sau khi vừa tick. GIỮ NGUYÊN id để updateSelectedCount() của
              js/student.js cập nhật tiếp như cũ. -->
-        <div class="card-header sv-card-header" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
-          <div>
-            <h2 class="card-title" id="reg-month-title">📝 Đăng Ký Ca Rảnh Trọn Tháng</h2>
+        <div class="card-header sv-card-header">
+          <div class="sv-card-head-main">
+            <!-- id="reg-month-title" nằm trên <span> bên trong, không trên <h2>:
+                 js/student.js ghi textContent vào nó, mà textContent sẽ xoá
+                 sạch ô icon nếu id đặt ở thẻ cha. -->
+            <h2 class="card-title">
+              <span class="sv-ic-tile"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-cal-check"/></svg></span>
+              <span id="reg-month-title">Đăng Ký Ca Rảnh Trọn Tháng</span>
+            </h2>
             <p class="card-desc">Nhập MSSV của bạn để chọn ca rảnh Thứ 2 – Thứ 6 phù hợp thời khóa biểu học tập</p>
           </div>
-          <ul class="sv-header-steps">
+          <ul class="sv-header-steps" aria-label="Các bước đăng ký">
             <li class="sv-header-step"><span class="sv-header-step-num">1</span> Nhập MSSV</li>
             <li class="sv-header-step"><span class="sv-header-step-num">2</span> Tick ca rảnh</li>
             <li class="sv-header-step"><span class="sv-header-step-num">3</span> Gửi đăng ký</li>
           </ul>
         </div>
 
-        <div class="card-body sv-card-body" style="padding: 1.5rem;">
-          
+        <div class="card-body sv-card-body">
+
           <form id="student-reg-form" onsubmit="return false;">
             <!-- Khối Nhập Duy Nhất: Mã Số Sinh Viên (MSSV) To Rõ Ở Trung Tâm -->
-            <div class="student-id-input-section sv-mssv-block" style="max-width: 600px; margin: 0 auto 1.25rem; text-align: center;">
-              <label class="form-label" for="input-studentid" style="font-size: 1.05rem; font-weight: 700; margin-bottom: 0.6rem; display: block; color: var(--text-main);">
-                🆔 Mã Số Sinh Viên (MSSV) Của Bạn <span class="required">*</span>
-                <span id="mssv-live-tag" style="margin-left: 0.5rem; display: none;"></span>
+            <div class="student-id-input-section sv-mssv-block">
+              <label class="form-label sv-mssv-label" for="input-studentid">
+                <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-id"/></svg>
+                Mã Số Sinh Viên (MSSV) Của Bạn <span class="required">*</span>
+                <span id="mssv-live-tag" class="sv-mssv-tag" style="display: none;"></span>
               </label>
-              <div style="position: relative;">
-                <input type="text" id="input-studentid" class="form-input sv-mssv-input" 
+              <div class="sv-mssv-wrap">
+                <input type="text" id="input-studentid" class="form-input sv-mssv-input"
                        inputmode="numeric" pattern="[0-9]*" maxlength="12" enterkeyhint="done"
                        autocapitalize="off" autocorrect="off" spellcheck="false"
-                       placeholder="VD: 22133044 — 8 chữ số trên thẻ sinh viên" 
+                       placeholder="VD: 22133044"
                        autocomplete="off" required aria-label="Mã Số Sinh Viên (MSSV), gồm 8 chữ số"
-                       aria-describedby="mssv-input-hint"
-                       style="font-size: 1.15rem; padding: 0.9rem 1.25rem; text-align: center; font-weight: 700; letter-spacing: 0.5px; border-radius: var(--radius-md); box-shadow: var(--shadow-sm); min-height: 48px;">
+                       aria-describedby="mssv-input-hint">
               </div>
-              <div class="form-hint sv-mssv-hint" id="mssv-input-hint" style="margin-top: 0.5rem; font-size: 0.84rem;">
-                💡 Nhập đúng <strong>8 chữ số</strong> MSSV đã đăng ký với Ban Tuyển Sinh (ví dụ <strong>22133044</strong>) để mở khóa bảng chọn ca rảnh.
+              <div class="form-hint sv-mssv-hint" id="mssv-input-hint">
+                Nhập đúng <strong>8 chữ số</strong> MSSV đã đăng ký với Ban Tuyển Sinh (ví dụ <strong>22133044</strong>) để mở khóa bảng chọn ca rảnh.
               </div>
               <input type="hidden" id="input-fullname" name="fullName">
               <input type="hidden" id="input-phone" name="phone">
             </div>
 
             <!-- Thông báo khi nhập sai MSSV (không có trong danh sách CTV) -->
-            <div id="student-invalid-mssv-notice" role="alert" aria-live="assertive" style="display: none; max-width: 600px; margin: 0 auto 1.25rem; background: #fef2f2; border: 1.5px solid #ef4444; border-radius: var(--radius-md); padding: 0.9rem 1.25rem; color: #991b1b; text-align: left; box-shadow: 0 2px 8px rgba(239, 68, 68, 0.08);">
-              <div style="display: flex; align-items: center; gap: 0.75rem;">
-                <span style="font-size: 1.5rem; line-height: 1;">⚠️</span>
-                <div>
-                  <div style="font-weight: 700; font-size: 0.95rem;">Mã số sinh viên không tồn tại trong danh sách!</div>
-                  <div style="font-size: 0.84rem; color: #b91c1c; margin-top: 0.2rem;">MSSV vừa nhập không thuộc danh sách CTV Ban Tư Vấn Tuyển Sinh HCM-UTE. Vui lòng kiểm tra lại chính xác MSSV của bạn hoặc liên hệ Ban Điều Hành.</div>
+            <div id="student-invalid-mssv-notice" class="sv-banner sv-banner--error sv-banner--narrow" role="alert" aria-live="assertive" style="display: none;">
+              <div class="sv-banner-row">
+                <span class="sv-ic-round">
+                  <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-warn"/></svg>
+                </span>
+                <div class="sv-banner-main">
+                  <div class="sv-banner-title">Mã số sinh viên không tồn tại trong danh sách!</div>
+                  <p class="sv-banner-text">MSSV vừa nhập không thuộc danh sách CTV Ban Tư Vấn Tuyển Sinh HCM-UTE. Vui lòng kiểm tra lại chính xác MSSV của bạn hoặc liên hệ Ban Điều Hành.</p>
                 </div>
               </div>
             </div>
 
             <!-- Thẻ Định Danh Sinh Viên & Tóm Tắt Ca Trực Tháng (Giữ Họ và tên, MSSV, Ca trực của tháng) -->
-            <div id="student-identity-card" style="display: none; max-width: 680px; margin: 0 auto 1.25rem; background: var(--bg-card); border: 1.5px solid var(--primary, #3b82f6); border-radius: var(--radius-md); padding: 1rem 1.25rem; box-shadow: var(--shadow-sm); text-align: left;">
-              <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.85rem;">
-                <div style="display: flex; align-items: center; gap: 0.85rem;">
-                  <div style="width: 44px; height: 44px; border-radius: 50%; background: rgba(59, 130, 246, 0.12); color: var(--primary, #3b82f6); display: flex; align-items: center; justify-content: center; font-size: 1.35rem; font-weight: 700; flex-shrink: 0;">
-                    👤
-                  </div>
-                  <div>
-                    <div style="font-size: 1.05rem; font-weight: 700; color: var(--text-main);" id="card-student-name">--</div>
-                    <div style="font-size: 0.84rem; color: var(--text-muted); margin-top: 0.15rem;">
-                      <span>MSSV: <strong id="card-student-mssv" style="color: var(--text-main);">--</strong></span>
-                      <span id="card-student-major" style="margin-left: 0.6rem; color: var(--text-muted);"></span>
-                    </div>
+            <div id="student-identity-card" class="sv-identity" style="display: none;">
+              <div class="sv-identity-left">
+                <span class="sv-avatar">
+                  <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-user"/></svg>
+                </span>
+                <div class="sv-identity-text">
+                  <div class="sv-identity-name" id="card-student-name">--</div>
+                  <div class="sv-identity-sub">
+                    <span>MSSV: <strong id="card-student-mssv">--</strong></span>
+                    <span id="card-student-major"></span>
                   </div>
                 </div>
-                <div style="text-align: right;">
-                  <div style="font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.5px; color: var(--text-muted); font-weight: 600;" id="reg-matrix-month-label">Ca trực</div>
-                  <div id="card-student-shifts-summary" style="font-size: 0.95rem; font-weight: 700; color: var(--primary, #3b82f6); margin-top: 0.2rem;">
-                    0 ca đã chọn (T1: 0 • T2: 0 • T3: 0 • T4: 0)
-                  </div>
+              </div>
+              <div class="sv-identity-right">
+                <div class="sv-eyebrow" id="reg-matrix-month-label">Ca trực</div>
+                <div id="card-student-shifts-summary" class="sv-identity-count">
+                  0 ca đã chọn (T1: 0 • T2: 0 • T3: 0 • T4: 0)
                 </div>
               </div>
             </div>
 
             <!-- Cảnh báo nếu Cổng Đăng Ký đang Đóng bởi Admin -->
-            <div id="matrix-locked-notice" class="matrix-locked-notice" style="display: none; max-width: 800px; margin: 0 auto 1.25rem;">
+            <div id="matrix-locked-notice" class="matrix-locked-notice" style="display: none;">
               <span>🔒 <strong>Cổng đăng ký hiện đang đóng.</strong> Chức năng chọn ca trực đang tạm khóa. Bạn vẫn có thể nhập MSSV ở trên để xem lại các ca bạn đã chọn trước đó.</span>
             </div>
 
             <!-- Vùng Thông Báo Khóa / Mở Khóa Ma Trận (#matrix-gate-notice) -->
-            <div id="matrix-gate-notice" class="matrix-gate-notice" style="max-width: 800px; margin: 0 auto 1.25rem;">
+            <div id="matrix-gate-notice" class="matrix-gate-notice">
               <span>🔒 Vui lòng nhập Mã Số Sinh Viên (MSSV) của bạn ở trên để bắt đầu chọn ca rảnh.</span>
             </div>
 
@@ -396,7 +381,7 @@
                   <span class="tab-week-count" id="badge-week-count-4">0 ca</span>
                 </button>
                 <button type="button" class="month-week-tab tab-view-all" id="reg-tab-all" data-week="all" role="tab" aria-selected="false" aria-controls="month-overview-container" tabindex="-1">
-                  <span class="tab-week-title">📊 Cả Tháng</span>
+                  <span class="tab-week-title">Cả Tháng</span>
                   <span class="tab-week-dates">Toàn bộ 4 tuần</span>
                   <span class="tab-week-count" id="badge-week-count-all">0 ca</span>
                 </button>
@@ -411,23 +396,23 @@
                 <div class="matrix-quick-btns sv-quick-btns">
                   <div class="sv-quick-group-title">Chọn nhanh</div>
                   <button type="button" class="btn-chip" id="btn-quick-all" title="Chọn toàn bộ 10 ca (Sáng & Chiều) của tuần đang xem">
-                    <span>✅ Chọn cả tuần</span>
+                    <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-check"/></svg><span>Chọn cả tuần</span>
                   </button>
                   <button type="button" class="btn-chip btn-chip-copy" id="btn-quick-copy-all" title="Sao chép ca đã chọn của tuần hiện tại cho các tuần còn lại trong tháng">
-                    <span>⚡ Áp dụng cho các tuần còn lại</span>
+                    <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-copy"/></svg><span>Áp dụng cho các tuần còn lại</span>
                   </button>
                   <button type="button" class="btn-chip" id="btn-quick-morning" title="Đăng ký tất cả ca Sáng (Thứ 2 - Thứ 6) cho cả 4 tuần trong tháng">
-                    <span>☀️ Tất cả ca Sáng cả tháng</span>
+                    <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-sun"/></svg><span>Tất cả ca Sáng cả tháng</span>
                   </button>
                   <button type="button" class="btn-chip" id="btn-quick-afternoon" title="Đăng ký tất cả ca Chiều (Thứ 2 - Thứ 6) cho cả 4 tuần trong tháng">
-                    <span>⛅ Tất cả ca Chiều cả tháng</span>
+                    <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-sunset"/></svg><span>Tất cả ca Chiều cả tháng</span>
                   </button>
                   <div class="sv-quick-group-title sv-quick-group-title--clear">Bỏ chọn</div>
                   <button type="button" class="btn-chip btn-chip-clear" id="btn-clear-current-week" title="Bỏ chọn toàn bộ ca rảnh của tuần đang xem (10 ô)">
-                    <span>⬜ Bỏ chọn tất cả · tuần này</span>
+                    <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-eraser"/></svg><span>Bỏ chọn tất cả · tuần này</span>
                   </button>
                   <button type="button" class="btn-chip btn-chip-clear" id="btn-quick-clear" title="Bỏ chọn toàn bộ ca rảnh đã chọn trong cả tháng (4 tuần)">
-                    <span>🧹 Bỏ chọn tất cả · cả tháng</span>
+                    <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-eraser"/></svg><span>Bỏ chọn tất cả · cả tháng</span>
                   </button>
                 </div>
               </div>
@@ -445,23 +430,23 @@
                     <tr>
                       <th class="period-header">Ca / Giờ</th>
                       <th id="col-header-T2" scope="col">
-                        <div class="matrix-col-day">Thứ Hai</div>
+                        <div class="matrix-col-day"><span class="sv-d-abbr">T2</span><span class="sv-d-full">Thứ Hai</span></div>
                         <div class="matrix-col-date" id="date-badge-T2">05/10</div>
                       </th>
                       <th id="col-header-T3" scope="col">
-                        <div class="matrix-col-day">Thứ Ba</div>
+                        <div class="matrix-col-day"><span class="sv-d-abbr">T3</span><span class="sv-d-full">Thứ Ba</span></div>
                         <div class="matrix-col-date" id="date-badge-T3">06/10</div>
                       </th>
                       <th id="col-header-T4" scope="col">
-                        <div class="matrix-col-day">Thứ Tư</div>
+                        <div class="matrix-col-day"><span class="sv-d-abbr">T4</span><span class="sv-d-full">Thứ Tư</span></div>
                         <div class="matrix-col-date" id="date-badge-T4">07/10</div>
                       </th>
                       <th id="col-header-T5" scope="col">
-                        <div class="matrix-col-day">Thứ Năm</div>
+                        <div class="matrix-col-day"><span class="sv-d-abbr">T5</span><span class="sv-d-full">Thứ Năm</span></div>
                         <div class="matrix-col-date" id="date-badge-T5">08/10</div>
                       </th>
                       <th id="col-header-T6" scope="col">
-                        <div class="matrix-col-day">Thứ Sáu</div>
+                        <div class="matrix-col-day"><span class="sv-d-abbr">T6</span><span class="sv-d-full">Thứ Sáu</span></div>
                         <div class="matrix-col-date" id="date-badge-T6">09/10</div>
                       </th>
                     </tr>
@@ -469,42 +454,42 @@
                   <tbody>
                     <!-- Ca Sáng -->
                     <tr>
-                      <td class="period-header">
-                        <span class="period-title">☀️ Sáng</span>
+                      <th class="period-header" scope="row">
+                        <span class="period-title"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-sun"/></svg> Sáng</span>
                         <span class="period-time">07:30 - 11:30</span>
-                      </td>
+                      </th>
                       <td>
                         <label class="slot-toggle" for="cb-T2_S">
                           <input type="checkbox" id="cb-T2_S" class="slot-checkbox" value="T2_S" aria-label="Rảnh Sáng Thứ Hai">
-                          <span class="slot-icon">✓</span>
+                          <span class="slot-icon" aria-hidden="true"><svg class="icon" focusable="false"><use href="#i-check"/></svg></span>
                           <span class="slot-state-text" id="slot-text-T2_S">Rảnh Sáng T2</span>
                         </label>
                       </td>
                       <td>
                         <label class="slot-toggle" for="cb-T3_S">
                           <input type="checkbox" id="cb-T3_S" class="slot-checkbox" value="T3_S" aria-label="Rảnh Sáng Thứ Ba">
-                          <span class="slot-icon">✓</span>
+                          <span class="slot-icon" aria-hidden="true"><svg class="icon" focusable="false"><use href="#i-check"/></svg></span>
                           <span class="slot-state-text" id="slot-text-T3_S">Rảnh Sáng T3</span>
                         </label>
                       </td>
                       <td>
                         <label class="slot-toggle" for="cb-T4_S">
                           <input type="checkbox" id="cb-T4_S" class="slot-checkbox" value="T4_S" aria-label="Rảnh Sáng Thứ Tư">
-                          <span class="slot-icon">✓</span>
+                          <span class="slot-icon" aria-hidden="true"><svg class="icon" focusable="false"><use href="#i-check"/></svg></span>
                           <span class="slot-state-text" id="slot-text-T4_S">Rảnh Sáng T4</span>
                         </label>
                       </td>
                       <td>
                         <label class="slot-toggle" for="cb-T5_S">
                           <input type="checkbox" id="cb-T5_S" class="slot-checkbox" value="T5_S" aria-label="Rảnh Sáng Thứ Năm">
-                          <span class="slot-icon">✓</span>
+                          <span class="slot-icon" aria-hidden="true"><svg class="icon" focusable="false"><use href="#i-check"/></svg></span>
                           <span class="slot-state-text" id="slot-text-T5_S">Rảnh Sáng T5</span>
                         </label>
                       </td>
                       <td>
                         <label class="slot-toggle" for="cb-T6_S">
                           <input type="checkbox" id="cb-T6_S" class="slot-checkbox" value="T6_S" aria-label="Rảnh Sáng Thứ Sáu">
-                          <span class="slot-icon">✓</span>
+                          <span class="slot-icon" aria-hidden="true"><svg class="icon" focusable="false"><use href="#i-check"/></svg></span>
                           <span class="slot-state-text" id="slot-text-T6_S">Rảnh Sáng T6</span>
                         </label>
                       </td>
@@ -512,42 +497,42 @@
 
                     <!-- Ca Chiều -->
                     <tr>
-                      <td class="period-header">
-                        <span class="period-title">🌤️ Chiều</span>
+                      <th class="period-header" scope="row">
+                        <span class="period-title"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-sunset"/></svg> Chiều</span>
                         <span class="period-time">13:00 - 16:30</span>
-                      </td>
+                      </th>
                       <td>
                         <label class="slot-toggle" for="cb-T2_C">
                           <input type="checkbox" id="cb-T2_C" class="slot-checkbox" value="T2_C" aria-label="Rảnh Chiều Thứ Hai">
-                          <span class="slot-icon">✓</span>
+                          <span class="slot-icon" aria-hidden="true"><svg class="icon" focusable="false"><use href="#i-check"/></svg></span>
                           <span class="slot-state-text" id="slot-text-T2_C">Rảnh Chiều T2</span>
                         </label>
                       </td>
                       <td>
                         <label class="slot-toggle" for="cb-T3_C">
                           <input type="checkbox" id="cb-T3_C" class="slot-checkbox" value="T3_C" aria-label="Rảnh Chiều Thứ Ba">
-                          <span class="slot-icon">✓</span>
+                          <span class="slot-icon" aria-hidden="true"><svg class="icon" focusable="false"><use href="#i-check"/></svg></span>
                           <span class="slot-state-text" id="slot-text-T3_C">Rảnh Chiều T3</span>
                         </label>
                       </td>
                       <td>
                         <label class="slot-toggle" for="cb-T4_C">
                           <input type="checkbox" id="cb-T4_C" class="slot-checkbox" value="T4_C" aria-label="Rảnh Chiều Thứ Tư">
-                          <span class="slot-icon">✓</span>
+                          <span class="slot-icon" aria-hidden="true"><svg class="icon" focusable="false"><use href="#i-check"/></svg></span>
                           <span class="slot-state-text" id="slot-text-T4_C">Rảnh Chiều T4</span>
                         </label>
                       </td>
                       <td>
                         <label class="slot-toggle" for="cb-T5_C">
                           <input type="checkbox" id="cb-T5_C" class="slot-checkbox" value="T5_C" aria-label="Rảnh Chiều Thứ Năm">
-                          <span class="slot-icon">✓</span>
+                          <span class="slot-icon" aria-hidden="true"><svg class="icon" focusable="false"><use href="#i-check"/></svg></span>
                           <span class="slot-state-text" id="slot-text-T5_C">Rảnh Chiều T5</span>
                         </label>
                       </td>
                       <td>
                         <label class="slot-toggle" for="cb-T6_C">
                           <input type="checkbox" id="cb-T6_C" class="slot-checkbox" value="T6_C" aria-label="Rảnh Chiều Thứ Sáu">
-                          <span class="slot-icon">✓</span>
+                          <span class="slot-icon" aria-hidden="true"><svg class="icon" focusable="false"><use href="#i-check"/></svg></span>
                           <span class="slot-state-text" id="slot-text-T6_C">Rảnh Chiều T6</span>
                         </label>
                       </td>
@@ -559,9 +544,9 @@
               <!-- Chú giải ca: chỉ hiện trên điện thoại, nơi nhãn Ca/Giờ bên trái
                    bị ẩn để ô được rộng ra (thay cho cột "Ca / Giờ" của bảng) -->
               <div class="sv-matrix-legend">
-                <span class="sv-legend-item"><b>☀️ Sáng</b> 07:30 – 11:30</span>
-                <span class="sv-legend-item"><b>🌤️ Chiều</b> 13:00 – 16:30</span>
-                <span class="sv-legend-hint">Chạm vào ô để tick ⇄ bỏ tick</span>
+                <span class="sv-legend-item"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-sun"/></svg> <b>Sáng</b> 07:30 – 11:30</span>
+                <span class="sv-legend-item"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-sunset"/></svg> <b>Chiều</b> 13:00 – 16:30</span>
+                <span class="sv-legend-hint">Chạm vào ô để tick hoặc bỏ tick</span>
               </div>
 
               <!-- ==========================================================
@@ -576,11 +561,11 @@
                    ========================================================== -->
               <div class="sv-summary" aria-live="polite" aria-atomic="true">
                 <div class="selected-counter" id="selected-shift-count">
-                  <span class="counter-total">0 ca đã chọn</span>
+                  <span class="counter-total"><b>0</b> ca đã chọn</span>
                   <span class="counter-breakdown">T1: 0 • T2: 0 • T3: 0 • T4: 0</span>
                 </div>
                 <div class="sv-summary-note">
-                  <span class="sv-summary-note-title">✔ Số ca đã chọn cập nhật ngay khi bạn tick</span>
+                  <span class="sv-summary-note-title">Số ca đã chọn cập nhật ngay khi bạn tick</span>
                   <span class="sv-summary-note-hint">Bạn có thể chọn bất kỳ số ca nào — không giới hạn. Ca rảnh được tính lại từ đầu mỗi tháng.</span>
                 </div>
               </div>
@@ -591,12 +576,18 @@
               </div>
 
               <!-- Thanh Hành Động Gửi Đăng Ký & Xóa Toàn Bộ Ca -->
-              <div class="student-action-bar sv-action-bar" style="margin-top: 1.25rem; padding-bottom: env(safe-area-inset-bottom, 0px); display: flex; gap: 0.85rem; justify-content: center; align-items: center; flex-wrap: wrap;">
+              <!-- Dưới 768px thanh này DÍNH ĐÁY màn hình (xem khối GĐ3): nút
+                   gửi phải luôn trong tầm tay, không phải cuộn hết 10 ô mới
+                   thấy. Nút xoá đứng TRƯỚC nút gửi và cách >= 24px. -->
+              <div class="student-action-bar sv-action-bar">
                 <button type="button" class="btn btn-danger-outline" id="btn-clear-all-shifts" title="Xóa toàn bộ ca rảnh đã đăng ký với Ban Điều Hành (có xác nhận)">
-                  <span>🗑️ Hủy Đăng Ký / Xóa Hết Ca</span>
+                  <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-trash"/></svg>
+                  <span class="sv-action-label">Hủy Đăng Ký / Xóa Hết Ca</span>
+                  <span class="sr-only sv-action-sr">Hủy đăng ký, xóa hết ca đã chọn</span>
                 </button>
-                <button type="button" class="btn btn-primary" id="btn-submit-reg" style="font-size: 1rem; padding: 0.85rem 2rem; font-weight: 700; min-height: 48px; flex: 1; max-width: 380px;">
-                  <span>✓ Gửi Đăng Ký Ca Trực</span>
+                <button type="button" class="btn btn-primary sv-fab" id="btn-submit-reg">
+                  <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-send"/></svg>
+                  <span>Gửi Đăng Ký Ca Trực</span>
                 </button>
               </div>
 
