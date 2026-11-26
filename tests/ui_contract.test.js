@@ -260,8 +260,15 @@ runTest('3.1: Quy tắc CSS đầu tiên vẫn là @media print ẩn nhãn vai t
     'Khối @media print đầu file phải dùng display: none !important');
 });
 
-[['index.html', () => indexHtml], ['js/student.js', () => readSrc('js/student.js')]].forEach(([file, get]) => {
-  runTest(`3.${file === 'index.html' ? 2 : 3}: ${file} không chứa chuỗi vai trò nào (H24)`, () => {
+// `js/event_board.js` (bước E1 của tasks/event-registration-plan.md) được nạp
+// ở CẢ HAI trang và là nơi tính "còn chỗ hay không", nên nó phải đi qua đúng
+// danh sách cấm này: mã nhóm ghế là mã MỜ ('a'/'p'/'q'), không phải vai trò.
+[
+  ['index.html', 2, () => indexHtml],
+  ['js/student.js', 3, () => readSrc('js/student.js')],
+  ['js/event_board.js', 5, () => readSrc('js/event_board.js')]
+].forEach(([file, num, get]) => {
+  runTest(`3.${num}: ${file} không chứa chuỗi vai trò nào (H24)`, () => {
     const src = get();
     const hits = [];
     budget.studentRoleBanList.caseSensitive.forEach(needle => {

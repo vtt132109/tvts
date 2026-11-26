@@ -40,7 +40,7 @@
   "fontUrl": "https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap",
   "cacheToken": {
     "_scope": "Mọi thẻ <script src=\"js/....js?v=TOKEN\"> và <link href=\"css/....css?v=TOKEN\"> của hai trang phải dùng CÙNG một token.",
-    "internalScriptTags": 19,
+    "internalScriptTags": 21,
     "internalStylesheetTags": 2
   },
   "studentRoleBanList": {
