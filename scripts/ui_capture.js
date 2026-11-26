@@ -19,6 +19,13 @@
  *                             <label>/dark/ để không trùng tên với bản sáng.
  *   --port <số>         Ép cổng cho server test. Vẫn áp đủ mọi kiểm tra bên
  *                       dưới, và TUYỆT ĐỐI không nhận 8137.
+ *   --print             CHỈ chụp bản IN (bước S7 / A12): ép `media: print`
+ *                       rồi ghi cả .png (ảnh toàn trang như trình duyệt dựng
+ *                       cho giấy) lẫn .pdf (page.pdf — đúng thứ máy in nhận)
+ *                       cho CẢ HAI trang ở CẢ HAI theme, vào
+ *                       design-preview/_after/<label>/print/.
+ *                       Bỏ qua --theme và --device: bản in không có breakpoint
+ *                       màn hình, và KC6 đòi cả hai theme.
  *   --device desktop|mobile|tablet|both
  *                       Mặc định both (1440×900 và 390×844). `tablet` là
  *                       820×1180 — dải 769–1023px mà khối khoá 768 không chạm
@@ -62,7 +69,7 @@ const fixtures = require(path.join(ROOT, 'tests', 'e2e', 'fixtures.js'));
 // 1. Đọc tham số dòng lệnh
 // ---------------------------------------------------------------------------
 function parseArgs(argv) {
-  const out = { label: '', only: [], theme: 'both', port: 0, device: 'both' };
+  const out = { label: '', only: [], theme: 'both', port: 0, device: 'both', print: false };
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
     const next = argv[i + 1];
@@ -71,6 +78,7 @@ function parseArgs(argv) {
     else if (arg === '--theme') { out.theme = String(next || '').toLowerCase(); i++; }
     else if (arg === '--port') { out.port = Number(next); i++; }
     else if (arg === '--device') { out.device = String(next || '').toLowerCase(); i++; }
+    else if (arg === '--print') { out.print = true; }
     else throw new Error(`Cờ không hiểu: ${arg}`);
   }
   if (!out.label) throw new Error('Thiếu --label <mã bước>. Ví dụ: --label baseline');
@@ -298,6 +306,36 @@ class Capturer {
     console.log('  ✓ ' + file);
   }
 
+  /**
+   * Bản in: một .pdf (thứ máy in nhận) và một .png (xem nhanh bằng mắt).
+   * `emulateMedia` phải đặt TRƯỚC screenshot và được GỠ sau, vì context được
+   * dùng lại cho ảnh tiếp theo trong cùng lượt.
+   */
+  async printShot(page, name) {
+    if (!this.wants(name + '.png') && !this.wants(name + '.pdf')) { this.skipped++; return; }
+    await page.emulateMedia({ media: 'print' });
+    await page.waitForTimeout(400);
+    try {
+      await page.pdf({
+        path: path.join(this.outDir, name + '.pdf'),
+        printBackground: true,
+        preferCSSPageSize: true
+      });
+      this.written.push(name + '.pdf');
+      console.log('  ✓ ' + name + '.pdf');
+    } catch (err) {
+      this.log.push(`printShot ${name}.pdf: ${err.message}`);
+    }
+    try {
+      await page.screenshot({ path: path.join(this.outDir, name + '.png'), fullPage: true });
+      this.written.push(name + '.png');
+      console.log('  ✓ ' + name + '.png');
+    } catch (err) {
+      this.log.push(`printShot ${name}.png: ${err.message}`);
+    }
+    await page.emulateMedia({ media: null });
+  }
+
   /** Ảnh chi tiết một phần tử, tên `detail-<name>-<device>.png`. */
   async detail(page, name, device, selector) {
     const file = `detail-${name}-${device}.png`;
@@ -517,6 +555,93 @@ async function runDevice(browser, cap, device) {
 }
 
 // ---------------------------------------------------------------------------
+// 4b. Kịch bản chụp BẢN IN (--print, bước S7 / A12)
+// ---------------------------------------------------------------------------
+/**
+ * Bản in không phụ thuộc bề rộng màn hình, nên lượt này chỉ dùng một viewport
+ * (1440×900) và thay vào đó đi hết hai trục thật của KC6: trang (sinh viên /
+ * quản trị) × theme (sáng / tối).
+ *
+ * Ghi HAI dạng cho mỗi tổ hợp:
+ *   • `.pdf` từ page.pdf() — đúng thứ máy in nhận, có `@page` và ngắt trang;
+ *   • `.png` từ screenshot sau `emulateMedia({ media: 'print' })` — để xem
+ *     nhanh bằng mắt mà không phải mở PDF.
+ *
+ * Trang sinh viên: khối in cũ đặt `body * { visibility: hidden }` rồi chỉ mở
+ * lại #personal-duty-card-print-area, nên PHẢI tra cứu MSSV trước — bản in của
+ * một trang chưa tra cứu là tờ giấy trắng, và nó trắng vì đúng thiết kế.
+ */
+async function runPrint(browser, cap) {
+  const viewport = VIEWPORTS.desktop;
+  const studentLocal = { ...fixtures.studentLocal, ts_scheduler_reg_config: REG_CONFIG };
+  const adminLocal = { ...fixtures.adminLocal, ts_scheduler_reg_config: REG_CONFIG };
+
+  for (const theme of ['light', 'dark']) {
+    const dark = theme === 'dark';
+
+    // ---- CỔNG SINH VIÊN: thẻ lịch trực cá nhân ----
+    {
+      const ctx = await browser.newContext({ viewport, deviceScaleFactor: 1 });
+      const page = await ctx.newPage();
+      page.on('pageerror', e => cap.log.push(`print student ${theme} pageerror: ${e.message}`));
+      await cap.blockExternal(page);
+      await cap.seed(page, { local: studentLocal, session: {}, testFlag: false });
+      await page.goto(cap.base + '/index.html', { waitUntil: 'load' });
+      await page.waitForTimeout(1800);
+      if (dark) {
+        await page.evaluate(() => {
+          document.documentElement.setAttribute('data-theme', 'dark');
+          try { localStorage.setItem('ts_scheduler_theme', 'dark'); } catch (e) { /* ignore */ }
+        });
+        await page.waitForTimeout(400);
+      }
+      try {
+        await page.fill('#input-lookup-mssv', '2102001');
+        await page.click('#btn-lookup');
+        await page.waitForTimeout(900);
+      } catch (err) {
+        cap.log.push(`print student ${theme}: không tra cứu được MSSV (${err.message})`);
+      }
+      await cap.printShot(page, `print-student-${theme}`);
+      await ctx.close();
+    }
+
+    // ---- TRANG QUẢN TRỊ: lịch tuần ----
+    {
+      const ctx = await browser.newContext({ viewport, deviceScaleFactor: 1 });
+      const page = await ctx.newPage();
+      page.on('pageerror', e => cap.log.push(`print admin ${theme} pageerror: ${e.message}`));
+      await cap.blockExternal(page);
+      await cap.seed(page, {
+        local: adminLocal, session: fixtures.adminSession, claim: fixtures.pendingClaim
+      });
+      await page.goto(cap.base + '/admin.html', { waitUntil: 'load' });
+      await page.waitForSelector('#admin-dashboard-container', { state: 'visible', timeout: 15000 });
+      await page.waitForTimeout(2000);
+      if (dark) {
+        await page.evaluate(() => {
+          document.documentElement.setAttribute('data-theme', 'dark');
+          try { localStorage.setItem('ts_scheduler_theme', 'dark'); } catch (e) { /* ignore */ }
+        });
+        await page.waitForTimeout(400);
+      }
+      await cap.closeModals(page);
+      await cap.printShot(page, `print-admin-week-${theme}`);
+
+      // Toàn cảnh 1 tháng: ngắt trang theo tuần (A12).
+      try {
+        await page.click('#btn-view-master-month');
+        await page.waitForTimeout(1200);
+        await cap.printShot(page, `print-admin-master-${theme}`);
+      } catch (err) {
+        cap.log.push(`print admin ${theme}: không mở được toàn cảnh tháng (${err.message})`);
+      }
+      await ctx.close();
+    }
+  }
+}
+
+// ---------------------------------------------------------------------------
 // 5. Điều phối
 // ---------------------------------------------------------------------------
 async function main() {
@@ -533,7 +658,9 @@ async function main() {
 
     const base = `http://127.0.0.1:${port}`;
     const labelDir = path.join(ROOT, 'design-preview', '_after', args.label);
-    const outDir = args.theme === 'dark' ? path.join(labelDir, 'dark') : labelDir;
+    const outDir = args.print
+      ? path.join(labelDir, 'print')
+      : (args.theme === 'dark' ? path.join(labelDir, 'dark') : labelDir);
     fs.mkdirSync(outDir, { recursive: true });
     console.log(`▶ Ảnh ghi vào ${outDir}`);
 
@@ -550,10 +677,15 @@ async function main() {
 
     const browser = await chromium.launch({ headless: true });
     try {
-      const devices = args.device === 'both' ? ['desktop', 'mobile'] : [args.device];
-      for (const device of devices) {
-        console.log(`\n=== ${device} (${VIEWPORTS[device].width}×${VIEWPORTS[device].height}) ===`);
-        await runDevice(browser, cap, device);
+      if (args.print) {
+        console.log('\n=== bản in (media: print) · sinh viên + quản trị · sáng + tối ===');
+        await runPrint(browser, cap);
+      } else {
+        const devices = args.device === 'both' ? ['desktop', 'mobile'] : [args.device];
+        for (const device of devices) {
+          console.log(`\n=== ${device} (${VIEWPORTS[device].width}×${VIEWPORTS[device].height}) ===`);
+          await runDevice(browser, cap, device);
+        }
       }
     } finally {
       await browser.close();
@@ -567,7 +699,7 @@ async function main() {
 
     // So bộ tên với _current để không âm thầm thiếu màn nào.
     const currentDir = path.join(ROOT, 'design-preview', '_current');
-    if (!args.only.length && args.device === 'both' && args.theme !== 'dark' && fs.existsSync(currentDir)) {
+    if (!args.print && !args.only.length && args.device === 'both' && args.theme !== 'dark' && fs.existsSync(currentDir)) {
       const expected = fs.readdirSync(currentDir).filter(f => f.endsWith('.png')).sort();
       const got = new Set(cap.written);
       const missing = expected.filter(f => !got.has(f) && !(args.theme === 'light' && f.includes('schedule-dark')));

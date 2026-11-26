@@ -15497,3 +15497,115 @@ input.admin-checkbox:focus-visible::before,
     display: none !important;
   }
 }
+
+
+/* ==========================================================================
+   09  PRINT — S7: BẢN IN CỔNG SINH VIÊN (LUÔN SÁNG)
+   --------------------------------------------------------------------------
+   Nằm SAU hai khối 08 nên thắng được cả bản in cũ lẫn bản vá chế độ tối.
+
+   LỖI ĐƯỢC SỬA Ở ĐÂY (quan trọng): khối in cũ "Print Styles for Duty Card"
+   (dòng ~3483) ép `.personal-card-header { background: #1e1b4b !important;
+   color: #ffffff !important }` KÈM `print-color-adjust: exact`. Trên giấy đó là
+   một dải chàm đậm in đặc mực, và S5.3 đã đổi đầu thẻ sang primary-container
+   nên khai báo cũ không còn liên quan gì tới giao diện thật. Không sửa khối cũ
+   (§3.6 giữ đủ 6 khối in cũ) — ghi đè ở đây, cùng độ ưu tiên (0,1,0) nhưng
+   đứng sau.
+
+   Ở chế độ tối, lưới an toàn `[data-theme="dark"] body *` của khối 08 có độ ưu
+   tiên (0,1,2) nên đã ép chữ đen / nền trong suốt cho chính những phần tử này;
+   khối dưới đây lo phần chế độ SÁNG và phần viền mà lưới đó cố ý không chạm.
+   ========================================================================== */
+@media print {
+  /* Khổ dọc cho thẻ cá nhân. Lịch tuần của trang quản trị dùng trang có tên
+     `schedule` (khối 10) nên không bị khổ này áp. */
+  @page {
+    size: A4 portrait;
+    margin: 12mm;
+  }
+
+  /* Không chuyển động trên giấy (§3.6). */
+  *,
+  *::before,
+  *::after {
+    transition: none !important;
+    animation: none !important;
+  }
+
+  /* --- 1. Đầu thẻ lịch trực cá nhân: giấy trắng, mực đen ---------------- */
+  .personal-card-header,
+  [data-theme="dark"] .personal-card-header {
+    background: #ffffff !important;
+    color: #000000 !important;
+    border-bottom: 1px solid #000000 !important;
+    border-radius: 0 !important;
+  }
+
+  .personal-card-emblem,
+  .personal-card-org-title,
+  .personal-card-main-title,
+  .personal-card-month-badge,
+  .personal-card-id-badge,
+  .personal-card-badge-box {
+    background: transparent !important;
+    color: #000000 !important;
+    border-color: #000000 !important;
+    box-shadow: none !important;
+  }
+
+  .personal-card-id-badge,
+  .personal-card-month-badge {
+    border: 1px solid #000000 !important;
+  }
+
+  /* --- 2. Bề mặt M3 không viền phải có lại viền trên giấy --------------- */
+  .personal-duty-card,
+  .personal-shift-card,
+  .personal-profile-grid,
+  .personal-shifts-list > *,
+  .sv-lookup-card,
+  .sv-summary,
+  .shift-history-card,
+  .sv-agenda-mobile {
+    border: 1px solid #000000 !important;
+    background: #ffffff !important;
+    color: #000000 !important;
+    box-shadow: none !important;
+  }
+
+  /* Bảng ca riêng của thẻ cá nhân: kẻ đủ ô, không ngắt giữa một hàng ca. */
+  #personal-duty-card-print-area table,
+  #personal-duty-card-print-area th,
+  #personal-duty-card-print-area td {
+    border: 1px solid #000000 !important;
+    background: #ffffff !important;
+    color: #000000 !important;
+  }
+
+  #personal-duty-card-print-area tr,
+  .personal-shift-card {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  /* --- 3. Chrome không in ------------------------------------------------ */
+  /* Mọi thứ dưới đây vẫn chiếm CHỖ nếu chỉ `visibility: hidden` (khối in cũ),
+     nên thẻ cá nhân in ra kèm vài trang trắng. `display: none` dọn hẳn. */
+  .app-footer,
+  .danger-zone,
+  .danger-zone > summary,
+  .sv-action-bar,
+  .student-action-bar,
+  .sv-fab,
+  .sv-lookup-btn,
+  .month-selector-tabs,
+  .lookup-month-row,
+  .personal-card-actions,
+  .btn-swap-shift-trigger,
+  .theme-switch-pill,
+  .icon-sprite,
+  #toast-container {
+    display: none !important;
+  }
+}
+
