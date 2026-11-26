@@ -1037,15 +1037,16 @@
          TAB QUẢN LÝ SỰ KIỆN NGOẠI KIỂM / TOUR TUYỂN SINH
          ================================================================== -->
     <div class="tab-content" id="tab-event-mgmt">
-      <div class="card" style="margin-bottom: 1.25rem;">
-        <div class="card-header" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
+      <div class="card event-tab-card">
+        <div class="card-header event-tab-header">
           <div>
             <h2 class="card-title">🎟️ Quản Lý Sự Kiện & Tour Tuyển Sinh</h2>
             <p class="card-desc">Ghi nhận hoạt động đi tour ngoại kiểm để tính công tự động vào bảng chấm công tháng</p>
           </div>
           <button type="button" class="btn btn-primary btn-sm" id="btn-add-event"
                   onclick="window.adminOpenAddEventModal && window.adminOpenAddEventModal()"
-                  title="Thêm một sự kiện / chương trình mới" style="font-weight: 700;">
+                  aria-haspopup="dialog"
+                  title="Thêm một sự kiện / chương trình mới">
             <span>➕ Thêm Sự Kiện</span>
           </button>
         </div>
@@ -1054,14 +1055,14 @@
             <table class="data-table" id="table-events">
               <thead>
                 <tr>
-                  <th style="width: 50px; text-align: center;">STT</th>
+                  <th class="ev-col-stt">STT</th>
                   <th>Tên Sự Kiện</th>
-                  <th style="width: 130px;">Ngày Diễn Ra</th>
-                  <th style="width: 140px; text-align: center;">Buổi</th>
+                  <th class="ev-col-date">Ngày Diễn Ra</th>
+                  <th class="ev-col-session">Buổi</th>
                   <th>Địa Điểm</th>
-                  <th style="width: 190px;">CTV Tham Gia</th>
+                  <th class="ev-col-people">CTV Tham Gia</th>
                   <th class="ev-admin-col-reg">Đăng Ký</th>
-                  <th style="width: 90px; text-align: center;">Thao Tác</th>
+                  <th class="ev-col-actions">Thao Tác</th>
                 </tr>
               </thead>
               <tbody id="events-table-body">

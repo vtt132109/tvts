@@ -11880,6 +11880,321 @@ label:not([class]):has(> input[type="radio"]) {
   }
 }
 
+/* --------------------------------------------------------------------------
+   A8 · TAB SỰ KIỆN & TOUR
+   --------------------------------------------------------------------------
+   - Bảng 8 cột ở 390px còn tệ hơn bảng CTV, nên dùng lại đúng công thức thẻ
+     của A7: `thead` vào `.sr-only`, mỗi `<tr>` là một thẻ, `td[data-label]`
+     tự in lại tên cột.
+   - Trạng thái rỗng dùng `.empty-state` chung thay cho bốn khối chữ rời có
+     style inline và một nút tô gradient hồng viết cứng.
+   - `#modal-event-form` (do js/admin.js dựng): nhận đủ bộ H4 trên vỏ ngoài
+     và `aria-labelledby="modal-event-form-title"`; ratchet modal JS 2 → 1.
+     Toàn bộ 30 style inline của biểu mẫu (nền gradient teal, viền #cbd5e1
+     lặp 6 lần, nền trắng cứng của danh sách CTV) chuyển sang class để ô nhập
+     nhận đúng công thức form của lô 2.7f và đọc được ở chế độ tối.
+   - Fieldset `ev-admin-*` và cột "Đăng Ký" giữ nguyên markup, chỉ nhận thêm
+     `data-label` để hoạt động ở dạng thẻ.
+   -------------------------------------------------------------------------- */
+.event-tab-card {
+  margin-bottom: var(--sp-5);
+}
+
+.event-tab-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--sp-4);
+}
+
+.admin-page #table-events .ev-col-stt,
+.admin-page #table-events .ev-cell-stt {
+  width: 56px;
+  text-align: center;
+  font-weight: 600;
+  color: var(--m3-on-surface-variant);
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+.admin-page #table-events .ev-col-date {
+  width: 130px;
+}
+
+.admin-page #table-events .ev-col-session,
+.admin-page #table-events .ev-cell-session {
+  width: 150px;
+  text-align: center;
+}
+
+.admin-page #table-events .ev-col-people {
+  width: 190px;
+}
+
+.admin-page #table-events .ev-col-actions,
+.admin-page #table-events .ev-cell-actions {
+  width: 110px;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.admin-page #table-events .ev-cell-title {
+  font-weight: 700;
+  font-size: var(--m3-title-s);
+  color: var(--m3-on-surface);
+}
+
+.admin-page #table-events .ev-cell-date,
+.admin-page #table-events .ev-cell-count-line {
+  font-weight: 600;
+  font-size: var(--m3-body-m);
+  color: var(--m3-on-surface);
+}
+
+.admin-page #table-events .ev-cell-date {
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+.admin-page #table-events .ev-cell-text {
+  font-size: var(--m3-body-m);
+  color: var(--m3-on-surface);
+}
+
+.admin-page #table-events .ev-cell-sub {
+  font-size: var(--m3-body-s);
+  color: var(--m3-on-surface-variant);
+}
+
+.ev-session-badge {
+  background: var(--m3-secondary-container);
+  color: var(--m3-on-secondary-container);
+  border: 1px solid transparent;
+  font-size: var(--m3-label-s);
+  font-weight: 700;
+}
+
+.admin-page #table-events .ev-cell-actions .btn-icon {
+  margin: 0 2px;
+}
+
+.admin-page #table-events .ev-cell-actions .btn-danger-outline.btn-icon {
+  color: var(--m3-error);
+  border-color: var(--m3-error);
+}
+
+/* --- ≤1023,98px: bảng sự kiện thành THẺ -------------------------------- */
+@media (max-width: 1023.98px) {
+  .admin-page #tab-event-mgmt .data-table-container {
+    overflow-x: visible;
+    background: transparent;
+    border: 0;
+  }
+
+  .admin-page #table-events,
+  .admin-page #table-events tbody {
+    display: block;
+    width: 100%;
+    min-width: 0;
+  }
+
+  .admin-page #table-events thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    clip-path: inset(50%);
+    white-space: nowrap;
+    border: 0;
+  }
+
+  .admin-page #table-events tbody tr {
+    display: block;
+    margin-bottom: var(--sp-3);
+    padding: var(--sp-3);
+    background: var(--m3-surface-c);
+    border: 1px solid transparent;
+    border-radius: var(--m3-shape-lg-i);
+  }
+
+  .admin-page #table-events tbody td {
+    display: block;
+    width: auto;
+    padding: 0;
+    border: 0;
+    text-align: left;
+    min-width: 0;
+  }
+
+  .admin-page #table-events tbody td:not(:last-child) {
+    margin-bottom: var(--sp-2);
+  }
+
+  .admin-page #table-events tbody td[data-label]:not(.ev-cell-stt)::before {
+    content: attr(data-label);
+    display: block;
+    margin-bottom: 2px;
+    font-size: var(--m3-label-s);
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--m3-on-surface-variant);
+  }
+
+  .admin-page #table-events tbody td.ev-cell-stt {
+    font-size: var(--m3-body-s);
+    text-align: left;
+  }
+
+  .admin-page #table-events tbody td.ev-cell-actions {
+    display: flex;
+    gap: var(--sp-2);
+    flex-wrap: wrap;
+  }
+
+  .admin-page #table-events tbody td.ev-cell-actions::before {
+    flex: 1 1 100%;
+  }
+
+  .admin-page #table-events tbody tr.ev-empty-row {
+    background: transparent;
+    padding: 0;
+  }
+}
+
+/* --- Hộp thoại thêm / sửa sự kiện (#modal-event-form) ------------------- */
+.ev-form-panel {
+  max-width: 650px;
+  display: flex;
+  flex-direction: column;
+  max-height: 85vh;
+  overflow: hidden;
+}
+
+.ev-form-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: var(--sp-3);
+}
+
+.ev-form-title {
+  margin: 0;
+}
+
+.ev-form-subtitle {
+  margin: var(--sp-1) 0 0;
+  font-size: var(--m3-body-m);
+  color: var(--m3-on-surface-variant);
+  line-height: 1.5;
+}
+
+.ev-form {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  overflow: hidden;
+  margin: 0;
+  min-height: 0;
+}
+
+.ev-form-body {
+  overflow-y: auto;
+  flex: 1;
+  min-height: 0;
+}
+
+.ev-form-group {
+  margin-bottom: var(--sp-3);
+}
+
+.ev-form-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--sp-3);
+  margin-bottom: var(--sp-3);
+}
+
+.ev-pick-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  margin-bottom: var(--sp-2);
+}
+
+.ev-pick-label {
+  margin: 0;
+}
+
+.ev-pick-actions {
+  display: flex;
+  gap: var(--sp-2);
+}
+
+.ev-pick-list {
+  max-height: 200px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  padding: var(--sp-2);
+  border: 1px solid var(--m3-outline-variant);
+  border-radius: var(--m3-shape-lg);
+  background: var(--m3-surface-c-lowest);
+  /* Khung cuộn phải `position: relative`, nếu không nhãn .sr-only bên trong
+     thoát ra ngoài và làm cả trang cuộn ngang (bài học QA 4). */
+  position: relative;
+}
+
+.ev-pick-row {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-height: var(--touch-sm);
+  padding: var(--sp-1) var(--sp-2);
+  background: var(--m3-surface-c);
+  border: 1px solid transparent;
+  border-radius: var(--m3-shape-sm);
+  cursor: pointer;
+  font-size: var(--m3-body-m);
+}
+
+.ev-pick-row:hover {
+  background: var(--m3-surface-c-high);
+}
+
+.ev-pick-name {
+  font-weight: 600;
+  color: var(--m3-on-surface);
+}
+
+.ev-pick-mssv {
+  color: var(--m3-on-surface-variant);
+  font-size: var(--m3-body-s);
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+.ev-pick-empty {
+  color: var(--m3-on-surface-variant);
+  font-size: var(--m3-body-m);
+}
+
+.ev-form-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--sp-2);
+}
+
+@media (max-width: 599.98px) {
+  .ev-form-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 /* === end GĐ4 === */
 
 

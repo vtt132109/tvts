@@ -8271,6 +8271,14 @@ async function handleDeleteWebBackup(backupId) {
       modal = document.createElement('div');
       modal.id = 'modal-event-form';
       modal.className = 'modal-overlay modal-backdrop';
+      // H4 (bước A8): bộ thuộc tính a11y nằm trên CHÍNH vỏ mang class
+      // modal-overlay. js/a11y_modal.js theo dõi thẻ này để bẫy focus, và
+      // trình đọc màn hình chỉ công bố "hộp thoại" khi thẻ đó khai báo.
+      // aria-labelledby trỏ tới #modal-event-form-title ở dưới.
+      modal.setAttribute('role', 'dialog');
+      modal.setAttribute('aria-modal', 'true');
+      modal.setAttribute('tabindex', '-1');
+      modal.setAttribute('aria-labelledby', 'modal-event-form-title');
       modal.style.display = 'none';
       document.body.appendChild(modal);
     }
@@ -8283,46 +8291,46 @@ async function handleDeleteWebBackup(backupId) {
       ? students.map(st => {
           const isChecked = assignedIds.has(st.id) || (st.studentId && assignedIds.has(st.studentId));
           return `
-            <label style="display: flex; align-items: center; gap: 0.5rem; padding: 0.35rem 0.5rem; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; cursor: pointer; font-size: 0.84rem;">
-              <input type="checkbox" class="event-student-cb" value="${escapeHtml(st.id)}" ${isChecked ? 'checked' : ''} style="cursor: pointer;">
-              <span style="font-weight: 600; color: #1e293b;">${escapeHtml(st.fullName)}</span>
-              <span style="color: #64748b; font-size: 0.78rem;">(${escapeHtml(st.studentId || '')})</span>
+            <label class="ev-pick-row">
+              <input type="checkbox" class="event-student-cb" value="${escapeHtml(st.id)}" ${isChecked ? 'checked' : ''}>
+              <span class="ev-pick-name">${escapeHtml(st.fullName)}</span>
+              <span class="ev-pick-mssv">(${escapeHtml(st.studentId || '')})</span>
             </label>
           `;
         }).join('')
-      : '<div style="color: #64748b; font-size: 0.84rem;">Chưa có sinh viên nào trong danh sách.</div>';
+      : '<div class="ev-pick-empty">Chưa có sinh viên nào trong danh sách.</div>';
 
     modal.innerHTML = `
-      <div class="modal-box" style="max-width: 650px; width: 95vw; max-height: 85vh; display: flex; flex-direction: column; padding: 0; overflow: hidden; border-radius: 14px; box-shadow: 0 20px 45px -10px rgba(0,0,0,0.3); background: var(--bg-card, #ffffff);">
-        <div class="modal-header" style="background: linear-gradient(135deg, #0f766e, #0d9488); color: #ffffff; padding: 1.15rem 1.5rem; display: flex; justify-content: space-between; align-items: center;">
+      <div class="modal-box ev-form-panel">
+        <div class="modal-header ev-form-header">
           <div>
-            <h3 class="modal-title" style="color: #ffffff; font-size: 1.1rem; font-weight: 700; margin: 0;">
+            <h3 class="modal-title ev-form-title" id="modal-event-form-title">
               🎟️ ${ev.id ? 'Chỉnh Sửa Sự Kiện / Tour' : 'Thêm Sự Kiện / Tour Tuyển Sinh'}
             </h3>
-            <p style="font-size: 0.82rem; color: #ccfbf1; margin-top: 0.2rem; margin-bottom: 0;">
+            <p class="ev-form-subtitle">
               Ghi nhận các hoạt động đi tour ngoại kiểm để tính công tự động vào bảng chấm công tháng
             </p>
           </div>
-          <button type="button" class="modal-close-btn" onclick="window.adminCloseEventModal && window.adminCloseEventModal()" style="color: #ffffff; background: rgba(255,255,255,0.15); border: none; font-size: 1.4rem; width: 32px; height: 32px; border-radius: 50%; cursor: pointer;">&times;</button>
+          <button type="button" class="modal-close-btn" onclick="window.adminCloseEventModal && window.adminCloseEventModal()" aria-label="Đóng">&times;</button>
         </div>
 
-        <form id="admin-event-form" onsubmit="event.preventDefault(); window.adminSaveEvent && window.adminSaveEvent();" style="display: flex; flex-direction: column; flex: 1; overflow: hidden; margin: 0;">
+        <form id="admin-event-form" class="ev-form" onsubmit="event.preventDefault(); window.adminSaveEvent && window.adminSaveEvent();">
           <input type="hidden" id="event-input-id" value="${escapeHtml(ev.id || '')}">
-          <div class="modal-body" style="padding: 1.25rem 1.5rem; overflow-y: auto; flex: 1;">
-            
-            <div class="form-group" style="margin-bottom: 0.85rem;">
-              <label class="form-label" for="event-input-title" style="font-weight: 700; font-size: 0.88rem;">Tên Sự Kiện / Chương Trình <span style="color: #ef4444;">*</span></label>
-              <input type="text" id="event-input-title" class="form-input" placeholder="Ví dụ: Tư vấn tuyển sinh THPT Gia Định" value="${escapeHtml(ev.title || '')}" required style="width: 100%; padding: 0.55rem 0.75rem; border: 1.5px solid #cbd5e1; border-radius: 8px;">
+          <div class="modal-body ev-form-body">
+
+            <div class="form-group ev-form-group">
+              <label class="form-label" for="event-input-title">Tên Sự Kiện / Chương Trình <span class="required">*</span></label>
+              <input type="text" id="event-input-title" class="form-input" placeholder="Ví dụ: Tư vấn tuyển sinh THPT Gia Định" value="${escapeHtml(ev.title || '')}" required>
             </div>
 
-            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.85rem; margin-bottom: 0.85rem;">
+            <div class="ev-form-grid">
               <div class="form-group">
-                <label class="form-label" for="event-input-date" style="font-weight: 700; font-size: 0.88rem;">Ngày Diễn Ra <span style="color: #ef4444;">*</span></label>
-                <input type="date" id="event-input-date" class="form-input" value="${escapeHtml(ev.date || new Date().toISOString().split('T')[0])}" required style="width: 100%; padding: 0.55rem 0.75rem; border: 1.5px solid #cbd5e1; border-radius: 8px;">
+                <label class="form-label" for="event-input-date">Ngày Diễn Ra <span class="required">*</span></label>
+                <input type="date" id="event-input-date" class="form-input" value="${escapeHtml(ev.date || new Date().toISOString().split('T')[0])}" required>
               </div>
               <div class="form-group">
-                <label class="form-label" for="event-input-timeofday" style="font-weight: 700; font-size: 0.88rem;">Buổi / Khung Giờ</label>
-                <select id="event-input-timeofday" class="form-input" style="width: 100%; padding: 0.55rem 0.75rem; border: 1.5px solid #cbd5e1; border-radius: 8px;">
+                <label class="form-label" for="event-input-timeofday">Buổi / Khung Giờ</label>
+                <select id="event-input-timeofday" class="form-input">
                   <option value="morning" ${ev.timeOfDay === 'morning' ? 'selected' : ''}>Sáng (07:30 - 11:30) [1 công]</option>
                   <option value="afternoon" ${ev.timeOfDay === 'afternoon' ? 'selected' : ''}>Chiều (13:00 - 16:30) [1 công]</option>
                   <option value="fullday" ${ev.timeOfDay === 'fullday' ? 'selected' : ''}>Cả ngày (07:30 - 16:30) [2 công]</option>
@@ -8330,44 +8338,44 @@ async function handleDeleteWebBackup(backupId) {
               </div>
             </div>
 
-            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.85rem; margin-bottom: 0.85rem;">
+            <div class="ev-form-grid">
               <div class="form-group">
-                <label class="form-label" for="event-input-workunits" style="font-weight: 700; font-size: 0.88rem;">Số Công Quy Đổi</label>
-                <input type="number" id="event-input-workunits" class="form-input" min="0.5" step="0.5" value="${ev.workUnits || (ev.timeOfDay === 'fullday' ? 2 : 1)}" style="width: 100%; padding: 0.55rem 0.75rem; border: 1.5px solid #cbd5e1; border-radius: 8px;">
+                <label class="form-label" for="event-input-workunits">Số Công Quy Đổi</label>
+                <input type="number" id="event-input-workunits" class="form-input" min="0.5" step="0.5" value="${ev.workUnits || (ev.timeOfDay === 'fullday' ? 2 : 1)}">
               </div>
               <div class="form-group">
-                <label class="form-label" for="event-input-location" style="font-weight: 700; font-size: 0.88rem;">Địa Điểm</label>
-                <input type="text" id="event-input-location" class="form-input" placeholder="Ví dụ: Bình Thạnh, TP.HCM" value="${escapeHtml(ev.location || '')}" style="width: 100%; padding: 0.55rem 0.75rem; border: 1.5px solid #cbd5e1; border-radius: 8px;">
+                <label class="form-label" for="event-input-location">Địa Điểm</label>
+                <input type="text" id="event-input-location" class="form-input" placeholder="Ví dụ: Bình Thạnh, TP.HCM" value="${escapeHtml(ev.location || '')}">
               </div>
             </div>
 
-            <div class="form-group" style="margin-bottom: 0.85rem;">
-              <label class="form-label" for="event-input-note" style="font-weight: 700; font-size: 0.88rem;">Ghi Chú</label>
-              <input type="text" id="event-input-note" class="form-input" placeholder="Ghi chú thêm về trang thiết bị, phương tiện…" value="${escapeHtml(ev.note || '')}" style="width: 100%; padding: 0.55rem 0.75rem; border: 1.5px solid #cbd5e1; border-radius: 8px;">
+            <div class="form-group ev-form-group">
+              <label class="form-label" for="event-input-note">Ghi Chú</label>
+              <input type="text" id="event-input-note" class="form-input" placeholder="Ghi chú thêm về trang thiết bị, phương tiện…" value="${escapeHtml(ev.note || '')}">
             </div>
 
             ${buildEventRegistrationFieldset(ev)}
 
             <div class="form-group">
-              <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.4rem;">
-                <label class="form-label" style="font-weight: 700; font-size: 0.88rem; margin: 0;">
+              <div class="ev-pick-head">
+                <label class="form-label ev-pick-label">
                   👥 Chọn Sinh Viên CTV Tham Gia:
                 </label>
-                <div style="font-size: 0.78rem; display: flex; gap: 0.4rem;">
-                  <button type="button" class="btn btn-secondary btn-sm" id="btn-event-select-all" style="padding: 0.15rem 0.45rem; font-size: 0.75rem;">Chọn tất cả</button>
-                  <button type="button" class="btn btn-secondary btn-sm" id="btn-event-deselect-all" style="padding: 0.15rem 0.45rem; font-size: 0.75rem;">Bỏ chọn</button>
+                <div class="ev-pick-actions">
+                  <button type="button" class="btn btn-secondary btn-sm" id="btn-event-select-all">Chọn tất cả</button>
+                  <button type="button" class="btn btn-secondary btn-sm" id="btn-event-deselect-all">Bỏ chọn</button>
                 </div>
               </div>
-              <div style="max-height: 180px; overflow-y: auto; display: flex; flex-direction: column; gap: 0.35rem; padding: 0.5rem; border: 1.5px solid #cbd5e1; border-radius: 8px; background: #ffffff;">
+              <div class="ev-pick-list">
                 ${studentsHtml}
               </div>
             </div>
 
           </div>
 
-          <div class="modal-footer" style="padding: 0.85rem 1.5rem; background: #f8fafc; border-top: 1px solid #e2e8f0; display: flex; justify-content: flex-end; gap: 0.5rem;">
+          <div class="modal-footer ev-form-footer">
             <button type="button" class="btn btn-secondary btn-sm" onclick="window.adminCloseEventModal && window.adminCloseEventModal()">Hủy Bỏ</button>
-            <button type="submit" class="btn btn-primary btn-sm" style="font-weight: 700; background: #0d9488; border-color: #0f766e; color: #ffffff;">
+            <button type="submit" class="btn btn-primary btn-sm ev-form-save">
               💾 Lưu Sự Kiện
             </button>
           </div>
@@ -8589,14 +8597,16 @@ async function handleDeleteEvent(id) {
 
     if (events.length === 0) {
       tbody.innerHTML = `
-        <tr>
-          <td colspan="8" style="text-align: center; padding: 2rem 1rem; color: var(--text-muted);">
-            <div style="font-size: 2rem; margin-bottom: 0.35rem;">🎟️</div>
-            <div style="font-weight: 600; font-size: 0.92rem; margin-bottom: 0.25rem;">Chưa có sự kiện ngoại kiểm nào được tạo</div>
-            <div style="font-size: 0.8rem; margin-bottom: 0.85rem;">Thêm sự kiện đi tour để tự động tính công cho cộng tác viên.</div>
-            <button type="button" class="btn btn-primary btn-sm" onclick="window.adminOpenAddEventModal && window.adminOpenAddEventModal()" style="font-weight: 700; background: linear-gradient(135deg, #db2777, #be185d); border: none;">
-              🎟️ Thêm Sự Kiện Đầu Tiên
-            </button>
+        <tr class="ev-empty-row">
+          <td colspan="8">
+            <div class="empty-state">
+              <div class="empty-state-icon">🎟️</div>
+              <h3>Chưa có sự kiện ngoại kiểm nào được tạo</h3>
+              <p>Thêm sự kiện đi tour để tự động tính công cho cộng tác viên.</p>
+              <button type="button" class="btn btn-primary btn-sm" aria-haspopup="dialog" onclick="window.adminOpenAddEventModal && window.adminOpenAddEventModal()">
+                🎟️ Thêm Sự Kiện Đầu Tiên
+              </button>
+            </div>
           </td>
         </tr>
       `;
@@ -8622,38 +8632,41 @@ async function handleDeleteEvent(id) {
       const moreCount = (ev.assignedStudentIds || []).length > 3 ? ` +${(ev.assignedStudentIds || []).length - 3}` : '';
       const sessionLabel = ev.timeOfDay === 'morning' ? 'Sáng (1 công)' : (ev.timeOfDay === 'afternoon' ? 'Chiều (1 công)' : 'Cả ngày (2 công)');
 
+      // `data-label` trên từng ô: ở ≤1023,98px bảng sự kiện cũng chuyển sang
+      // dạng thẻ như bảng CTV (A7), `thead` vào .sr-only nên mỗi ô phải tự
+      // mang lại tên cột của mình.
       return `
         <tr>
-          <td style="text-align: center; font-weight: 600; color: var(--text-muted);">${idx + 1}</td>
-          <td>
-            <div style="font-weight: 700; color: var(--text-main); font-size: 0.9rem;">${escapeHtml(ev.title)}</div>
-            ${ev.note ? `<div style="font-size: 0.75rem; color: var(--text-muted);">${escapeHtml(ev.note)}</div>` : ''}
+          <td class="ev-cell-stt" data-label="STT">${idx + 1}</td>
+          <td data-label="Tên Sự Kiện">
+            <div class="ev-cell-title">${escapeHtml(ev.title)}</div>
+            ${ev.note ? `<div class="ev-cell-sub">${escapeHtml(ev.note)}</div>` : ''}
           </td>
-          <td>
-            <div style="font-weight: 600; font-size: 0.84rem; color: var(--text-main);">${escapeHtml(ev.date)}</div>
+          <td data-label="Ngày Diễn Ra">
+            <div class="ev-cell-date">${escapeHtml(ev.date)}</div>
           </td>
-          <td style="text-align: center;">
-            <span class="badge" style="background: #fdf2f8; color: #db2777; border: 1px solid #fbcfe8; font-size: 0.76rem; font-weight: 700;">
+          <td class="ev-cell-session" data-label="Buổi">
+            <span class="badge ev-session-badge">
               ${escapeHtml(sessionLabel)}
             </span>
           </td>
-          <td>
-            <div style="font-size: 0.82rem; color: var(--text-main);">${escapeHtml(ev.location || '-')}</div>
+          <td data-label="Địa Điểm">
+            <div class="ev-cell-text">${escapeHtml(ev.location || '-')}</div>
           </td>
-          <td>
-            <div style="font-size: 0.82rem; color: var(--text-main); font-weight: 600;">
+          <td data-label="CTV Tham Gia">
+            <div class="ev-cell-count-line">
               👥 ${(ev.assignedStudentIds || []).length} bạn
             </div>
-            <div style="font-size: 0.75rem; color: var(--text-muted);" title="${escapeHtml((ev.assignedStudentIds || []).map(id => stMap.get(id) || id).join(', '))}">
+            <div class="ev-cell-sub" title="${escapeHtml((ev.assignedStudentIds || []).map(id => stMap.get(id) || id).join(', '))}">
               ${escapeHtml(assignedNames + moreCount)}
             </div>
           </td>
           ${renderEventRegistrationCell(ev)}
-          <td style="text-align: center; white-space: nowrap;">
-            <button type="button" class="btn btn-secondary btn-sm" onclick="window.adminEditEvent && window.adminEditEvent('${escapeHtml(ev.id)}')" title="Sửa thông tin sự kiện này" style="font-size: 0.76rem; padding: 0.25rem 0.5rem;">
+          <td class="ev-cell-actions" data-label="Thao Tác">
+            <button type="button" class="btn btn-secondary btn-sm btn-icon" aria-haspopup="dialog" onclick="window.adminEditEvent && window.adminEditEvent('${escapeHtml(ev.id)}')" aria-label="Sửa sự kiện ${escapeHtml(ev.title)}" title="Sửa thông tin sự kiện này">
               ✏️
             </button>
-            <button type="button" class="btn btn-danger-outline btn-sm" onclick="window.adminDeleteEvent && window.adminDeleteEvent('${escapeHtml(ev.id)}')" title="Xóa sự kiện này" style="font-size: 0.76rem; padding: 0.25rem 0.5rem;">
+            <button type="button" class="btn btn-danger-outline btn-sm btn-icon" onclick="window.adminDeleteEvent && window.adminDeleteEvent('${escapeHtml(ev.id)}')" aria-label="Xóa sự kiện ${escapeHtml(ev.title)}" title="Xóa sự kiện này">
               🗑️
             </button>
           </td>
@@ -8745,14 +8758,14 @@ async function handleDeleteEvent(id) {
 
     if (!reg.enabled) {
       return `
-        <td class="ev-admin-cell-reg">
+        <td class="ev-admin-cell-reg" data-label="Đăng Ký">
           <span class="ev-admin-chip ev-admin-chip-off">${escapeHtml(status.text)}</span>
         </td>
       `;
     }
 
     return `
-      <td class="ev-admin-cell-reg">
+      <td class="ev-admin-cell-reg" data-label="Đăng Ký">
         <div class="ev-admin-cell-count">${taken}/${total} chỗ</div>
         <span class="ev-admin-chip ${status.chip}">${escapeHtml(status.text)}</span>
         <button type="button" class="btn btn-secondary btn-sm ev-admin-cell-btn"

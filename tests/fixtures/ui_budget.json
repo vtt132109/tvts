@@ -3,9 +3,9 @@
   "inlineStyleAttributes": {
     "_regex": "/style=\"/g",
     "max": {
-      "admin.html": 308,
+      "admin.html": 300,
       "index.html": 81,
-      "js/admin.js": 254,
+      "js/admin.js": 199,
       "js/student.js": 36
     }
   },
@@ -36,7 +36,7 @@
   "jsModalsMissingA11y": {
     "_scope": "Mỗi chỗ gán className chứa modal-overlay / modal-backdrop trong js/*.js mà trong 20 dòng kế tiếp KHÔNG có đủ bộ H4: setAttribute('role','dialog'), setAttribute('aria-modal','true'), setAttribute('tabindex','-1'), setAttribute('aria-labelledby'...).",
     "_expect": "Về 0 sau bước A11.",
-    "max": 2
+    "max": 1
   },
   "fontUrl": "https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap",
   "cacheToken": {
