@@ -397,6 +397,62 @@ textarea:focus-visible {
   outline-offset: 2px;
 }
 
+/* === ICONS (2.8) === */
+/* Hạ tầng icon SVG (bước 2.8). Sprite nằm ngay sau skip link ở index.html và
+   admin.html, giống hệt nhau từng byte (tests/common.test.js canh).
+   Dùng: <svg class="icon" aria-hidden="true" focusable="false">
+           <use href="#i-calendar"/></svg>
+   Trong template JS: CommonUtils.icon('calendar') (js/common.js).
+   Màu luôn theo currentColor, nên icon tự hợp với cả hai theme. */
+.icon-sprite {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+}
+
+.icon {
+  width: 1.25em;
+  height: 1.25em;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  vertical-align: -0.2em;
+}
+
+.icon-lg {
+  width: 1.5em;
+  height: 1.5em;
+}
+
+/* Tile thương hiệu (header hai trang): bo bất đối xứng theo bản M3 đã duyệt
+   và nền ĐẶC thay cho dải gradient tím→lục lam. Lý do: nét icon dùng
+   currentColor (#fff); trên đoạn lục lam #06b6d4 của gradient cũ, tương phản
+   chỉ 2,44:1 — dưới ngưỡng 3:1 cho thành phần đồ hoạ (WCAG 1.4.11).
+   Nền đặc var(--primary): 6,29:1 (sáng) và 4,45:1 (tối).
+   Dùng .brand .brand-icon (0,2,0) để thắng .brand-icon ở dưới mà không phải
+   đổi thứ tự khối hay thêm !important. */
+.brand .brand-icon {
+  background: var(--primary);
+  border-radius: 22px 8px 22px 8px;
+}
+
+.brand .brand-icon .icon {
+  width: 24px;
+  height: 24px;
+}
+
+@media (max-width: 768px) {
+  .brand .brand-icon .icon {
+    width: 21px;
+    height: 21px;
+  }
+}
+/* === end ICONS === */
+
 /* Anchor Scroll Margins */
 section[id],
 .card[id],
