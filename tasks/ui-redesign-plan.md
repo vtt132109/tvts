@@ -883,8 +883,12 @@ Mọi bước A* có **[ẢNH]**.
 | 1.1 | **đang làm (phiên khác)** | | | | | |
 | 1.2 | **đang làm (phiên khác)** | | | | | |
 | 2.1–2.8 | chưa làm | | | | | **Bắt đầu khi phiên kia báo xong 0.3, 0.4, 1.1, 1.2** |
-| S1–S7 | chưa làm | | | | | |
-| A1–A12 | chưa làm | | | | | |
+| S1–S6 | **xong** (gộp `bbe267e`, `a99a95d`) | 964/964 (24 suite) | exit 0 | 47/47 | `_after/final` | Xung đột duy nhất: `ui_budget.json` → đo lại trên cây đã gộp |
+| S7 | **xong** (`043c876`) | 964/964 | exit 0 | 47/47 | `_after/final/print` | Bản in thẻ cá nhân: 3 trang A4 dọc, hai theme đều mực đen trên giấy trắng |
+| A1–A11 | **xong** (gộp `dc6042b`, `b1acb27`) | 964/964 | exit 0 | 47/47 | `_after/final` | A8 và A11 cùng thêm bộ H4 cho `#modal-event-form` → giữ bản A8 |
+| A12 | **xong** (`d74a23d`) | 964/964 | exit 0 | 47/47 | `_after/final/print` | Lịch tuần 1 trang A4 ngang; `is-warning`/`is-empty` in bằng CHỮ |
+| Sau gộp | **xong** (`7461851`, `8b091f9`) | 964/964 | exit 0 | 47/47 | `_after/final/viewport` | Token `?v=20261127_m3_full`; sửa app bar quản trị bị cụm hành động phủ |
+| F1–F6 | chưa làm | | | | | |
 | F1–F6 | chưa làm | | | | | |
 
 ---
