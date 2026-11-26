@@ -4961,7 +4961,16 @@ button.btn,
   border-color: var(--danger, #ef4444) !important;
 }
 
-/* B. Modal Smooth Scale & Fade-In (Bento Entrance) */
+/* B. Modal Smooth Scale & Fade-In (Bento Entrance)
+   Keyframes giữ lại vì .admin-bulk-action-bar (dòng ~5117) vẫn gọi, nhưng
+   QUY TẮC đặt hiệu ứng này cho .modal-box / .modal-content thì đã xoá: nó
+   dùng `!important`, mà một khai báo `!important` chỉ bị `!important` khác đè,
+   nên công thức M3 ở lớp 04h không thể dùng `dialogIn` hay `sheetUp` — bottom
+   sheet trên điện thoại sẽ phóng to từ giữa màn hình thay vì trượt lên từ mép
+   dưới. §3.1 của kế hoạch: gặp quy tắc cũ ưu tiên cao hơn thì SỬA/XOÁ quy tắc
+   cũ, không thêm `!important` mới. `dialogIn` kế thừa đúng dáng cũ (mờ dần +
+   nhô lên), và `transform-origin: center center` vốn là giá trị mặc định nên
+   bỏ đi không mất gì. */
 @keyframes bentoModalIn {
   from {
     opacity: 0;
@@ -4971,12 +4980,6 @@ button.btn,
     opacity: 1;
     transform: scale(1) translateY(0);
   }
-}
-
-.modal-box,
-.modal-content {
-  animation: bentoModalIn 0.24s cubic-bezier(0.16, 1, 0.3, 1) forwards !important;
-  transform-origin: center center;
 }
 
 /* C. Counter Pulse / Pop on Shift Check */
@@ -9291,8 +9294,338 @@ label:not([class]):has(> input[type="radio"]) {
 /* === 04h MODAL & TOAST (2.7h) === */
 /* Một vỏ --m3-scrim; .modal-box và .modal-content cùng một vẻ, bo 48,
    elev-4; bottom sheet <= 599.98px rộng 100%; toast nền inverse;
-   dropzone; .danger-zone.
-   Chưa có quy tắc nào: chờ lô 2.7h. */
+   dropzone; .danger-zone. */
+
+/* --------------------------------------------------------------------------
+   VỎ CHE (SCRIM) — MỘT LỚP CHO CẢ HAI TÊN CŨ
+   `.modal-overlay` và `.modal-backdrop` là hai tên lịch sử của CÙNG một vỏ
+   (14 hộp thoại trong HTML dùng lẫn nhau, vài chỗ mang cả hai), nên công thức
+   gom chúng vào một selector để không bao giờ lệch nhau. Nền là đúng một token
+   --m3-scrim (sáng rgba(29,27,32,.52) / tối rgba(0,0,0,.66)) thay cho hai mã
+   rgba viết cứng.
+   `backdrop-filter: blur(6px)` của bản cũ ĐƯỢC GIỮ, dù bản dựng M3 chỉ có lớp
+   scrim phẳng. Lý do đo được: bỏ nó đi thì Chromium vẽ sai cả cây vỏ che trong
+   ảnh `fullPage` của scripts/ui_capture.js — panel mờ đi, nội dung trang xuyên
+   qua, lớp scrim gần như biến mất (thử lại 2 lần; `will-change` và
+   `translateZ(0)` chỉ đỡ một phần). Trên màn hình thật thì cả hai cách đều
+   đúng, nhưng mọi ảnh duyệt [ẢNH] của modal từ đây tới A12 sẽ không đọc được.
+   Bỏ blur là việc của A9–A11, khi style inline của từng hộp thoại được dọn và
+   có thể đo lại bằng ảnh chụp vùng nhìn.
+   KHÔNG đụng `display` ở đây: H5 và js/a11y_modal.js:153-155 đọc
+   `style.display`, còn `.modal-overlay.active` (display:flex + fadeIn) để
+   nguyên. Đệm giữ đúng 16px như trước (--sp-4): nới rộng hơn sẽ bóp năm hộp
+   thoại còn `width: 9xvw` ở style inline trong dải 600–768px.
+   `.excel-modal-overlay` tự đặt nền và blur bằng !important nên không bị lô
+   này đổi — bảng tính Excel giữ nguyên vẻ cho tới A11.
+   -------------------------------------------------------------------------- */
+.modal-overlay,
+.modal-backdrop {
+  background: var(--m3-scrim);
+  padding: var(--sp-4);
+}
+
+/* --------------------------------------------------------------------------
+   PANEL — `.modal-box` VÀ `.modal-content` CÙNG MỘT VẺ
+   Bo --m3-shape-xxl (48) và --m3-elev-4 như bản đã duyệt
+   (design-preview/m3-expressive/index.html:904-905).
+   Viền trong suốt thay cho `1px solid var(--border-color)`: hộp giữ đúng kích
+   thước (border-box vẫn tính 1px, không nhảy bố cục) mà không còn vẽ đường kẻ
+   — M3 phân lớp bằng màu bề mặt. Ranh giới cho chế độ tương phản cao nằm ở
+   khối forced-colors cuối lô.
+   Bề rộng mặc định 640px (md của §3.4). Bề rộng riêng của từng hộp thoại hiện
+   còn ở style inline (620/680/780/820/900/980/1000/1100 — nhóm B của §3.8,
+   dọn ở A9–A11) và vẫn thắng dòng dưới đây đúng như trước.
+
+   Hiệu ứng vào: `dialogIn` (mờ dần + nhô lên) với spring nhanh của §7.1. Viết
+   dạng longhand và ghi thẳng 300ms cubic-bezier(.3,1.3,.5,1) — đúng giá trị
+   của --m3-spring-fast — vì token đó gộp CẢ thời lượng lẫn đường cong vào một
+   giá trị, mà bộ dò của test 6.5 lại tách giá trị của thuộc tính gộp
+   `animation` theo dấu cách, nên nó sẽ đọc chuỗi `var(--m3-spring-fast)` như
+   một TÊN keyframes và báo thiếu. Longhand thì bộ dò không chạm tới.
+   Chuyển động tắt ở khối prefers-reduced-motion sẵn có (dòng ~5030 đã liệt kê
+   `.modal-box, .modal-content`), nên lô này không thêm !important nào.
+   -------------------------------------------------------------------------- */
+.modal-box,
+.modal-content {
+  background: var(--m3-surface-c-high);
+  border-color: transparent;
+  border-radius: var(--m3-shape-xxl);
+  box-shadow: var(--m3-elev-4);
+  color: var(--m3-on-surface);
+  max-width: 640px;
+  animation-name: dialogIn;
+  animation-duration: 300ms;
+  animation-timing-function: cubic-bezier(0.3, 1.3, 0.5, 1);
+  animation-fill-mode: forwards;
+}
+
+/* --------------------------------------------------------------------------
+   ĐẦU / THÂN / CHÂN — M3 phân vùng bằng khoảng cách, không bằng đường kẻ
+   Bo 48 làm hai góc trên "ăn" vào khoảng 14px đầu tiên, nên đầu hộp thoại được
+   đệm 20px trên và 24px ngang để chữ không chạm đường cong.
+   `.modal-body` giữ ĐÚNG 24px đệm ngang như trước (H18: `#student-form-modal
+   .modal-body` không được cuộn ngang), chỉ bỏ đệm trên để sát phần đầu. Hộp
+   thoại nào đặt đệm riêng ở style inline thì vẫn thắng, như trước.
+   `.modal-footer` bỏ nền riêng: --bg-card-hover sau bước 2.3 trỏ đúng vào
+   --m3-surface-c-high, tức cùng màu với panel — một đường kẻ và một lớp nền
+   cùng màu là hai thứ không còn tác dụng gì.
+   -------------------------------------------------------------------------- */
+.modal-header {
+  padding: var(--sp-5) var(--sp-6) var(--sp-3);
+  border-bottom: 0;
+}
+
+.modal-title {
+  font-size: var(--m3-headline-s);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--m3-on-surface);
+}
+
+.modal-body {
+  padding: 0 var(--sp-6) var(--sp-4);
+}
+
+.modal-footer {
+  padding: var(--sp-3) var(--sp-6) var(--sp-6);
+  background: transparent;
+  border-top: 0;
+  gap: var(--sp-2);
+  flex-wrap: wrap;
+}
+
+/* --------------------------------------------------------------------------
+   PILL TAB NẰM TRONG HỘP THOẠI — ăn khớp với lô 2.7c
+   Panel giữ `surface-c-high` (đúng `surface-container-high` mà M3 dành cho
+   dialog, đúng bản dựng dòng 904, và lô 2.7d cho card nền `surface-c-low` nên
+   card trong hộp thoại vẫn nổi lên được). Nhưng lô 2.7c cho pill tab CHƯA chọn
+   cũng nền `surface-c-high`, nên `.auth-tabs` trong #user-mgmt-modal và
+   `.backup-tabs-nav` trong #modal-backup-center sẽ tan vào nền panel.
+   Ranh giới đặt ở đây, phía modal, và cố ý dùng `box-shadow` dạng viền trong
+   thay vì `border`: không đổi mô hình hộp, không đè mất gạch chân
+   `border-bottom` mà bản hiện tại đang dùng làm chỉ báo tab đang chọn.
+   Tab đang chọn (nền `primary` sau 2.7c) không cần vòng này.
+   -------------------------------------------------------------------------- */
+.modal-box .auth-tab-btn:not(.active):not([aria-selected="true"]),
+.modal-box .backup-tab-btn:not(.active):not([aria-selected="true"]),
+.modal-content .auth-tab-btn:not(.active):not([aria-selected="true"]),
+.modal-content .backup-tab-btn:not(.active):not([aria-selected="true"]) {
+  box-shadow: inset 0 0 0 1px var(--m3-outline-variant);
+}
+
+/* --------------------------------------------------------------------------
+   BOTTOM SHEET (<= 599.98px) — mốc 600 của §3.7 CHỈ dùng cho hộp thoại
+   Vỏ canh đáy và bỏ đệm; panel rộng 100%, chỉ bo HAI góc trên, trượt lên bằng
+   `sheetUp`, cộng đệm vùng an toàn của máy có vạch home để nút ở chân hộp
+   thoại không nằm dưới vạch đó.
+   KHÔNG dùng `100vw` (H18 / smoke.spec.js:415: `#modal-month-snapshot
+   .modal-content` phải nằm trong 0..390 — `100vw` tính cả thanh cuộn dọc nên
+   sẽ tràn sang phải). Vỏ vẫn canh giữa theo trục ngang: năm hộp thoại còn
+   `width: 9xvw` ở style inline tạm thời hẹp hơn mép màn hình một chút, canh
+   giữa thì chúng cân, canh `stretch` thì chúng lệch hẳn sang trái.
+   -------------------------------------------------------------------------- */
+@media (max-width: 599.98px) {
+  .modal-overlay,
+  .modal-backdrop {
+    align-items: flex-end;
+    padding: 0;
+  }
+
+  .modal-box,
+  .modal-content {
+    width: 100%;
+    border-radius: var(--m3-shape-xl) var(--m3-shape-xl) 0 0;
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+    animation-name: sheetUp;
+    animation-duration: 460ms;
+    animation-timing-function: cubic-bezier(0.22, 1.18, 0.36, 1);
+  }
+
+  .modal-header {
+    padding: var(--sp-4) var(--sp-4) var(--sp-3);
+  }
+
+  .modal-body {
+    padding: 0 var(--sp-4) var(--sp-3);
+  }
+
+  .modal-footer {
+    padding: var(--sp-3) var(--sp-4) var(--sp-4);
+  }
+
+  /* Hàng nút ở chân sheet: chia đều bề ngang thay vì dồn về phải. */
+  .modal-footer .btn {
+    flex: 1 1 auto;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   TOAST — NỀN NGHỊCH ĐẢO (INVERSE SURFACE), §3.4
+   KHÔNG đổi template: js/admin.js:9393 và js/student.js:3085 dựng đúng
+   `<div class="toast {type}"><span>ký hiệu</span><span>nội dung</span></div>`,
+   còn regression_guard 8.1c/8.1d khoá chữ ký hàm, `duration` và `role="alert"`
+   (H23). Lô này chỉ tạo hình cho đúng hình dạng DOM đó; icon SVG và nút đóng
+   thật được thêm ở S6/A12. smoke.spec.js:473 đọc `textContent` của
+   `#toast-container` nên không được thay chữ bằng pseudo-element.
+   Dải màu trạng thái KHÔNG đặt trên nền toast (nền nghịch đảo vốn đậm ở chế độ
+   sáng và nhạt ở chế độ tối) mà đặt lên ô ký hiệu dạng *-container +
+   on-*-container: cặp này đạt AA ở CẢ hai theme, còn --m3-success (#006D36)
+   trên --m3-inverse-surface (#322F35) thì không.
+   -------------------------------------------------------------------------- */
+.toast-container {
+  width: min(380px, calc(100% - var(--sp-8)));
+}
+
+.toast {
+  background: var(--m3-inverse-surface);
+  color: var(--m3-inverse-on-surface);
+  border-radius: var(--m3-shape-lg);
+  box-shadow: var(--m3-elev-3);
+  padding: var(--sp-3) var(--sp-4);
+  gap: var(--sp-3);
+  animation-name: toastIn;
+  animation-duration: 240ms;
+  animation-timing-function: cubic-bezier(0.2, 0, 0, 1);
+}
+
+/* Dải viền trái 4px của bản cũ nằm ở độ ưu tiên (0,2,0), nên phải trung hoà
+   đúng ở độ ưu tiên đó — không phải bằng !important. */
+.toast.success,
+.toast.error,
+.toast.info {
+  border-left-width: 0;
+}
+
+/* Ô ký hiệu (span đầu tiên do template dựng): tròn, nền tonal theo trạng thái. */
+.toast > span:first-child {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--m3-shape-full);
+  background: var(--m3-inverse-primary);
+  color: var(--m3-inverse-surface);
+  font-size: var(--m3-label-l);
+  font-weight: 700;
+  line-height: 1;
+}
+
+.toast > span:nth-child(2) {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: var(--m3-body-m);
+}
+
+.toast.success > span:first-child {
+  background: var(--m3-success-container);
+  color: var(--m3-on-success-container);
+}
+
+.toast.error > span:first-child {
+  background: var(--m3-error-container);
+  color: var(--m3-on-error-container);
+}
+
+.toast.info > span:first-child {
+  background: var(--m3-tertiary-container);
+  color: var(--m3-on-tertiary-container);
+}
+
+/* Nút đóng của S6/A12 (chưa có trong template): chữ --m3-inverse-primary để
+   đọc được trên nền nghịch đảo ở cả hai theme. */
+.toast .btn {
+  color: var(--m3-inverse-primary);
+  min-height: var(--touch-sm);
+}
+
+/* --------------------------------------------------------------------------
+   DROPZONE — viền 2px nét đứt, bo 28
+   Nút "Chọn tệp" thật là việc của A4/A11 (đổi markup); lô này chỉ tạo hình.
+   -------------------------------------------------------------------------- */
+.import-dropzone,
+.backup-dropzone {
+  border: 2px dashed var(--m3-outline);
+  border-radius: var(--m3-shape-xl);
+  background: var(--m3-surface-c-lowest);
+  color: var(--m3-on-surface-variant);
+  padding: var(--sp-6) var(--sp-5);
+}
+
+.import-dropzone:hover,
+.backup-dropzone:hover {
+  border-color: var(--m3-primary);
+  background: var(--m3-primary-container);
+  color: var(--m3-on-primary-container);
+}
+
+/* Đang kéo tệp vào: viền chuyển sang nét liền để khác rõ với hover. */
+.import-dropzone.dragover,
+.backup-dropzone.dragover {
+  border-style: solid;
+  border-color: var(--m3-primary);
+  background: var(--m3-primary-container);
+  color: var(--m3-on-primary-container);
+}
+
+/* --------------------------------------------------------------------------
+   VÙNG NGUY HIỂM — `<details class="danger-zone">`, mặc định đóng (D7)
+   Nền --m3-danger-zone dịu hơn --m3-error-container, để "ca trống" vẫn là tín
+   hiệu đỏ mạnh nhất trên lưới. Markup được thêm ở A4/A7; công thức đặt sẵn ở
+   đây để hai bước đó chỉ cần gắn class.
+   -------------------------------------------------------------------------- */
+.danger-zone {
+  background: var(--m3-danger-zone);
+  color: var(--m3-on-error-container);
+  border: 1px solid var(--m3-error);
+  border-radius: var(--m3-shape-xl);
+  padding: var(--sp-2) var(--sp-4) var(--sp-4);
+}
+
+.danger-zone > summary {
+  min-height: var(--touch-sm);
+  padding: var(--sp-3) 0;
+  font-size: var(--m3-label-l);
+  font-weight: 700;
+  color: var(--m3-on-error-container);
+  cursor: pointer;
+}
+
+.danger-zone:not([open]) {
+  padding-bottom: var(--sp-2);
+}
+
+.danger-zone .form-hint,
+.danger-zone p {
+  color: var(--m3-on-error-container);
+}
+
+/* --------------------------------------------------------------------------
+   ƯU TIÊN NGƯỜI DÙNG
+   Chuyển động: khối prefers-reduced-motion sẵn có đã tắt animation của
+   `.modal-box` / `.modal-content` bằng !important. Toast thì chỉ bị hạ thời
+   lượng xuống 0.01ms, nên tắt hẳn tên animation ở đây — cùng độ ưu tiên
+   (0,1,0) nhưng đứng sau, không cần !important.
+   Tương phản cao: bề mặt M3 không có viền, nên trong forced-colors phải trả
+   lại ranh giới, nếu không hộp thoại và toast chảy vào nền.
+   -------------------------------------------------------------------------- */
+@media (prefers-reduced-motion: reduce) {
+  .toast {
+    animation-name: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .modal-box,
+  .modal-content,
+  .toast,
+  .import-dropzone,
+  .backup-dropzone,
+  .danger-zone {
+    border: 1px solid CanvasText;
+  }
+}
 /* === end 04h === */
 
 
