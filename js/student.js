@@ -389,6 +389,17 @@ function paintSlotAvailability() {
       .replace(/'/g, '&#039;');
   }
 
+  /**
+   * Icon sprite (bước 2.8) cho các template dựng bằng chuỗi.
+   * Trả '' khi js/common.js chưa nạp — nút vẫn còn đủ CHỮ nhìn thấy, nên mất
+   * icon không làm mất thông tin nào.
+   */
+  function svIcon(name) {
+    return (window.CommonUtils && typeof window.CommonUtils.icon === 'function')
+      ? window.CommonUtils.icon(name)
+      : '';
+  }
+
   // DOM Elements Cache
   let elements = {};
 
@@ -578,12 +589,15 @@ function paintSlotAvailability() {
       elements.regMatrixMonthLabel.textContent = `Ca trực ${curLabel}`;
     }
 
-    // Tab chuyển tháng xem lịch chung
+    // Tab chuyển tháng xem lịch chung. Dùng innerHTML thay cho textContent để
+    // gắn icon sprite (2.8) thay hai emoji 📅 / ⏮️; nhãn tháng luôn đi qua
+    // escapeHtml, và icon mang aria-hidden nên chữ vẫn là nguồn thông tin duy
+    // nhất cho trình đọc màn hình.
     if (elements.btnMonthCurrent) {
-      elements.btnMonthCurrent.textContent = `📅 ${curLabel} (Hiện tại)`;
+      elements.btnMonthCurrent.innerHTML = `${svIcon('calendar')}<span>${escapeHtml(curLabel)} (Hiện tại)</span>`;
     }
     if (elements.btnMonthPrev) {
-      elements.btnMonthPrev.textContent = `⏮️ ${prevLabel} (Tháng trước)`;
+      elements.btnMonthPrev.innerHTML = `${svIcon('chev-left')}<span>${escapeHtml(prevLabel)} (Tháng trước)</span>`;
     }
 
     // Ngày trên từng tab tuần + ngày trên từng cột ma trận
@@ -1910,25 +1924,25 @@ function paintSlotAvailability() {
         : 'Lịch trực chính thức sẽ được công bố tại đây.';
 
       elements.timetableGrid.innerHTML = `
-        <div style="grid-column: 1 / -1; background: var(--bg-card); padding: 3rem 1.5rem; text-align: center;">
-          <div style="font-size: 2.5rem; margin-bottom: 0.5rem;">⏳</div>
-          <h3 style="font-size: 1.15rem; color: var(--text-main); margin-bottom: 0.35rem;">${emptyTitle}</h3>
-          <p style="font-size: 0.88rem; color: var(--text-muted);">
+        <div class="sv-tt-empty">
+          <div class="sv-tt-empty-icon" aria-hidden="true">⏳</div>
+          <h3 class="sv-tt-empty-title">${emptyTitle}</h3>
+          <p class="sv-tt-empty-desc">
             ${emptyDesc}
           </p>
         </div>
       `;
       if (elements.scheduleStatusBanner) {
         elements.scheduleStatusBanner.innerHTML = isPrevView
-          ? `<span class="badge" style="background: var(--bg-card-hover); color: var(--text-muted); border: 1px solid var(--border-color);">Chưa có lịch lưu trữ</span>`
-          : `<span class="badge" style="background: var(--warning-bg); color: var(--warning); border: 1px solid #fde68a;">Đang chờ xếp lịch</span>`;
+          ? `<span class="badge sv-tt-status sv-tt-status--neutral">Chưa có lịch lưu trữ</span>`
+          : `<span class="badge sv-tt-status sv-tt-status--warn">Đang chờ xếp lịch</span>`;
       }
       // Trên mobile, .timetable-wrapper bị ẩn nên thông báo rỗng phải hiện ở agenda.
       if (elements.agendaMobile) {
         elements.agendaMobile.innerHTML = `
           <div class="sv-agenda-empty-state">
-            <div style="font-size: 2rem; margin-bottom: 0.4rem;">⏳</div>
-            <strong style="display:block; color: var(--text-main); margin-bottom: 0.25rem;">${emptyTitle}</strong>
+            <div class="sv-tt-empty-icon" aria-hidden="true">⏳</div>
+            <strong class="sv-tt-empty-title">${emptyTitle}</strong>
             <span>${emptyDesc}</span>
           </div>
         `;
@@ -1938,9 +1952,9 @@ function paintSlotAvailability() {
 
     if (elements.scheduleStatusBanner) {
       if (selectedMonth === 'prev') {
-        elements.scheduleStatusBanner.innerHTML = `<span class="badge" style="background: #e0e7ff; color: #3730a3; border: 1px solid #c7d2fe;">⏮️ Lịch Lưu Trữ ${escapeHtml(prevLabel)} (Tuần ${viewWeek})</span>`;
+        elements.scheduleStatusBanner.innerHTML = `<span class="badge sv-tt-status sv-tt-status--archive">⏮️ Lịch Lưu Trữ ${escapeHtml(prevLabel)} (Tuần ${viewWeek})</span>`;
       } else {
-        elements.scheduleStatusBanner.innerHTML = `<span class="badge" style="background: var(--success-bg); color: var(--success); border: 1px solid #a7f3d0;">✓ Lịch trực Tuần ${viewWeek} đã công bố</span>`;
+        elements.scheduleStatusBanner.innerHTML = `<span class="badge sv-tt-status sv-tt-status--ok">✓ Lịch trực Tuần ${viewWeek} đã công bố</span>`;
       }
     }
 
@@ -2079,16 +2093,19 @@ function paintSlotAvailability() {
     const renderMemberCard = (mem) => {
       if (!mem) {
         return `
-          <div class="duty-member-card empty-member">
+          <div class="duty-member-card empty-member sv-member-card sv-member-card--empty">
             <span>Đang xếp…</span>
           </div>
         `;
       }
+      // `sv-member-card` được thêm vào CUỐI danh sách class (quy tắc 8): chip
+      // thành viên của cổng sinh viên LUÔN trung tính — không có kênh màu nào
+      // nói về phân loại cộng tác viên (H24).
       return `
-        <div class="duty-member-card" style="cursor: default; border-left: 3px solid var(--primary);" title="${escapeHtml(mem.fullName)}">
+        <div class="duty-member-card sv-member-card" title="${escapeHtml(mem.fullName)}">
           <div class="member-info">
-            <span class="member-name" style="font-weight: 700; color: var(--text-main); font-size: 0.88rem;">👤 ${escapeHtml(mem.fullName)}</span>
-            <span class="member-mssv" style="font-size: 0.78rem; color: var(--text-muted);">MSSV: ${escapeHtml(mem.studentId)}</span>
+            <span class="member-name">👤 ${escapeHtml(mem.fullName)}</span>
+            <span class="member-mssv">MSSV: ${escapeHtml(mem.studentId)}</span>
           </div>
         </div>
       `;
@@ -2199,7 +2216,7 @@ function paintSlotAvailability() {
     // Nếu chưa có dữ liệu lịch phân công công bố
     if (!currentSched) {
       elements.lookupResult.innerHTML = `
-        <div style="padding: 1.25rem; background: var(--warning-bg, #fffbeb); border: 1.5px solid #fde68a; border-radius: var(--radius-md); font-size: 0.9rem; color: #92400e; text-align: center;">
+        <div class="sv-lookup-alert sv-lookup-alert--warn">
           ⚠️ <strong>Chưa có lịch trực công bố:</strong> Ban điều hành đang hoàn thiện phân công ca trực. Vui lòng quay lại sau!
         </div>
       `;
@@ -2218,9 +2235,9 @@ function paintSlotAvailability() {
       // không được nói đã tra cứu tháng đó — chỉ báo đúng phạm vi đã có.
       const searchedScope = prevSched ? `${curLabel} và ${prevLabel}` : curLabel;
       elements.lookupResult.innerHTML = `
-        <div style="padding: 1.25rem; background: var(--bg-card-hover); border: 1.5px solid var(--border-color); border-radius: var(--radius-md); font-size: 0.9rem; color: var(--text-muted); text-align: center;">
+        <div class="sv-lookup-alert sv-lookup-alert--info">
           ℹ️ Không tìm thấy lịch trực của MSSV <strong>${escapeHtml(elements.inputLookupMssv.value)}</strong> trong ${escapeHtml(searchedScope)}.<br>
-          <span style="font-size: 0.82rem;">(Vui lòng kiểm tra lại MSSV hoặc liên hệ Ban Điều Hành nếu bạn đã đăng ký).</span>
+          <span class="sv-lookup-alert-sub">(Vui lòng kiểm tra lại MSSV hoặc liên hệ Ban Điều Hành nếu bạn đã đăng ký).</span>
         </div>
       `;
       elements.lookupResult.style.display = 'block';
@@ -2568,7 +2585,7 @@ function paintSlotAvailability() {
 
     const renderShiftList = (shifts, isCurrent, emptyText) => {
       if (!shifts || shifts.length === 0) {
-        return `<div style="padding: 1.25rem; text-align: center; color: var(--text-muted); font-size: 0.88rem; background: var(--bg-card); border-radius: var(--radius-sm); border: 1px dashed var(--border-color);">${emptyText || 'Không có ca trực nào trong kỳ này.'}</div>`;
+        return `<div class="sv-shift-empty">${emptyText || 'Không có ca trực nào trong kỳ này.'}</div>`;
       }
       return shifts.map((s, idx) => {
         const hasPartner = !!s.partnerName && s.partnerName !== 'Chưa có bạn trực cùng';
@@ -2592,11 +2609,11 @@ function paintSlotAvailability() {
             </div>
           </div>
 
-          <div style="display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap;">
+          <div class="shift-card-right">
             <div class="shift-card-partner">${partnerHtml}</div>
             ${isCurrent ? `
               <button type="button" class="btn btn-secondary btn-sm btn-swap-shift-trigger" onclick="window.studentOpenSwapForShift('${s.shiftId}', ${s.weekNum})" title="Đề xuất đổi hoặc nhờ trực thay ca này">
-                🔄 Đổi ca
+                ${svIcon('swap')}<span>Đổi ca</span>
               </button>
             ` : ''}
           </div>
@@ -2613,9 +2630,9 @@ function paintSlotAvailability() {
     );
 
     const swapsHtml = mySwaps.length > 0 ? `
-      <div style="margin-top: 1.5rem; padding-top: 1.25rem; border-top: 1px dashed var(--border-color);">
-        <h4 style="font-size: 0.9rem; font-weight: 700; margin-bottom: 0.75rem; color: var(--text-main); display: flex; align-items: center; gap: 0.4rem;">
-          <span>📜</span> Lịch sử đề xuất đổi ca của bạn (${mySwaps.length}):
+      <div class="sv-swap-history">
+        <h4 class="sv-swap-history-title">
+          <span aria-hidden="true">📜</span> Lịch sử đề xuất đổi ca của bạn (${mySwaps.length}):
         </h4>
         <div class="my-swap-history-list">
           ${mySwaps.map(req => {
@@ -2632,7 +2649,7 @@ function paintSlotAvailability() {
                 <div>
                   <strong>Tuần ${req.weekNum} - ${escapeHtml(req.shiftName || '')}</strong>: 
                   ${req.swapType === 'cover' ? 'Nhờ bạn' : 'Đổi với bạn'} <strong>${escapeHtml(req.targetStudentName || '')}</strong>
-                  <div style="font-size: 0.75rem; color: var(--text-muted); margin-top: 0.15rem;">
+                  <div class="my-swap-reason">
                     Lý do: "${escapeHtml(req.reason || '')}"
                   </div>
                 </div>
@@ -2659,7 +2676,7 @@ function paintSlotAvailability() {
             </div>
             <div class="personal-card-badge-box">
               <span class="personal-card-month-badge">📅 Tra Cứu Ca Trực Cá Nhân</span>
-              <span class="badge" style="background: rgba(255, 255, 255, 0.25); color: #ffffff; font-weight: 700;">
+              <span class="badge personal-card-id-badge">
                 Mã CTV: ${escapeHtml(student.studentId)}
               </span>
             </div>
@@ -2669,7 +2686,7 @@ function paintSlotAvailability() {
           <div class="personal-card-body">
             
             <!-- Hồ Sơ CTV (Chỉ hiển thị Họ tên & MSSV - KHÔNG có PII) -->
-            <div class="personal-profile-grid" style="grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));">
+            <div class="personal-profile-grid">
               <div>
                 <div class="profile-field-label">Họ và Tên</div>
                 <div class="profile-field-value">👤 ${escapeHtml(student.fullName || 'Cộng Tác Viên')}</div>
@@ -2681,27 +2698,27 @@ function paintSlotAvailability() {
             </div>
 
             <!-- Tab Chuyển Đổi Tháng Tra Cứu (Tháng đang áp dụng vs Tháng liền trước) -->
-            <div style="margin-top: 1.25rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.75rem; border-bottom: 1.5px solid var(--border-color); padding-bottom: 0.75rem;">
+            <div class="lookup-month-row">
               <div class="month-selector-tabs" id="lookup-month-tabs">
                 <button type="button" class="month-sel-btn active" id="btn-tab-lookup-current" onclick="window.studentToggleLookupMonth && window.studentToggleLookupMonth('current')">
-                  📅 ${escapeHtml(curLabel)} (${currentShifts.length} ca)
+                  ${svIcon('calendar')}<span>${escapeHtml(curLabel)} (${currentShifts.length} ca)</span>
                 </button>
                 <button type="button" class="month-sel-btn" id="btn-tab-lookup-prev" onclick="window.studentToggleLookupMonth && window.studentToggleLookupMonth('prev')">
-                  ⏮️ ${escapeHtml(prevLabel)} (${prevShifts.length} ca)
+                  ${svIcon('chev-left')}<span>${escapeHtml(prevLabel)} (${prevShifts.length} ca)</span>
                 </button>
               </div>
-              <div style="font-size: 0.84rem; color: var(--text-muted);" id="lookup-month-count-label">
+              <div class="lookup-month-count" id="lookup-month-count-label">
                 Đang xem: <strong>${escapeHtml(curLabel)}</strong> (${currentShifts.length} ca trực)
               </div>
             </div>
 
             <!-- Danh Sách Ca Trực Tháng Đang Áp Dụng -->
-            <div id="lookup-shifts-current" class="personal-shifts-list" style="margin-top: 1rem;">
+            <div id="lookup-shifts-current" class="personal-shifts-list">
               ${currentShiftsHtml}
             </div>
 
             <!-- Danh Sách Ca Trực Tháng Liền Trước (Ẩn mặc định) -->
-            <div id="lookup-shifts-prev" class="personal-shifts-list" style="display: none; margin-top: 1rem;">
+            <div id="lookup-shifts-prev" class="personal-shifts-list" style="display: none;">
               ${prevShiftsHtml}
             </div>
 
@@ -2714,13 +2731,13 @@ function paintSlotAvailability() {
             <!-- Nút Hành Động Trên Thẻ -->
             <div class="personal-card-actions">
               <button type="button" class="btn btn-secondary" onclick="window.studentPrintDutyCard()">
-                <span>🖨️ In Thẻ Cá Nhân</span>
+                ${svIcon('printer')}<span>In Thẻ Cá Nhân</span>
               </button>
               <button type="button" class="btn btn-secondary" onclick="window.studentCopyDutySchedule()">
-                <span>📋 Sao Chép Lịch (Zalo)</span>
+                ${svIcon('copy')}<span>Sao Chép Lịch (Zalo)</span>
               </button>
               <button type="button" class="btn btn-primary" onclick="window.studentOpenSwapModal()">
-                <span>🔄 Đề Xuất Đổi Ca / Nhờ Trực</span>
+                ${svIcon('swap')}<span>Đề Xuất Đổi Ca / Nhờ Trực</span>
               </button>
             </div>
 
@@ -2873,7 +2890,7 @@ function paintSlotAvailability() {
 
     if (!studentInfo && myShifts.length === 0) {
       if (elements.swapSenderStatusMsg) {
-        elements.swapSenderStatusMsg.innerHTML = `<span style="color: #ef4444; font-weight: 600;">⚠️ Không tìm thấy sinh viên hoặc ca trực nào với MSSV: <strong>${escapeHtml(mssv)}</strong>. Bạn vui lòng kiểm tra lại mã số.</span>`;
+        elements.swapSenderStatusMsg.innerHTML = `<span class="sv-swap-status-line sv-swap-status-line--error">${svIcon('alert')}<span>Không tìm thấy sinh viên hoặc ca trực nào với MSSV: <strong>${escapeHtml(mssv)}</strong>. Bạn vui lòng kiểm tra lại mã số.</span></span>`;
       }
       if (elements.swapSenderRoleBadge) elements.swapSenderRoleBadge.style.display = 'none';
       if (elements.selectMyShift) {
@@ -2892,14 +2909,14 @@ function paintSlotAvailability() {
 
     if (myShifts.length === 0) {
       if (elements.swapSenderStatusMsg) {
-        elements.swapSenderStatusMsg.innerHTML = `<span style="color: #b45309; font-weight: 600;">ℹ️ Chào <strong>${escapeHtml(currentLookupStudent.fullName)}</strong>! Bạn chưa được xếp ca trực nào trong lịch 4 tuần nên chưa thể đổi ca.</span>`;
+        elements.swapSenderStatusMsg.innerHTML = `<span class="sv-swap-status-line sv-swap-status-line--warn">${svIcon('info')}<span>Chào <strong>${escapeHtml(currentLookupStudent.fullName)}</strong>! Bạn chưa được xếp ca trực nào trong lịch 4 tuần nên chưa thể đổi ca.</span></span>`;
       }
       if (elements.selectMyShift) {
         elements.selectMyShift.innerHTML = `<option value="">-- Bạn chưa có ca trực nào để đổi --</option>`;
       }
     } else {
       if (elements.swapSenderStatusMsg) {
-        elements.swapSenderStatusMsg.innerHTML = `<span style="color: #047857; font-weight: 600;">✓ Chào <strong>${escapeHtml(currentLookupStudent.fullName)}</strong>! Đã tìm thấy <strong>${myShifts.length}</strong> ca trực sẵn sàng hoán đổi.</span>`;
+        elements.swapSenderStatusMsg.innerHTML = `<span class="sv-swap-status-line sv-swap-status-line--ok">${svIcon('check-circle')}<span>Chào <strong>${escapeHtml(currentLookupStudent.fullName)}</strong>! Đã tìm thấy <strong>${myShifts.length}</strong> ca trực sẵn sàng hoán đổi.</span></span>`;
       }
 
       if (elements.selectMyShift) {
@@ -2961,20 +2978,22 @@ function paintSlotAvailability() {
 
     elements.swapMyHistorySection.style.display = 'block';
     elements.swapMyHistoryList.innerHTML = myRequests.map(r => {
-      let statusBadge = '<span style="background: #fef3c7; color: #92400e; padding: 0.15rem 0.5rem; border-radius: var(--radius-full); font-size: 0.72rem; font-weight: 700;">⏳ Đang chờ BĐH duyệt</span>';
+      // Pill trạng thái dùng chung công thức 2.7e (.swap-status-pill): luôn có
+      // CHỮ bên cạnh icon, nên màu không phải kênh thông tin duy nhất.
+      let statusBadge = `<span class="swap-status-pill swap-status-pending">${svIcon('clock')}<span>Đang chờ BĐH duyệt</span></span>`;
       if (r.status === 'approved') {
-        statusBadge = '<span style="background: #d1fae5; color: #065f46; padding: 0.15rem 0.5rem; border-radius: var(--radius-full); font-size: 0.72rem; font-weight: 700;">✓ Đã phê duyệt</span>';
+        statusBadge = `<span class="swap-status-pill swap-status-approved">${svIcon('check')}<span>Đã phê duyệt</span></span>`;
       } else if (r.status === 'rejected') {
-        statusBadge = '<span style="background: #fee2e2; color: #991b1b; padding: 0.15rem 0.5rem; border-radius: var(--radius-full); font-size: 0.72rem; font-weight: 700;">✕ Đã từ chối</span>';
+        statusBadge = `<span class="swap-status-pill swap-status-rejected">${svIcon('x')}<span>Đã từ chối</span></span>`;
       }
 
       return `
-        <div style="background: var(--bg-card); border: 1px solid var(--border-color); border-radius: var(--radius-sm); padding: 0.65rem 0.85rem; font-size: 0.8rem; display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
-          <div>
-            <div style="font-weight: 700; color: var(--text-main);">
-              ${r.swapType === 'cover' ? '🤝 Nhờ trực hộ' : '🔄 Đổi ca'}: Tuần ${r.weekNum} (${escapeHtml(r.shiftName)})
+        <div class="sv-swap-history-item">
+          <div class="sv-swap-history-main">
+            <div class="sv-swap-history-shift">
+              ${r.swapType === 'cover' ? `${svIcon('users')}<span>Nhờ trực hộ</span>` : `${svIcon('swap')}<span>Đổi ca</span>`}: Tuần ${r.weekNum} (${escapeHtml(r.shiftName)})
             </div>
-            <div style="color: var(--text-muted); font-size: 0.75rem;">
+            <div class="sv-swap-history-meta">
               Người nhận: <strong>${escapeHtml(r.targetStudentName || r.targetStudentId)}</strong> | Lý do: ${escapeHtml(r.reason)}
             </div>
           </div>
@@ -3221,17 +3240,35 @@ window.dispatchEvent(new CustomEvent('ts:data-changed', { detail: { keys: [STORA
       <span>${escapeHtml(String(message))}</span>
     `;
 
+    // S6: nút đóng thật. Chèn TRƯỚC toastContainer.appendChild, vì
+    // regression_guard 8.1c chỉ đọc đoạn mã từ `function showToast(` tới dòng
+    // appendChild — và vì người đọc chậm hoặc người dùng trình đọc màn hình
+    // không nên bị ép chờ hết thời lượng mới dọn được thông báo.
+    // Nút được THÊM VÀO, không thay chữ của thông điệp: smoke.spec.js đọc
+    // textContent của #toast-container.
+    let hideTimer = null;
+    const dismiss = () => {
+      if (hideTimer) clearTimeout(hideTimer);
+      hideTimer = null;
+      toast.style.transition = 'opacity 0.3s ease, transform 0.3s ease';
+      toast.style.opacity = '0';
+      toast.style.transform = 'translateX(100%)';
+      setTimeout(() => toast.remove(), 300);
+    };
+    const closeBtn = document.createElement('button');
+    closeBtn.type = 'button';
+    closeBtn.className = 'btn btn-sm toast-close';
+    closeBtn.setAttribute('aria-label', 'Đóng thông báo');
+    closeBtn.textContent = '✕';
+    closeBtn.addEventListener('click', dismiss);
+    toast.appendChild(closeBtn);
+
     elements.toastContainer.appendChild(toast);
 
     // Tôn trọng tham số thời lượng thay vì luôn cứng 3.2 giây.
     const lifetime = Number(duration) > 0 ? Number(duration) : 3200;
 
-    setTimeout(() => {
-      toast.style.transition = 'opacity 0.3s ease, transform 0.3s ease';
-      toast.style.opacity = '0';
-      toast.style.transform = 'translateX(100%)';
-      setTimeout(() => toast.remove(), 300);
-    }, lifetime);
+    hideTimer = setTimeout(dismiss, lifetime);
   }
 
   // Quản lý Chế độ Sáng / Tối (Dark / Light Theme Switcher)
