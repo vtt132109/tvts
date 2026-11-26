@@ -300,6 +300,11 @@ function paintSlotAvailability() {
   let viewWeek = 1;
   let regConfig = null;
   let isRegOpen = true;
+  // Lịch tháng đã được Ban Điều Hành công bố hay chưa (regConfig.publishSchedule).
+  let isSchedulePublished = false;
+  // Đăng ký ca rảnh và lịch đã công bố LOẠI TRỪ NHAU: công bố lịch rồi là khoá
+  // chọn ca, chưa công bố thì mở đăng ký và ẩn lịch.
+  let canRegisterShifts = true;
   let detectedStudent = null;
   let currentLookupStudent = null;
   let currentLookupShifts = [];
@@ -893,6 +898,28 @@ function paintSlotAvailability() {
 
     isRegOpen = open;
 
+    // ------------------------------------------------------------------
+    // CÔNG BỐ LỊCH <-> ĐĂNG KÝ CA RẢNH LÀ HAI TRẠNG THÁI LOẠI TRỪ NHAU
+    //
+    // Trước đây cổng mở + đã công bố lịch thì BỘ ĐÔI cùng hiện: sinh viên vẫn
+    // sửa được ca rảnh sau khi lịch đã chốt, làm lệch bảng phân công đã dán.
+    // Nay công bố lịch là khoá chọn ca; muốn đổi thì dùng mục Đổi Ca.
+    // ------------------------------------------------------------------
+    isSchedulePublished = cfg.publishSchedule === true;
+    canRegisterShifts = open && !isSchedulePublished;
+
+    if (open && isSchedulePublished) {
+      const publishedMonth = getActiveMonth();
+      icon = '🔒';
+      title = 'Lịch Trực Đã Công Bố — Đăng Ký Ca Rảnh Đã Khoá';
+      desc = `Lịch <strong>${escapeHtml(formatMonthLabel(publishedMonth.month, publishedMonth.year))}</strong>`
+        + ' đã công bố nên phần chọn ca rảnh đã khoá. Bạn hãy tra cứu ca trực của mình bên dưới.'
+        + ' <strong>Cần đổi ca? Dùng mục Đổi ca.</strong>';
+      bannerClass = 'closed';
+      showCountdown = false;
+      countdownText = '';
+    }
+
     // Cập nhật giao diện Banner Trạng Thái
     if (elements.regStatusBanner) {
       elements.regStatusBanner.className = `reg-status-banner ${bannerClass}`;
@@ -910,9 +937,9 @@ function paintSlotAvailability() {
       }
     }
 
-    // Khóa hoặc Mở ma trận chọn ca rảnh
+    // Khóa hoặc Mở ma trận chọn ca rảnh (khoá cả khi lịch đã công bố)
     if (elements.shiftMatrixContainer) {
-      if (open) {
+      if (canRegisterShifts) {
         elements.shiftMatrixContainer.classList.remove('matrix-container-locked');
       } else {
         elements.shiftMatrixContainer.classList.add('matrix-container-locked');
@@ -920,13 +947,23 @@ function paintSlotAvailability() {
     }
 
     if (elements.matrixLockedNotice) {
-      elements.matrixLockedNotice.style.display = open ? 'none' : 'flex';
+      elements.matrixLockedNotice.style.display = canRegisterShifts ? 'none' : 'flex';
+      if (!canRegisterShifts) {
+        elements.matrixLockedNotice.innerHTML = isSchedulePublished
+          ? '<span>🔒 <strong>Lịch trực đã được công bố nên phần chọn ca rảnh đã khoá.</strong> Bạn hãy tra cứu ca trực của mình ở mục Tra Cứu bên dưới. Cần đổi ca? Dùng mục Đổi ca.</span>'
+          : '<span>🔒 <strong>Cổng đăng ký hiện đang đóng.</strong> Chức năng chọn ca trực đang tạm khóa. Bạn vẫn có thể nhập MSSV ở trên để xem lại các ca bạn đã chọn trước đó.</span>';
+      }
     }
 
     if (elements.matrixQuickToolbar) {
-      elements.matrixQuickToolbar.style.opacity = open ? '1' : '0.5';
-      elements.matrixQuickToolbar.style.pointerEvents = open ? 'auto' : 'none';
+      elements.matrixQuickToolbar.style.opacity = canRegisterShifts ? '1' : '0.5';
+      elements.matrixQuickToolbar.style.pointerEvents = canRegisterShifts ? 'auto' : 'none';
     }
+
+    // Vô hiệu hoá từng ô chọn ca để không sửa được bằng bàn phím khi đã khoá.
+    elements.matrixCheckboxes?.forEach(cb => {
+      cb.disabled = !canRegisterShifts;
+    });
 
     // Cập nhật nhãn nút Submit nếu cổng đóng
     updateSubmitButtonState();
@@ -938,12 +975,12 @@ function paintSlotAvailability() {
   /**
    * Điều chỉnh hiển thị các phân hệ trên Cổng Sinh Viên theo yêu cầu:
    * 1. Nếu cổng ĐÃ KHÓA: Khóa toàn bộ và ẩn form đăng ký, chỉ để lại ca trực tuần và tìm kiếm ca trực bằng MSSV.
-   * 2. Nếu cổng CÒN MỞ: Form đăng ký hiển thị, ẩn lịch trực đi (chỉ hiển thị khi Admin cho phép / công bố).
-   * 3. Chức năng Đổi ca trực: Luôn giữ nguyên ở mọi trạng thái.
+   * 2. Nếu cổng CÒN MỞ và CHƯA CÔNG BỐ LỊCH: Form đăng ký hiển thị, ẩn lịch trực đi.
+   * 3. Nếu cổng CÒN MỞ nhưng ĐÃ CÔNG BỐ LỊCH: Khoá chọn ca (ẩn form) và hiện lịch + tra cứu.
+   *    Hai trạng thái loại trừ nhau nên sinh viên không sửa được ca rảnh sau khi lịch đã chốt.
+   * 4. Chức năng Đổi ca trực: Luôn giữ nguyên ở mọi trạng thái.
    */
   function updatePortalViewVisibility() {
-    const isSchedulePublished = regConfig?.publishSchedule === true;
-
     if (!isRegOpen) {
       // 1. CỔNG ĐÃ KHÓA:
       // Khóa toàn bộ và ẩn form đăng ký
@@ -960,23 +997,25 @@ function paintSlotAvailability() {
       if (elements.schedulePendingNotice) {
         elements.schedulePendingNotice.style.display = 'none';
       }
+    } else if (isSchedulePublished) {
+      // 2. CỔNG MỞ NHƯNG LỊCH ĐÃ CÔNG BỐ -> KHOÁ ĐĂNG KÝ CA RẢNH:
+      // Ẩn form chọn ca, chỉ còn lịch trực + tra cứu MSSV (và Đổi ca bên dưới).
+      if (elements.sectionRegistration) {
+        elements.sectionRegistration.style.display = 'none';
+      }
+      if (elements.sectionTimetable) elements.sectionTimetable.style.display = 'block';
+      if (elements.sectionLookup) elements.sectionLookup.style.display = 'block';
+      if (elements.schedulePendingNotice) elements.schedulePendingNotice.style.display = 'none';
     } else {
-      // 2. CỔNG CÒN MỞ ĐĂNG KÝ:
-      // Form đăng ký hiển thị để sinh viên điền thông tin và chọn ca rảnh
+      // 3. CỔNG CÒN MỞ VÀ CHƯA CÔNG BỐ LỊCH:
+      // Form đăng ký hiển thị để sinh viên điền thông tin và chọn ca rảnh;
+      // lịch trực bị ẩn cho tới khi Ban Điều Hành công bố.
       if (elements.sectionRegistration) {
         elements.sectionRegistration.style.display = 'block';
       }
-
-      // Ẩn lịch trực đi, bao giờ bên admin cho hiển thị thì mới được hiển thị
-      if (isSchedulePublished) {
-        if (elements.sectionTimetable) elements.sectionTimetable.style.display = 'block';
-        if (elements.sectionLookup) elements.sectionLookup.style.display = 'block';
-        if (elements.schedulePendingNotice) elements.schedulePendingNotice.style.display = 'none';
-      } else {
-        if (elements.sectionTimetable) elements.sectionTimetable.style.display = 'none';
-        if (elements.sectionLookup) elements.sectionLookup.style.display = 'none';
-        if (elements.schedulePendingNotice) elements.schedulePendingNotice.style.display = 'block';
-      }
+      if (elements.sectionTimetable) elements.sectionTimetable.style.display = 'none';
+      if (elements.sectionLookup) elements.sectionLookup.style.display = 'none';
+      if (elements.schedulePendingNotice) elements.schedulePendingNotice.style.display = 'block';
     }
 
     // 3. ĐỔI CA TRỰC THÌ GIỮ NGUYÊN (luôn hiển thị)
@@ -988,11 +1027,13 @@ function paintSlotAvailability() {
   function updateSubmitButtonState() {
     if (!elements.btnSubmit) return;
 
-    if (!isRegOpen) {
+    if (!canRegisterShifts) {
       elements.btnSubmit.disabled = true;
       elements.btnSubmit.style.opacity = '0.6';
       elements.btnSubmit.style.cursor = 'not-allowed';
-      elements.btnSubmit.innerHTML = '<span>🔒 Cổng Đăng Ký Đang Đóng</span>';
+      elements.btnSubmit.innerHTML = isRegOpen && isSchedulePublished
+        ? '<span>🔒 Lịch Đã Công Bố — Đã Khoá Đăng Ký</span>'
+        : '<span>🔒 Cổng Đăng Ký Đang Đóng</span>';
     } else {
       elements.btnSubmit.disabled = false;
       elements.btnSubmit.style.opacity = '1';
@@ -1573,8 +1614,25 @@ function paintSlotAvailability() {
    * Tuyệt đối KHÔNG tự ý tạo mới sinh viên khi MSSV không có trong danh sách CTV!
    */
   function processStudentRegistration() {
+    // CHỐNG ĐUA: Admin có thể vừa công bố lịch (hoặc đóng cổng) trong lúc sinh
+    // viên để form mở sẵn hàng chục phút. Đọc lại cấu hình NGAY TRƯỚC KHI GỬI
+    // để không ghi ca rảnh lên lịch đã chốt — chặn ở cả tầng logic, không chỉ ở
+    // nút bấm bị disable.
+    evaluateRegistrationWindow();
+
     if (!isRegOpen) {
       showToast('Cổng đăng ký ca trực hiện đang đóng, không thể gửi thông tin!', 'warning');
+      return;
+    }
+
+    if (isSchedulePublished) {
+      const lockedMonth = getActiveMonth();
+      showToast(
+        `🔒 Lịch ${formatMonthLabel(lockedMonth.month, lockedMonth.year)} đã công bố — đăng ký ca rảnh đã khoá.`
+        + ' Cần đổi ca? Dùng mục Đổi ca.',
+        'warning',
+        7000
+      );
       return;
     }
 
@@ -1654,7 +1712,9 @@ function paintSlotAvailability() {
 
     handleMssvAutoDetect();
 
-    const isSchedulePublished = regConfig?.publishSchedule === true;
+    // Chỉ tự tra cứu khi phân hệ Tra Cứu đang hiển thị (cổng đóng hoặc lịch đã
+    // công bố). Nhánh "đã công bố" trên thực tế không tới được đây vì đăng ký
+    // đã bị khoá ở đầu hàm — giữ lại cho đúng điều kiện hiển thị.
     if (elements.inputLookupMssv && (!isRegOpen || isSchedulePublished)) {
       elements.inputLookupMssv.value = studentId;
       handleLookupMySchedule();

@@ -701,11 +701,14 @@
           <li class="needs-action-item" id="need-item-reg-deadline">
             <span class="needs-action-icon" aria-hidden="true">⏰</span>
             <div class="needs-action-body">
-              <p class="needs-action-q">3. Cổng đăng ký đóng lúc nào?</p>
+              <p class="needs-action-q">3. Cổng đăng ký đóng lúc nào? Đã công bố lịch chưa?</p>
               <p class="needs-action-where">
                 Xem khối <strong>⏰ Cấu Hình Thời Gian Mở Cổng Đăng Ký Ca Trực</strong>
                 ngay dưới đây: chọn <em>Mở theo khoảng thời gian</em> và đặt
                 <em>Hạn Chót Đóng Cổng</em> để SV tự biết mình có bao lâu để đăng ký.
+                Lưu ý: <strong>công bố lịch và đăng ký ca rảnh loại trừ nhau</strong> —
+                đã bấm <em>📢 Công Bố Lịch Cho SV</em> thì phần chọn ca rảnh của sinh viên
+                bị khoá (muốn mở lại thì bỏ công bố); SV cần đổi ca thì dùng mục Đổi Ca.
               </p>
               <p class="needs-action-count" id="need-reg-deadline-text" hidden></p>
             </div>
@@ -801,7 +804,8 @@
                 <span class="badge" id="admin-publish-status-tag" style="background: var(--danger-bg); color: var(--danger-text); border: 1px solid var(--danger); font-size: 0.75rem;">Đang Tạm Ẩn</span>
               </div>
               <div style="font-size: 0.8rem; color: var(--text-muted); margin-top: 0.25rem;">
-                Khi cổng đang mở đăng ký, mặc định lịch trực sẽ ẩn. Bật tùy chọn này để cho phép sinh viên xem lịch trực tuần và tra cứu MSSV ngay.
+                Khi cổng đang mở đăng ký, mặc định lịch trực sẽ ẩn. Bật tùy chọn này để cho phép sinh viên xem lịch trực tuần và tra cứu MSSV ngay —
+                đồng thời <strong>khoá phần chọn ca rảnh</strong> (hai việc này loại trừ nhau). Tắt lại là mở đăng ký và ẩn lịch.
               </div>
             </div>
             <label for="admin-reg-publish-schedule" style="display: inline-flex; align-items: center; gap: 0.6rem; cursor: pointer; user-select: none;">
