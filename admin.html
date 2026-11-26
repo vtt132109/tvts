@@ -482,9 +482,9 @@
             <h3 class="hero-cluster-label" id="hero-cluster-primary-label">
               <span class="hero-cluster-dot" aria-hidden="true"></span>Hành động chính
             </h3>
-            <div class="form-group" style="margin-bottom: 0.75rem; min-width: 0;">
+            <div class="form-group hero-field">
               <label class="form-label" for="admin-scheduling-mode">Chế độ xếp lịch của tháng</label>
-              <select class="form-input" id="admin-scheduling-mode" aria-describedby="scheduling-mode-hint" style="width: 100%; min-width: 0;">
+              <select class="form-input hero-field-select" id="admin-scheduling-mode" aria-describedby="scheduling-mode-hint">
                 <option value="balanced">1 Mới + 1 Cũ</option>
                 <option value="any-role">Không phân biệt Cũ/Mới</option>
                 <option value="new-first" hidden disabled>Bảo đảm mỗi người Mới 1 ca/tháng</option>
@@ -512,19 +512,19 @@
               bộ xếp ca chạy y hệt như khi chưa có tính năng này.
             -->
             <div class="form-group" id="admin-history-fairness-group">
-              <label class="form-label" for="admin-history-fairness">
-                <input type="checkbox" id="admin-history-fairness" checked aria-describedby="scheduling-mode-hint">
+              <label class="form-label admin-check-label" for="admin-history-fairness">
+                <input type="checkbox" id="admin-history-fairness" class="admin-checkbox" checked aria-describedby="scheduling-mode-hint">
                 Tính công bằng theo 3 tháng gần nhất
               </label>
             </div>
             <div class="action-group action-group--primary">
-              <button class="btn btn-primary btn-hero-primary" id="btn-admin-auto-schedule" style="font-weight: 700;">
+              <button class="btn btn-primary btn-hero-primary" id="btn-admin-auto-schedule">
                 <span>⚡ TỰ ĐỘNG PHÂN BỔ LỊCH</span>
               </button>
-              <button class="btn btn-success" id="btn-hero-sync-cloud" onclick="window.adminForceSyncCloud && window.adminForceSyncCloud()" style="font-weight: 700; background: #059669; color: #fff; border-color: #059669;" title="Lưu và đồng bộ toàn bộ dữ liệu lên Cloud Firebase ngay lập tức">
+              <button class="btn btn-success btn--tonal btn-cloud-save" id="btn-hero-sync-cloud" onclick="window.adminForceSyncCloud && window.adminForceSyncCloud()" title="Lưu và đồng bộ toàn bộ dữ liệu lên Cloud Firebase ngay lập tức">
                 <span>☁️ LƯU LÊN CLOUD</span>
               </button>
-              <button class="btn btn-secondary" id="btn-hero-import-form" onclick="window.adminOpenFormImport && window.adminOpenFormImport()" style="font-weight: 700; background: #f0fdf4; color: #166534; border-color: #bbf7d0;" title="Nhập file CSV phản hồi Google Form cho tháng đang mở">
+              <button class="btn btn-secondary btn--tonal btn-import-form" id="btn-hero-import-form" aria-haspopup="dialog" onclick="window.adminOpenFormImport && window.adminOpenFormImport()" title="Nhập file CSV phản hồi Google Form cho tháng đang mở">
                 <span>📥 NHẬP GOOGLE FORM</span>
               </button>
             </div>
@@ -547,18 +547,16 @@
             </div>
           </section>
 
-          <!-- NHÓM 3 · NGUY HIỂM -->
-          <section class="hero-cluster hero-cluster--danger" aria-labelledby="hero-cluster-danger-label">
-            <h3 class="hero-cluster-label" id="hero-cluster-danger-label">
-              <span class="hero-cluster-dot" aria-hidden="true"></span>Nguy hiểm · Xóa dữ liệu
-            </h3>
+          <!-- NHÓM 3 · NGUY HIỂM (D7: nằm sau <details>, mặc định đóng) -->
+          <details class="danger-zone hero-cluster hero-cluster--danger">
+            <summary id="hero-cluster-danger-label">Xóa dữ liệu…</summary>
             <div class="action-group">
               <button class="btn btn-danger-outline btn-sm" id="btn-clear-week" title="Xóa toàn bộ người đã xếp trong tuần đang xem để xếp lại; giữ nguyên các tuần khác và danh sách CTV"><span>🗑️ Xóa Tuần Này</span></button>
               <button class="btn btn-danger-outline btn-sm" id="btn-clear-schedule"><span>🗑️ Xóa Lịch</span></button>
               <button class="btn btn-danger-outline btn-sm" id="btn-clear-students"><span>👥 Xóa SV</span></button>
             </div>
             <p class="hero-cluster-hint hero-cluster-hint--danger">⚠️ Xóa không hoàn tác được. Chỉ bấm khi đã sao lưu lên Cloud và kết thúc nhập liệu.</p>
-          </section>
+          </details>
 
         </div>
       </section>
@@ -659,7 +657,7 @@
           <div class="admin-config-grid">
             <!-- Chế độ mở cổng -->
             <div>
-              <label class="form-label" style="font-weight: 700; margin-bottom: 0.5rem;">Chế Độ Mở Cổng Đăng Ký:</label>
+              <label class="form-label reg-config-grouplabel">Chế Độ Mở Cổng Đăng Ký:</label>
               <div class="mode-radio-group" role="radiogroup" aria-label="Chế độ mở cổng đăng ký">
                 <label class="mode-radio-card active" id="card-mode-open" for="admin-mode-open">
                   <input type="radio" id="admin-mode-open" name="adminRegMode" value="always_open" checked aria-label="Chế độ Mở tự do (Luôn mở)">
@@ -688,19 +686,19 @@
             <!-- Cài đặt thời gian mở - đóng -->
             <div id="time-window-inputs-container">
               <div class="datetime-field-group">
-                <label class="form-label" for="admin-reg-start" style="font-weight: 700;">
+                <label class="form-label reg-config-fieldlabel" for="admin-reg-start">
                   📅 Thời Gian Bắt Đầu Mở Cổng:
                 </label>
                 <input type="datetime-local" id="admin-reg-start" class="form-input" aria-label="Thời Gian Bắt Đầu Mở Cổng">
               </div>
 
-              <div class="datetime-field-group" style="margin-top: 0.85rem;">
-                <label class="form-label" for="admin-reg-end" style="font-weight: 700;">
+              <div class="datetime-field-group datetime-field-group--spaced">
+                <label class="form-label reg-config-fieldlabel" for="admin-reg-end">
                   ⌛ Hạn Chót Đóng Cổng:
                 </label>
                 <input type="datetime-local" id="admin-reg-end" class="form-input" aria-label="Hạn Chót Đóng Cổng">
                 <div class="datetime-presets">
-                  <span style="font-size: 0.73rem; color: var(--text-muted); align-self: center;">Nhanh:</span>
+                  <span class="datetime-presets-label">Nhanh:</span>
                   <button type="button" class="preset-chip" id="btn-preset-now">Bắt đầu từ bây giờ</button>
                   <button type="button" class="preset-chip" id="btn-preset-3days">+3 Ngày</button>
                   <button type="button" class="preset-chip" id="btn-preset-5days">+5 Ngày</button>
@@ -708,8 +706,8 @@
                 </div>
               </div>
 
-              <div class="datetime-field-group" style="margin-top: 0.85rem;">
-                <label class="form-label" for="admin-reg-closed-msg" style="font-weight: 700;">
+              <div class="datetime-field-group datetime-field-group--spaced">
+                <label class="form-label reg-config-fieldlabel" for="admin-reg-closed-msg">
                   📢 Thông Báo Hiển Thị Khi Đóng Cổng:
                 </label>
                 <input type="text" id="admin-reg-closed-msg" class="form-input" placeholder="Ví dụ: Cổng đăng ký tạm khóa để ban điều hành chốt danh sách…" aria-label="Thông Báo Hiển Thị Khi Đóng Cổng">
@@ -718,26 +716,26 @@
           </div>
 
           <!-- Tùy chọn Công bố / Hiển thị Lịch trực trên Cổng Sinh Viên -->
-          <div style="margin-top: 1.25rem; padding: 0.9rem 1.1rem; background: var(--bg-subtle); border-radius: var(--radius-sm); border: 1.5px dashed var(--border-color); display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.75rem;">
+          <div class="publish-switch-row">
             <div>
-              <div style="font-weight: 700; font-size: 0.92rem; color: var(--text-main); display: flex; align-items: center; gap: 0.5rem;">
+              <div class="publish-switch-title">
                 <span>📢 Hiển Thị Lịch Trực Trên Cổng Sinh Viên</span>
-                <span class="badge" id="admin-publish-status-tag" style="background: var(--danger-bg); color: var(--danger-text); border: 1px solid var(--danger); font-size: 0.75rem;">Đang Tạm Ẩn</span>
+                <span class="badge publish-status-tag" id="admin-publish-status-tag">Đang Tạm Ẩn</span>
               </div>
-              <div style="font-size: 0.8rem; color: var(--text-muted); margin-top: 0.25rem;">
+              <div class="publish-switch-desc">
                 Khi cổng đang mở đăng ký, mặc định lịch trực sẽ ẩn. Bật tùy chọn này để cho phép sinh viên xem lịch trực tuần và tra cứu MSSV ngay —
                 đồng thời <strong>khoá phần chọn ca rảnh</strong> (hai việc này loại trừ nhau). Tắt lại là mở đăng ký và ẩn lịch.
               </div>
             </div>
-            <label for="admin-reg-publish-schedule" style="display: inline-flex; align-items: center; gap: 0.6rem; cursor: pointer; user-select: none;">
-              <input type="checkbox" id="admin-reg-publish-schedule" name="adminPublishSchedule" style="width: 1.25rem; height: 1.25rem; cursor: pointer; accent-color: var(--primary);" aria-label="Hiển Thị Lịch Trực Trên Cổng Sinh Viên">
-              <span style="font-weight: 700; font-size: 0.86rem;" id="admin-reg-publish-label">Tạm ẩn lịch trực</span>
+            <label for="admin-reg-publish-schedule" class="publish-switch-label">
+              <input type="checkbox" id="admin-reg-publish-schedule" name="adminPublishSchedule" class="admin-checkbox" aria-label="Hiển Thị Lịch Trực Trên Cổng Sinh Viên">
+              <span class="publish-switch-text" id="admin-reg-publish-label">Tạm ẩn lịch trực</span>
             </label>
           </div>
 
-          <div style="margin-top: 1.25rem; display: flex; align-items: center; justify-content: flex-end; gap: 0.75rem; border-top: 1px solid var(--border-color); padding-top: 0.85rem;">
-            <span id="config-save-hint" style="font-size: 0.8rem; color: var(--text-muted); margin-right: auto;"></span>
-            <button type="submit" class="btn btn-primary" id="btn-save-reg-config" style="padding: 0.55rem 1.4rem;">
+          <div class="reg-config-foot">
+            <span id="config-save-hint" class="reg-config-savehint"></span>
+            <button type="submit" class="btn btn-primary" id="btn-save-reg-config">
               <span>💾 Lưu Cấu Hình Thời Gian Cổng</span>
             </button>
           </div>

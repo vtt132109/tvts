@@ -3,9 +3,9 @@
   "inlineStyleAttributes": {
     "_regex": "/style=\"/g",
     "max": {
-      "admin.html": 369,
+      "admin.html": 347,
       "index.html": 81,
-      "js/admin.js": 272,
+      "js/admin.js": 269,
       "js/student.js": 36
     }
   },
@@ -22,21 +22,21 @@
     "_file": "css/style.css",
     "_regex": "/\\[data-theme=\"dark\"\\]\\s+[^{\\s]/g",
     "_scope": "CHỈ đếm ngoài các khối @media print, và chỉ trên phần CSS đã bỏ comment. Selector [data-theme=\"dark\"] trong khối in không phải bản vá chế độ tối — nó là thứ GỠ chế độ tối khỏi tờ giấy (bước 1.2).",
-    "max": 63,
+    "max": 62,
     "_insidePrintAfterStep12": 27
   },
   "rawHexOutsideTokens": {
     "_file": "css/style.css",
     "_regex": "/#[0-9a-fA-F]{3,8}\\b/g",
     "_scope": "Mọi dòng NGOÀI hai khối token cấp cao nhất :root { ... } và [data-theme=\"dark\"] { ... }, ngoài các khối @media print (màu bản in là màu GIẤY và MỰC, cố ý không đi qua token theme — xem §3.6), và chỉ trên phần CSS đã bỏ comment.",
-    "max": 340,
+    "max": 325,
     "_insidePrintAtBaseline": 15,
     "_totalIncludingPrintAtBaseline": 575
   },
   "jsModalsMissingA11y": {
     "_scope": "Mỗi chỗ gán className chứa modal-overlay / modal-backdrop trong js/*.js mà trong 20 dòng kế tiếp KHÔNG có đủ bộ H4: setAttribute('role','dialog'), setAttribute('aria-modal','true'), setAttribute('tabindex','-1'), setAttribute('aria-labelledby'...).",
     "_expect": "Về 0 sau bước A11.",
-    "max": 3
+    "max": 2
   },
   "fontUrl": "https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap",
   "cacheToken": {

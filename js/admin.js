@@ -3572,17 +3572,24 @@ async function switchAdminMonth(targetMonth, targetYear, autoBackup = true) {
     const overlay = document.createElement('div');
     overlay.className = 'modal-overlay';
     overlay.id = 'danger-confirm-overlay';
+    // H4 (bước A4): bộ thuộc tính a11y phải nằm trên CHÍNH thẻ mang class
+    // modal-overlay — js/a11y_modal.js theo dõi thẻ đó và trình đọc màn hình
+    // cũng công bố hộp thoại theo thẻ đó. Trước đây bốn thuộc tính nằm ở
+    // .modal-box bên trong, nên vỏ ngoài không phải hộp thoại với ai cả.
+    overlay.setAttribute('role', 'dialog');
+    overlay.setAttribute('aria-modal', 'true');
+    overlay.setAttribute('tabindex', '-1');
+    overlay.setAttribute('aria-labelledby', 'danger-confirm-title');
     overlay.hidden = true;
     overlay.innerHTML = `
-      <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="danger-confirm-title">
+      <div class="modal-box">
         <div class="modal-header">
           <h3 class="modal-title" id="danger-confirm-title"></h3>
         </div>
         <div class="modal-body">
-          <p id="danger-confirm-msg" style="white-space: pre-line;"></p>
-          <ul id="danger-confirm-list" style="margin: .6rem 0 0; padding-left: 1.2rem;"></ul>
-          <label for="danger-confirm-input" id="danger-confirm-hint"
-                 style="display: block; margin: 1rem 0 .4rem; font-weight: 700;"></label>
+          <p id="danger-confirm-msg" class="danger-confirm-msg"></p>
+          <ul id="danger-confirm-list" class="danger-confirm-list"></ul>
+          <label for="danger-confirm-input" id="danger-confirm-hint" class="danger-confirm-hint"></label>
           <input type="text" id="danger-confirm-input" class="form-input"
                  autocomplete="off" autocapitalize="characters" spellcheck="false">
         </div>

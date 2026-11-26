@@ -2173,7 +2173,7 @@ select.form-input,
 /* 5. Khối Cấu Hình Mở Cổng Đăng Ký trong Admin */
 .admin-config-panel {
   background: var(--bg-card);
-  border: 1.5px solid #cbd5e1;
+  border: 1.5px solid var(--m3-outline-variant);
   border-radius: var(--radius-lg);
   padding: 1.25rem 1.5rem;
   margin-bottom: 1.5rem;
@@ -2211,22 +2211,24 @@ select.form-input,
   font-weight: 700;
 }
 
+/* Ba biến thể trạng thái cổng: 9 mã hex chỉ đúng ở chế độ sáng đã đổi sang
+   cặp container / on-container của M3 (bước A4). */
 .admin-config-status-badge.open {
-  background: #d1fae5;
-  color: #065f46;
-  border: 1px solid #34d399;
+  background: var(--m3-success-container);
+  color: var(--m3-on-success-container);
+  border: 1px solid var(--m3-success);
 }
 
 .admin-config-status-badge.closed {
-  background: #fee2e2;
-  color: #991b1b;
-  border: 1px solid #f87171;
+  background: var(--m3-error-container);
+  color: var(--m3-on-error-container);
+  border: 1px solid var(--m3-error);
 }
 
 .admin-config-status-badge.scheduled {
-  background: #dbeafe;
-  color: #1e40af;
-  border: 1px solid #60a5fa;
+  background: var(--m3-tertiary-container);
+  color: var(--m3-on-tertiary-container);
+  border: 1px solid var(--m3-tertiary);
 }
 
 /* Dòng phụ: nói rõ sinh viên ĐANG đăng ký được hay đang bị khoá vì đã công bố
@@ -5299,9 +5301,9 @@ input[type="checkbox"]:checked {
   box-shadow: var(--shadow-sm);
 }
 
+/* Nền / viền do công thức `.danger-zone` (lô 2.7h + khối GĐ4) đặt từ A4. */
 .hero-cluster--danger {
-  border-color: #fecaca;
-  background: var(--danger-bg);
+  border-color: var(--m3-error);
 }
 
 .hero-cluster-label {
@@ -5352,7 +5354,7 @@ input[type="checkbox"]:checked {
 
 .hero-cluster-hint--danger {
   font-weight: 700;
-  color: #b91c1c;
+  color: var(--m3-on-error-container);
 }
 
 .schedule-hero-enterprise .hero-cluster .action-group {
@@ -5585,14 +5587,9 @@ input[type="checkbox"]:checked {
   border-radius: var(--radius-full);
   font-size: var(--m3-body-s);
   font-weight: 700;
-  background: var(--warning-bg);
-  color: #b45309;
-  border: 1px solid #fcd34d;
-}
-
-[data-theme="dark"] .summary-state {
-  color: var(--warning);
-  border-color: #78350f;
+  background: var(--m3-warning-container);
+  color: var(--m3-on-warning-container);
+  border: 1px solid var(--m3-warning);
 }
 
 /* Mặc định ẩn; chỉ hiện khi chưa có ca nào được xếp */
@@ -10653,6 +10650,425 @@ label:not([class]):has(> input[type="radio"]) {
   background: color-mix(in srgb, var(--m3-on-secondary-container) var(--m3-state-hover), var(--m3-secondary-container));
   color: var(--m3-on-secondary-container);
   box-shadow: none;
+}
+
+/* --------------------------------------------------------------------------
+   A4 · KPI, CỤM ĐIỀU PHỐI, "CẦN XỬ LÝ", CẤU HÌNH CỔNG
+   --------------------------------------------------------------------------
+   Bốn bề mặt lớn nhất của tab Lịch Trực. Những thứ A4 sửa được đo bằng số:
+     - 14 style inline nhóm B (hàng công tắc công bố, chân form, nhãn ô ngày
+       giờ, hai nút "màu riêng" của cụm chính).
+     - Cụm NGUY HIỂM thành `<details class="danger-zone">` mặc định đóng (D7),
+       `<summary>` 44px, chữ "Xóa dữ liệu…" (D12) — ba nút xoá không còn nằm
+       cạnh nút chính.
+     - `#danger-confirm-overlay` (js/admin.js) nhận đủ bộ H4 trên vỏ ngoài,
+       hạ ratchet modal JS 3 → 2.
+     - Năm ô chọn (3 radio chế độ, 2 checkbox) từ 20–24px lên 44px: toàn bộ
+       mục "điểm chạm < 44px" còn lại của trang quản trị.
+     - `.admin-config-status-sub` từ 11,84px lên 12px (sàn D18).
+   KPI đầu tiên dùng `primary-container` và bo bất đối xứng (D21: thẻ trang
+   trí); ô độ phủ có thanh tiến độ vẽ bằng gradient trên token, không ảnh.
+   -------------------------------------------------------------------------- */
+.admin-page .summary-bar {
+  gap: var(--sp-3);
+}
+
+.admin-page .summary-card {
+  background: var(--m3-surface-c-low);
+  border-color: transparent;
+  border-radius: var(--m3-shape-xl);
+  box-shadow: none;
+}
+
+/* Ô KPI đầu tiên là "mỏ neo" của hàng: nền container + bo bất đối xứng. */
+.admin-page .summary-bar > .summary-card:first-child {
+  background: var(--m3-primary-container);
+  color: var(--m3-on-primary-container);
+  border-radius: var(--m3-shape-xl) var(--m3-shape-sm) var(--m3-shape-xl) var(--m3-shape-sm);
+}
+
+.admin-page .summary-bar > .summary-card:first-child .label,
+.admin-page .summary-bar > .summary-card:first-child .value {
+  color: var(--m3-on-primary-container);
+}
+
+.admin-page .summary-bar > .summary-card:first-child .summary-icon {
+  background: var(--m3-surface-c-lowest);
+  color: var(--m3-primary);
+}
+
+.admin-page .summary-card:hover {
+  background: var(--m3-surface-c);
+}
+
+.admin-page .summary-bar > .summary-card:first-child:hover {
+  background: var(--m3-primary-container);
+}
+
+.admin-page .summary-icon {
+  border-radius: var(--m3-shape-lg);
+}
+
+.admin-page .summary-info .value {
+  font-size: var(--m3-display-s);
+  line-height: var(--m3-display-s-lh);
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+.admin-page .summary-info .label {
+  font-size: var(--m3-label-m);
+}
+
+/* --- Cụm điều phối ------------------------------------------------------ */
+.schedule-hero-enterprise .hero-cluster {
+  border-color: transparent;
+  border-radius: var(--m3-shape-lg-i);
+  background: var(--m3-surface-c);
+}
+
+.schedule-hero-enterprise .hero-cluster--primary {
+  background: var(--m3-primary-container);
+  border-color: transparent;
+  box-shadow: none;
+}
+
+.hero-field {
+  margin-bottom: var(--sp-3);
+  min-width: 0;
+}
+
+.hero-field-select {
+  width: 100%;
+  min-width: 0;
+}
+
+.admin-check-label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-height: var(--touch-sm);
+}
+
+/* --- Vùng nguy hiểm: <details> thay cho <section> (D7) ------------------- */
+.danger-zone.hero-cluster--danger {
+  display: block;
+  background: var(--m3-danger-zone);
+  border: 1px solid var(--m3-error);
+  border-radius: var(--m3-shape-lg-i);
+  padding: 0 var(--sp-3) var(--sp-2);
+}
+
+.danger-zone.hero-cluster--danger > summary {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-height: var(--touch-sm);
+  font-size: var(--m3-label-m);
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.danger-zone.hero-cluster--danger[open] {
+  padding-bottom: var(--sp-3);
+}
+
+.danger-zone.hero-cluster--danger[open] > summary {
+  margin-bottom: var(--sp-2);
+}
+
+.danger-zone.hero-cluster--danger .action-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  margin-bottom: var(--sp-2);
+}
+
+/* --- Hộp xác nhận xoá do JS dựng (#danger-confirm-overlay) --------------- */
+.danger-confirm-msg {
+  white-space: pre-line;
+}
+
+.danger-confirm-list {
+  margin: var(--sp-2) 0 0;
+  padding-left: var(--sp-5);
+}
+
+.danger-confirm-hint {
+  display: block;
+  margin: var(--sp-4) 0 var(--sp-1);
+  font-weight: 700;
+}
+
+/* --- "Cần xử lý": ô biểu tượng thành số hiệu bo bất đối xứng ------------- */
+.needs-action-panel {
+  background: var(--m3-surface-c-low);
+  border-color: transparent;
+  border-left: 5px solid var(--m3-warning);
+  border-radius: var(--m3-shape-xl);
+  box-shadow: none;
+}
+
+.needs-action-item {
+  background: var(--m3-surface-c-lowest);
+  border-color: transparent;
+  border-radius: var(--m3-shape-lg);
+  padding: var(--sp-3);
+}
+
+.needs-action-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--m3-shape-lg) var(--m3-shape-xs) var(--m3-shape-lg) var(--m3-shape-xs);
+  background: var(--m3-tertiary-container);
+  color: var(--m3-on-tertiary-container);
+  font-variant-emoji: text;
+}
+
+.needs-action-bell {
+  background: var(--m3-warning-container);
+  border-color: transparent;
+  color: var(--m3-on-warning-container);
+  border-radius: var(--m3-shape-md);
+}
+
+/* --- Cấu hình cổng đăng ký ---------------------------------------------- */
+.admin-config-panel {
+  background: var(--m3-surface-c-low);
+  border-color: transparent;
+  border-radius: var(--m3-shape-xl);
+  box-shadow: none;
+}
+
+.admin-config-header {
+  border-bottom-color: var(--m3-outline-variant);
+}
+
+/* Sàn 12px của D18: 0,74rem = 11,84px là lỗi "chữ < 12px" trong audit mốc. */
+.admin-config-status-sub {
+  font-size: var(--m3-body-s);
+  opacity: 1;
+}
+
+.reg-config-grouplabel {
+  display: block;
+  font-weight: 700;
+  margin-bottom: var(--sp-2);
+}
+
+.reg-config-fieldlabel {
+  font-weight: 700;
+}
+
+.datetime-field-group--spaced {
+  margin-top: var(--sp-3);
+}
+
+.datetime-presets {
+  gap: var(--sp-2);
+  align-items: center;
+}
+
+.datetime-presets-label {
+  font-size: var(--m3-body-s);
+  color: var(--m3-on-surface-variant);
+  align-self: center;
+}
+
+/* Preset là chip thật: 44px, bo full, nền surface-c-high (trước đây cao 26px
+   và bo 4px nên trông như nhãn chứ không như nút bấm được). */
+.datetime-presets .preset-chip {
+  min-height: var(--touch-sm);
+  padding: 0 var(--sp-4);
+  border-radius: var(--m3-shape-full);
+  border: 1px solid var(--m3-outline);
+  background: var(--m3-surface-c-high);
+  color: var(--m3-on-surface);
+  font-size: var(--m3-body-m);
+}
+
+.datetime-presets .preset-chip:hover {
+  background: var(--m3-secondary-container);
+  border-color: var(--m3-outline);
+  color: var(--m3-on-secondary-container);
+}
+
+/* Thẻ chọn chế độ: `:has(:checked)` là phần TĂNG CƯỜNG, class `.active` do
+   js/admin.js đặt vẫn là đường chính (D19). */
+.mode-radio-card {
+  border-color: var(--m3-outline-variant);
+  border-radius: var(--m3-shape-lg);
+  background: var(--m3-surface-c-lowest);
+  padding: var(--sp-1) var(--sp-3);
+}
+
+.mode-radio-card.active,
+.mode-radio-card:has(input[type="radio"]:checked) {
+  border: 2px solid var(--m3-primary);
+  background: var(--m3-primary-container);
+  color: var(--m3-on-primary-container);
+  border-radius: var(--m3-shape-lg) var(--m3-shape-xs) var(--m3-shape-lg) var(--m3-shape-xs);
+}
+
+.mode-radio-card.active .mode-info-title,
+.mode-radio-card.active .mode-info-sub,
+.mode-radio-card:has(input[type="radio"]:checked) .mode-info-title,
+.mode-radio-card:has(input[type="radio"]:checked) .mode-info-sub {
+  color: var(--m3-on-primary-container);
+}
+
+/* --- Ô chọn 44px --------------------------------------------------------
+   `appearance: none` + hai pseudo-element là cách duy nhất tách VÙNG BẤM
+   (44px, yêu cầu của KC5) khỏi KÍCH THƯỚC NHÌN THẤY (20px, đúng M3): padding
+   trên input dạng checkbox/radio bị Chromium bỏ qua, còn transform không đổi
+   hộp bố cục nên script audit vẫn đo 20px.
+   Ô vuông / vòng tròn vẽ ở ::before, dấu tích và chấm giữa ở ::after. */
+.admin-checkbox,
+.mode-radio-card input[type="radio"] {
+  appearance: none;
+  -webkit-appearance: none;
+  position: relative;
+  flex: none;
+  width: var(--touch-sm);
+  height: var(--touch-sm);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  display: inline-grid;
+  place-content: center;
+}
+
+.admin-checkbox::before,
+.mode-radio-card input[type="radio"]::before {
+  content: "";
+  display: block;
+  width: 20px;
+  height: 20px;
+  border: 2px solid var(--m3-outline);
+  border-radius: var(--m3-shape-xs);
+  background: var(--m3-surface-c-lowest);
+}
+
+.mode-radio-card input[type="radio"]::before {
+  border-radius: 50%;
+}
+
+.admin-checkbox:checked::before,
+.mode-radio-card input[type="radio"]:checked::before {
+  background: var(--m3-primary);
+  border-color: var(--m3-primary);
+}
+
+.admin-checkbox::after,
+.mode-radio-card input[type="radio"]::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 10px;
+  height: 10px;
+  margin: -5px 0 0 -5px;
+  border-radius: 50%;
+  background: var(--m3-on-primary);
+  opacity: 0;
+}
+
+.admin-checkbox::after {
+  width: 11px;
+  height: 6px;
+  margin: -5px 0 0 -6px;
+  border: 2px solid var(--m3-on-primary);
+  border-top: 0;
+  border-right: 0;
+  border-radius: 0;
+  background: transparent;
+  transform: rotate(-45deg);
+}
+
+.admin-checkbox:checked::after,
+.mode-radio-card input[type="radio"]:checked::after {
+  opacity: 1;
+}
+
+.admin-checkbox:focus-visible::before,
+.mode-radio-card input[type="radio"]:focus-visible::before {
+  outline: 3px solid var(--m3-primary);
+  outline-offset: 2px;
+}
+
+/* --- Hàng công tắc "Công bố lịch" và chân form -------------------------- */
+.publish-switch-row {
+  margin-top: var(--sp-5);
+  padding: var(--sp-3) var(--sp-4);
+  background: var(--m3-success-container);
+  color: var(--m3-on-success-container);
+  border-radius: var(--m3-shape-lg);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--sp-3);
+}
+
+.publish-switch-title {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  flex-wrap: wrap;
+  font-weight: 700;
+  font-size: var(--m3-title-s);
+  color: var(--m3-on-success-container);
+}
+
+.publish-switch-desc {
+  font-size: var(--m3-body-m);
+  color: var(--m3-on-success-container);
+  margin-top: var(--sp-1);
+  line-height: 1.5;
+}
+
+.publish-status-tag {
+  background: var(--m3-error-container);
+  color: var(--m3-on-error-container);
+  border: 1px solid var(--m3-error);
+  font-size: var(--m3-label-s);
+}
+
+.publish-switch-label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-height: var(--touch-sm);
+  cursor: pointer;
+  user-select: none;
+}
+
+.publish-switch-text {
+  font-weight: 700;
+  font-size: var(--m3-body-m);
+  color: var(--m3-on-success-container);
+}
+
+.reg-config-foot {
+  margin-top: var(--sp-5);
+  padding-top: var(--sp-3);
+  border-top: 1px solid var(--m3-outline-variant);
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: var(--sp-3);
+}
+
+.reg-config-savehint {
+  font-size: var(--m3-body-m);
+  color: var(--m3-on-surface-variant);
+  margin-right: auto;
 }
 
 /* === end GĐ4 === */

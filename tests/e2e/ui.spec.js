@@ -456,3 +456,42 @@ test('admin 390px: app bar ba hàng, không dính, mọi nút header ≥ 44px', 
     await context.close();
   }
 });
+
+// ---------------------------------------------------------------------------
+// (g) BƯỚC A4 — VÙNG NGUY HIỂM VÀ HỘP XÁC NHẬN XOÁ
+// ---------------------------------------------------------------------------
+/**
+ * D7: ba nút xoá nằm sau `<details class="danger-zone">` đóng sẵn, nên không
+ * còn đứng cạnh nút chính "TỰ ĐỘNG PHÂN BỔ LỊCH".
+ * H4: `#danger-confirm-overlay` do js/admin.js dựng; trước A4 bộ thuộc tính
+ * a11y nằm ở `.modal-box` bên trong, nên vỏ ngoài — thứ mà js/a11y_modal.js
+ * theo dõi và trình đọc màn hình công bố — không phải hộp thoại với ai cả.
+ */
+test('admin: vùng nguy hiểm đóng sẵn, hộp xác nhận xoá đạt bộ H4', async ({ browser }) => {
+  const { context, page } = await openAdmin(browser, 1440);
+  try {
+    const zone = page.locator('details.danger-zone').first();
+    await expect(zone).toHaveCount(1);
+    expect(await zone.evaluate(el => el.open), 'D7: vùng nguy hiểm phải đóng sẵn').toBe(false);
+    await expect(page.locator('#btn-clear-schedule')).toBeHidden();
+
+    await zone.locator('summary').click();
+    await expect(page.locator('#btn-clear-schedule')).toBeVisible();
+    await page.locator('#btn-clear-schedule').click();
+
+    const overlay = page.locator('#danger-confirm-overlay');
+    await expect(overlay).toHaveAttribute('role', 'dialog');
+    await expect(overlay).toHaveAttribute('aria-modal', 'true');
+    await expect(overlay).toHaveAttribute('tabindex', '-1');
+    await expect(overlay).toHaveAttribute('aria-labelledby', 'danger-confirm-title');
+    await expect(page.locator('#danger-confirm-title')).toBeVisible();
+
+    // Esc đóng hộp thoại và KHÔNG xoá gì (nút xác nhận vẫn đang disabled).
+    await page.locator('#danger-confirm-input').focus();
+    await page.keyboard.press('Escape');
+    await expect(overlay).toBeHidden();
+    await expect(page.locator('#admin-timetable-grid')).toBeVisible();
+  } finally {
+    await context.close();
+  }
+});
