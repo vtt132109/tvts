@@ -9113,9 +9113,177 @@ label:not([class]):has(> input[type="radio"]) {
 
 
 /* === 04g TABLES (2.7g) === */
-/* Bảng desktop: hộp surface-c-lowest bo 28, thead surface-c-high,
-   số tabular. (Dạng thẻ khi hẹp để ở A7.)
-   Chưa có quy tắc nào: chờ lô 2.7g. */
+/* Bảng trên màn rộng theo công thức M3 (§3.4). Họ bảng được gom:
+     .data-table (#table-students, #table-events, #table-manage-swaps, báo cáo),
+     .user-mgmt-table (quản lý quyền, danh sách bản sao lưu web),
+     .import-preview-table (xem trước CSV), .payroll-table (chấm công).
+
+   NGUYÊN TẮC CỦA LÔ NÀY
+     • Hộp bảng: nền surface-c-lowest, bo --m3-shape-xl (28). Giữ hairline
+       outline-variant: hộp vẫn phải có ranh giới khi forced-colors và khi in
+       (bản in đặt outline-variant = #000, xem §3.6). KHÔNG đặt
+       overflow: hidden — ba hộp này vốn là vùng cuộn (overflow-x/-y: auto),
+       vùng cuộn đã tự bo tròn nội dung, còn overflow: hidden sẽ giết cuộn
+       ngang của #table-students (min-width 720/880px) và của bảng chấm công.
+     • thead: surface-c-high, nhãn --m3-label-m (12px, sàn D18) đậm in hoa,
+       chữ on-surface-variant. Đường phân cách vẽ BẰNG CẢ border-bottom VÀ
+       box-shadow inset: border-collapse: collapse bỏ viền của ô sticky trên
+       Chromium, box-shadow thì không bị bỏ.
+     • Hàng: phân cách outline-variant, hàng cuối không viền. Hover / focus /
+       chọn là LỚP TRẠNG THÁI color-mix() và luôn có một khai báo nền đặc
+       đứng TRƯỚC làm fallback (§3.1, D19). Lớp trạng thái đặt trên > td chứ
+       không chỉ trên tr, vì nền của td phủ lên nền của tr (và vì quy tắc cũ
+       .payroll-table tbody tr:hover td cũng tô ở mức td).
+     • Số: tabular-nums + lining-nums để các cột MSSV, số ca, tổng công
+       thẳng hàng theo chiều dọc.
+     • Dính tiêu đề CHỈ ở hộp vốn cuộn dọc (.table-container,
+       .payroll-table-container, .import-preview-table-wrapper). Hộp chỉ cuộn
+       ngang thì sticky không có tác dụng gì nên không thêm.
+
+   CHƯA LÀM Ở LÔ NÀY
+     • Dạng thẻ (display: block + td[data-label]) khi ≤ 1023,98px: để A7.
+     • Hình dạng nhãn vai trò trong bảng CTV: để A6 (lô 2.7e đã lo màu).
+     • Hai hộp bảng còn style inline border/border-radius/background
+       (admin.html:1735 .web-backup-table-wrapper, :1955
+       .payroll-table-container) vẫn bo 12px vì inline thắng quy tắc thường;
+       A7/A11 dọn inline thì chúng tự nhận bo 28 của khối này.
+     • Bản vá tối cũ [data-theme="dark"] .payroll-table th/td (:4211, :4217)
+       dùng !important + hex chàm nên vẫn thắng thead surface-c-high ở chế độ
+       tối. Xoá nó là việc của A11 (hoặc GĐ5), không phải của lô chỉ-thêm này.
+   -------------------------------------------------------------------------- */
+
+/* 1. Hộp bảng -------------------------------------------------------------- */
+.data-table-container,
+.table-container,
+.import-preview-table-wrapper,
+.web-backup-table-wrapper,
+.payroll-table-container {
+  background: var(--m3-surface-c-lowest);
+  border: 1px solid var(--m3-outline-variant);
+  border-radius: var(--m3-shape-xl);
+}
+
+/* 2. Thân bảng ------------------------------------------------------------- */
+.data-table,
+.user-mgmt-table,
+.import-preview-table,
+.payroll-table {
+  width: 100%;
+  /* Bảng phải co được về 0 trong thẻ bọc, nếu không min-content của bảng sẽ
+     kéo giãn cả thẻ và làm bảng tràn ra ngoài (smoke.spec.js:160-172). */
+  min-width: 0;
+  font-variant-numeric: tabular-nums lining-nums;
+  color: var(--m3-on-surface);
+}
+
+/* 3. Tiêu đề cột ----------------------------------------------------------- */
+/* KHÔNG đặt white-space: nowrap ở đây: bảng #table-manage-swaps và bảng
+   quyền truy cập nằm trong hộp thoại hẹp, nowrap đẩy cột THAO TÁC ra ngoài
+   vùng cuộn. #table-students đã tự có nowrap ở :5489 vì nó có hộp rộng. */
+.data-table thead th,
+.user-mgmt-table thead th,
+.import-preview-table thead th,
+.payroll-table thead th {
+  background: var(--m3-surface-c-high);
+  color: var(--m3-on-surface-variant);
+  font-size: var(--m3-label-m);
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  text-align: left;
+  border-bottom: 1px solid var(--m3-outline-variant);
+  box-shadow: inset 0 -1px 0 var(--m3-outline-variant);
+}
+
+/* Đệm chuẩn 12/16 chỉ cho họ .data-table. Ba họ còn lại giữ đệm cũ: bảng
+   chấm công và bảng xem trước CSV đã được bóp chiều cao có chủ ý để thấy
+   nhiều hàng cùng lúc (xem chú thích ở :3990 và :4027). */
+.data-table thead th {
+  padding: var(--sp-3) var(--sp-4);
+}
+
+.data-table tbody td {
+  padding: var(--sp-3) var(--sp-4);
+  vertical-align: middle;
+}
+
+/* 4. Đường phân cách hàng -------------------------------------------------- */
+.data-table tbody td,
+.user-mgmt-table tbody td,
+.import-preview-table tbody td,
+.payroll-table tbody td {
+  border-bottom: 1px solid var(--m3-outline-variant);
+}
+
+.data-table tbody tr:last-child > td,
+.user-mgmt-table tbody tr:last-child > td,
+.import-preview-table tbody tr:last-child > td,
+.payroll-table tbody tr:last-child > td {
+  border-bottom-color: transparent;
+}
+
+/* 5. Lớp trạng thái của hàng ----------------------------------------------- */
+.data-table tbody tr:hover,
+.user-mgmt-table tbody tr:hover,
+.import-preview-table tbody tr:hover,
+.payroll-table tbody tr:hover {
+  background: var(--m3-surface-c-low);
+  background: color-mix(in srgb, var(--m3-on-surface) var(--m3-state-hover), var(--m3-surface-c-lowest));
+}
+
+.data-table tbody tr:hover > td,
+.user-mgmt-table tbody tr:hover > td,
+.import-preview-table tbody tr:hover > td,
+.payroll-table tbody tr:hover > td {
+  background-color: var(--m3-surface-c-low);
+  background-color: color-mix(in srgb, var(--m3-on-surface) var(--m3-state-hover), var(--m3-surface-c-lowest));
+}
+
+/* Bàn phím: hàng có ô đang nhận focus cũng phải thấy được, không chỉ chuột. */
+.data-table tbody tr:focus-within > td,
+.user-mgmt-table tbody tr:focus-within > td,
+.import-preview-table tbody tr:focus-within > td,
+.payroll-table tbody tr:focus-within > td {
+  background-color: var(--m3-surface-c);
+  background-color: color-mix(in srgb, var(--m3-on-surface) var(--m3-state-focus), var(--m3-surface-c-lowest));
+}
+
+/* Hàng được chọn. Hook class .is-selected do JS đặt là khai báo CHÍNH (chưa
+   bảng nào dùng, A7 sẽ gắn khi làm chọn nhiều hàng); :has() chỉ TĂNG CƯỜNG
+   cho ô tích sẵn trong hàng, trình duyệt không hỗ trợ thì bỏ qua (D19). */
+.data-table tbody tr.is-selected > td,
+.user-mgmt-table tbody tr.is-selected > td,
+.import-preview-table tbody tr.is-selected > td,
+.payroll-table tbody tr.is-selected > td {
+  background-color: var(--m3-primary-container);
+  color: var(--m3-on-primary-container);
+}
+
+.data-table tbody tr:has(input[type="checkbox"]:checked) > td,
+.user-mgmt-table tbody tr:has(input[type="checkbox"]:checked) > td,
+.import-preview-table tbody tr:has(input[type="checkbox"]:checked) > td,
+.payroll-table tbody tr:has(input[type="checkbox"]:checked) > td {
+  background-color: var(--m3-primary-container);
+  color: var(--m3-on-primary-container);
+}
+
+/* Hàng đã chọn mà còn hover thì chồng thêm lớp on-primary-container 8%. */
+.data-table tbody tr.is-selected:hover > td,
+.user-mgmt-table tbody tr.is-selected:hover > td,
+.import-preview-table tbody tr.is-selected:hover > td,
+.payroll-table tbody tr.is-selected:hover > td {
+  background-color: var(--m3-primary-container);
+  background-color: color-mix(in srgb, var(--m3-on-primary-container) var(--m3-state-hover), var(--m3-primary-container));
+}
+
+/* 6. Dính tiêu đề ở hộp cuộn dọc ------------------------------------------- */
+.table-container > .data-table thead th,
+.payroll-table-container > .payroll-table thead th,
+.import-preview-table-wrapper > .import-preview-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: var(--z-content);
+}
 /* === end 04g === */
 
 
