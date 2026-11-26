@@ -2010,6 +2010,11 @@
       // `allMonths` là bản trùng y hệt của `allMonthSchedules` (cùng đọc một
       // khoá), nên chỉ công bố một bản để giảm một nửa dung lượng.
       allMonthSchedules: publicBranchData(readStorageJson(STORAGE_KEYS.ALL_MONTHS, {})),
+      // Bản cũ (trước H24) còn để lại hai khoá này trên Cloud: `allMonths` mang
+      // vai trò Cũ/Mới, `deviceId` là định danh thiết bị. PATCH chỉ chạm khoá được
+      // gửi, nên phải gửi null để lần đẩy đầu tiên xoá chúng khỏi nhánh công khai.
+      allMonths: null,
+      deviceId: null,
       activeMonth: normalizeActiveMonth(readStorageJson(STORAGE_KEYS.ACTIVE_MONTH, null)),
       availabilityMonth: normalizeAvailabilityMonthKey(
         readStorageJson(STORAGE_KEYS.AVAILABILITY_MONTH, null)

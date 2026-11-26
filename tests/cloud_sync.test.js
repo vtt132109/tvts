@@ -817,10 +817,13 @@ console.log('\n▶ [GROUP 9] Dữ Liệu Công Khai Cho Sinh Viên (Không PII):
 
   // 9.6b: nhánh công khai ai cũng đọc được -> không được chứa định danh thiết bị,
   // và không được gửi 2 bản trùng nhau của cùng một kho lịch tháng.
-  assert(!('deviceId' in payload) && !(payload.meta && 'deviceId' in payload.meta),
-    '9.6b: Nhánh công khai không được chứa deviceId');
-  assert(!('allMonths' in payload),
-    '9.6c: Không được gửi trùng allMonths (đã có allMonthSchedules)');
+  // Hai khoá phải có mặt với giá trị null: PATCH chỉ xoá khoá được gửi null,
+  // còn vắng mặt thì bản cũ (có vai trò / định danh thiết bị) nằm lại trên Cloud.
+  assert(('deviceId' in payload) && payload.deviceId === null
+    && !(payload.meta && 'deviceId' in payload.meta),
+    '9.6b: Nhánh công khai gửi deviceId = null để xoá bản cũ, không chứa định danh');
+  assert(('allMonths' in payload) && payload.allMonths === null,
+    '9.6c: Gửi allMonths = null để xoá bản trùng cũ (đã có allMonthSchedules)');
   assert('allMonthSchedules' in payload,
     '9.6d: Vẫn phải giữ allMonthSchedules để cổng sinh viên có lịch sử ca');
 }
