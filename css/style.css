@@ -7488,9 +7488,11 @@ input[type="checkbox"]:checked {
   background: var(--m3-surface-c-high);
 }
 
+/* Ô 24px, nhưng điểm chạm thật là CẢ hàng .ev-admin-toggle (>= 44px): hộp
+   kiểm nằm trong <label> nên bấm vào đâu trong hàng cũng bật/tắt được. */
 .ev-admin-check {
-  width: 20px;
-  height: 20px;
+  width: 24px;
+  height: 24px;
   flex: 0 0 auto;
   accent-color: var(--m3-primary);
   cursor: pointer;
@@ -7694,8 +7696,10 @@ input[type="checkbox"]:checked {
   color: var(--m3-on-surface-variant);
 }
 
+/* Ô MSSV chỉ cần đủ cho 8 chữ số — không kéo dài hết chiều ngang màn hình. */
 .ev-field {
   flex: 1 1 180px;
+  max-width: 320px;
   min-width: 0;
 }
 
