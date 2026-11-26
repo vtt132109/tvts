@@ -3,43 +3,43 @@
   "inlineStyleAttributes": {
     "_regex": "/style=\"/g",
     "max": {
-      "admin.html": 300,
+      "admin.html": 84,
       "index.html": 13,
-      "js/admin.js": 199,
+      "js/admin.js": 126,
       "js/student.js": 1
     },
-    "_log": "S5: index.html 45 -> 35 và js/student.js 36 -> 10. Bỏ style inline trình bày ở mục chờ lịch, tra cứu, lịch trực chung, bộ chọn tháng và toàn bộ template thẻ tra cứu cá nhân (nhóm B và C của §3.8). S6: index.html 35 -> 15 và js/student.js 10 -> 1 (hộp thoại đổi ca, lịch sử đổi ca, chân trang). Các style inline NHÓM A (hành vi, JS đọc/ghi display) được giữ nguyên: #student-schedule-pending-notice, #lookup-result, #lookup-shifts-prev, #modal-student-swap, #swap-sender-role-badge, #swap-my-history-section và các khối khác của index.html. A2–A8: admin.html 406 -> 300 và js/admin.js 272 -> 199 (gỡ khối <style> nội trang, style trình bày ở app bar, hero, KPI, lưới tháng, bảng CTV và tab Sự Kiện)."
+    "_log": "S5: index.html 45 -> 35 và js/student.js 36 -> 10. Bỏ style inline trình bày ở mục chờ lịch, tra cứu, lịch trực chung, bộ chọn tháng và toàn bộ template thẻ tra cứu cá nhân (nhóm B và C của §3.8). S6: index.html 35 -> 15 và js/student.js 10 -> 1 (hộp thoại đổi ca, lịch sử đổi ca, chân trang). Các style inline NHÓM A (hành vi, JS đọc/ghi display) được giữ nguyên: #student-schedule-pending-notice, #lookup-result, #lookup-shifts-prev, #modal-student-swap, #swap-sender-role-badge, #swap-my-history-section và các khối khác của index.html. A2–A8: admin.html 406 -> 300 và js/admin.js 272 -> 199 (gỡ khối <style> nội trang, style trình bày ở app bar, hero, KPI, lưới tháng, bảng CTV và tab Sự Kiện). A9–A11: admin.html 300 -> 131 và js/admin.js 199 -> 196 (13 bề rộng panel inline, bảng chấm công, nhập danh sách, bảng tính, đổi ca, cán bộ, sao lưu, đám mây, nhật ký). Gộp GĐ4+GĐ4b: đo lại admin.html 84 và js/admin.js 126."
   },
   "cssImportant": {
     "_file": "css/style.css",
     "_regex": "/!important/g",
     "_scope": "CHỈ đếm ngoài các khối @media print cấp cao nhất, và CHỈ trên phần CSS đã bỏ comment. §3.1 và §3.6 cho phép khối in dùng !important (nó phải thắng cả quy tắc gốc lẫn bản vá chế độ tối), nên nếu gộp chung thì mỗi lần vá bản in lại phải nới ratchet — đúng kiểu tụt lùi mà ratchet sinh ra để chặn. Bỏ comment vì một dòng chú thích viết \"KHÔNG dùng !important\" không phải là một khai báo.",
-    "max": 136,
+    "max": 98,
     "_insidePrintAtBaseline": 64,
-    "_log": "2.7h: 181 -> 180 khi xoá quy tắc hiệu ứng bentoModalIn (có dấu quan trọng) đặt trên .modal-box/.modal-content. Quy tắc đó chặn công thức modal M3 dùng dialogIn/sheetUp, mà §3.1 không cho thêm dấu quan trọng mới. Gộp GĐ3+GĐ3b+GĐ4: 180 -> 136 (đo thật).",
+    "_log": "2.7h: 181 -> 180 khi xoá quy tắc hiệu ứng bentoModalIn (có dấu quan trọng) đặt trên .modal-box/.modal-content. Quy tắc đó chặn công thức modal M3 dùng dialogIn/sheetUp, mà §3.1 không cho thêm dấu quan trọng mới. | A9: 177 -> 152 khi xoá .payroll-modal-dialog, .excel-modal-dialog và .excel-modal-overlay (+ .active). Ba khối đó chỉ lặp lại cỡ, bề mặt và bóng mà .modal-box / .modal-overlay đã đặt, nhưng kèm dấu quan trọng nên chặn cả thang cỡ sm/md/lg/xl lẫn hiệu ứng dialogIn/sheetUp của 2.7h. | A11: 152 -> 139 khi xoá sáu bản vá tối của bảng chấm công và quy tắc .payroll-stat-card.card-total-highlight; cả bảy đều chỉ cần thiết vì 4 thẻ KPI và hai hộp bảng còn đặt nền/viền ở style inline. | Gộp GĐ3+GĐ3b+GĐ4+GĐ4b: 180 -> 98 (đo thật trên cây đã gộp; bốn nhánh xoá bốn nhóm quy tắc khác nhau).",
     "_totalIncludingCommentsAtBaseline": 307
   },
   "darkThemePatches": {
     "_file": "css/style.css",
     "_regex": "/\\[data-theme=\"dark\"\\]\\s+[^{\\s]/g",
     "_scope": "CHỈ đếm ngoài các khối @media print, và chỉ trên phần CSS đã bỏ comment. Selector [data-theme=\"dark\"] trong khối in không phải bản vá chế độ tối — nó là thứ GỠ chế độ tối khỏi tờ giấy (bước 1.2).",
-    "max": 42,
+    "max": 36,
     "_insidePrintAfterStep12": 27,
-    "_log": "S5: 64 -> 50. Xoá 4 nhóm quy tắc CHỈ dùng ở cổng sinh viên, viết lại bằng token trong khối GĐ3b: lịch sử ca trực \"#12\" (9 bản vá), bộ chọn tháng (2), pill trạng thái đổi ca (3). Gộp GĐ3+GĐ3b: đo lại còn 44 (hai nhánh xoá hai nhóm bản vá khác nhau). Gộp thêm GĐ4 A1–A8: đo lại còn 42."
+    "_log": "S5: 64 -> 50. Xoá 4 nhóm quy tắc CHỈ dùng ở cổng sinh viên, viết lại bằng token trong khối GĐ3b: lịch sử ca trực \"#12\" (9 bản vá), bộ chọn tháng (2), pill trạng thái đổi ca (3). A11: xoá sáu bản vá tối của bảng chấm công. Gộp cả bốn nhánh: đo lại còn 36."
   },
   "rawHexOutsideTokens": {
     "_file": "css/style.css",
     "_regex": "/#[0-9a-fA-F]{3,8}\\b/g",
     "_scope": "Mọi dòng NGOÀI hai khối token cấp cao nhất :root { ... } và [data-theme=\"dark\"] { ... }, ngoài các khối @media print (màu bản in là màu GIẤY và MỰC, cố ý không đi qua token theme — xem §3.6), và chỉ trên phần CSS đã bỏ comment.",
-    "max": 243,
-    "_log": "S5: 356 -> 300. Bốn nhóm quy tắc sinh viên bị xoá đều viết hex cứng: lịch sử ca trực (14), bộ chọn tháng (7), pill đổi ca (18), đầu thẻ tra cứu cá nhân (gradient chàm + chữ trắng, 17). Gộp GĐ3+GĐ3b: đo lại còn 275. Gộp thêm GĐ4 A1–A8: đo lại còn 243.",
+    "max": 232,
+    "_log": "S5: 356 -> 300. Bốn nhóm quy tắc sinh viên bị xoá đều viết hex cứng: lịch sử ca trực (14), bộ chọn tháng (7), pill đổi ca (18), đầu thẻ tra cứu cá nhân (gradient chàm + chữ trắng, 17). A9–A11: xoá .payroll-modal-dialog, .excel-modal-* và các bản vá tối của bảng chấm công. Gộp cả bốn nhánh: đo lại còn 232.",
     "_insidePrintAtBaseline": 15,
     "_totalIncludingPrintAtBaseline": 575
   },
   "jsModalsMissingA11y": {
     "_scope": "Mỗi chỗ gán className chứa modal-overlay / modal-backdrop trong js/*.js mà trong 20 dòng kế tiếp KHÔNG có đủ bộ H4: setAttribute('role','dialog'), setAttribute('aria-modal','true'), setAttribute('tabindex','-1'), setAttribute('aria-labelledby'...).",
-    "_expect": "Về 0 sau bước A11.",
-    "max": 1
+    "_expect": "Đã về 0 ở bước A11 (#danger-confirm-overlay ở A4, #modal-monthly-payroll và #modal-event-form ở A8/A11). Từ đây mức này là ĐÁY: mọi hợp thoại mới do JS dựng phải đặt đủ bốn thuộc tính ngay trên thẻ mang class modal-overlay/modal-backdrop.",
+    "max": 0
   },
   "fontUrl": "https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap",
   "cacheToken": {

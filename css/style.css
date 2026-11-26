@@ -962,39 +962,11 @@ select.form-input,
   font-weight: normal;
 }
 
-/* 4 bảng ca rảnh theo tuần trong modal sửa sinh viên.
-   .matrix-table mặc định min-width 600px (dành cho lưới lịch cuộn ngang).
-   Nếu giữ nguyên trong modal, mỗi bảng tràn khỏi thẻ ~300px và bị thẻ bên
-   cạnh che mất cột T4–T6, đồng thời đẩy modal có thanh cuộn ngang. */
-#weekly-availability-editor {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.75rem;
-}
-
-#weekly-availability-editor > div {
-  min-width: 0;
-}
-
-#weekly-availability-editor .matrix-table {
-  min-width: 0;
-}
-
-#weekly-availability-editor .matrix-table th,
-#weekly-availability-editor .matrix-table td {
-  padding: 0.45rem 0.25rem;
-}
-
-#weekly-availability-editor .matrix-table th:first-child,
-#weekly-availability-editor .matrix-table td:first-child {
-  width: 3.2rem;
-}
-
-@media (max-width: 720px) {
-  #weekly-availability-editor {
-    grid-template-columns: 1fr;
-  }
-}
+/* 4 bảng ca rảnh theo tuần trong modal sửa sinh viên: lưới 2×2, cột "Ca" hẹp
+   và `min-width: 0` để .matrix-table (mặc định min-width 600px cho lưới lịch
+   cuộn ngang) không tràn khỏi thẻ. Toàn bộ chuyển xuống khối GĐ4b ở cuối file
+   cùng công thức thẻ tuần của bước A9 — một chỗ duy nhất, không còn hai khối
+   cùng nói về một hộp thoại. */
 
 /* Shift Slot Cell & Checkbox Button */
 .shift-slot {
@@ -2535,34 +2507,9 @@ select.form-input,
 /* ==========================================================================
    5. BẢNG TÍNH XUẤT EXCEL & SAO CHÉP GOOGLE SHEETS CHUẨN HCM-UTE
    ========================================================================== */
-.excel-modal-overlay {
-  /* PHẢI CAO HƠN .modal-overlay (--z-modal). Trước đây để 1050 < 1200 khiến
-     hộp thoại Excel mở từ trong modal khác bị chìm xuống SAU lớp che —
-     thấy nhưng không bấm được. */
-  z-index: var(--z-modal-nested) !important;
-  background: rgba(15, 23, 42, 0.75) !important;
-  backdrop-filter: blur(5px) !important;
-}
-
-.excel-modal-overlay.active {
-  display: flex !important;
-}
-
-.modal-box.excel-modal-dialog,
-.excel-modal-dialog {
-  width: 96vw !important;
-  max-width: 1300px !important;
-  max-height: 94vh !important;
-  border-radius: var(--radius-md) !important;
-  overflow: hidden !important;
-  display: flex !important;
-  flex-direction: column !important;
-  background: var(--bg-card) !important;
-  color: var(--text-main) !important;
-  border: 1px solid var(--border-color) !important;
-  box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5) !important;
-  pointer-events: auto !important;
-}
+/* `.excel-modal-overlay` (z-index chồng + nền) và `.excel-modal-dialog` (cỡ,
+   bề mặt, bóng) đã chuyển xuống khối GĐ4b ở cuối file, bỏ 17 dấu !important
+   vốn chỉ lặp lại những gì `.modal-overlay` / `.modal-box` đã đặt — bước A9. */
 
 .excel-controls-bar {
   background: var(--bg-card-hover);
@@ -3716,17 +3663,10 @@ select.form-input,
    ========================================================================== */
 
 /* Dialog & Containers */
-.payroll-modal-dialog {
-  max-width: 1100px !important;
-  width: 95vw !important;
-  max-height: 92vh !important;
-  display: flex !important;
-  flex-direction: column !important;
-  border-radius: var(--radius-lg) !important;
-  overflow: hidden !important;
-  box-shadow: var(--shadow-xl), 0 0 35px rgba(30, 27, 75, 0.3) !important;
-  animation: modalScaleUp 0.25s cubic-bezier(0.16, 1, 0.3, 1) !important;
-}
+/* `.payroll-modal-dialog` cũ đặt lại chín thuộc tính mà `.modal-box,
+   .modal-content` đã có (flex cột, max-height 92vh, overflow hidden, bo, bóng)
+   kèm !important, nên nó chặn cả thang cỡ lẫn hiệu ứng dialogIn/sheetUp của
+   2.7h. Xoá ở bước A9; bề rộng nay là class `.modal-size-xl`. */
 
 @keyframes modalScaleUp {
   from {
@@ -3787,10 +3727,9 @@ select.form-input,
   box-shadow: var(--shadow-md);
 }
 
-.payroll-stat-card.card-total-highlight {
-  background: linear-gradient(135deg, rgba(16, 185, 129, 0.12), rgba(5, 150, 105, 0.08)) !important;
-  border: 2px solid #10b981 !important;
-}
+/* `.payroll-stat-card.card-total-highlight`: gradient lục + viền #10b981 kèm
+   !important đã chuyển sang cặp success-container / on-success-container ở
+   khối GĐ4b (bước A11) — đúng một bề mặt tonal, đọc được ở cả hai theme. */
 
 /* Toolbar & Filters */
 .payroll-toolbar {
@@ -4036,34 +3975,13 @@ select.form-input,
 }
 
 /* Dark Mode Overrides */
-[data-theme="dark"] .payroll-modal-body {
-  background: #0b0f19 !important;
-}
-
-[data-theme="dark"] .payroll-stat-card {
-  background: #131b2e !important;
-  border-color: #243049 !important;
-}
-
-[data-theme="dark"] .payroll-stat-card.card-total-highlight {
-  background: linear-gradient(135deg, rgba(16, 185, 129, 0.18), rgba(5, 150, 105, 0.25)) !important;
-  border-color: #10b981 !important;
-}
-
-[data-theme="dark"] .payroll-toolbar {
-  background: #131b2e !important;
-  border-color: #243049 !important;
-}
-
-[data-theme="dark"] .payroll-table th {
-  background: #172138 !important;
-  border-bottom-color: #27354f !important;
-  color: #f1f5f9 !important;
-}
-
-[data-theme="dark"] .payroll-table td {
-  border-bottom-color: #243049 !important;
-}
+/* Sáu bản vá tối của bảng chấm công ([data-theme="dark"] .payroll-modal-body,
+   .payroll-stat-card, .card-total-highlight, .payroll-toolbar,
+   .payroll-table th, .payroll-table td) đã bị XOÁ ở bước A11: chúng là 13 mã
+   hex chàm/xám viết cứng kèm !important, đè cả bề mặt M3 lẫn thead
+   surface-c-high của lô 2.7g. Sau khi style inline của 4 thẻ KPI và hai hộp
+   bảng được dọn, cả khối đọc hoàn toàn từ token nên §3.5 yêu cầu xoá bản vá,
+   không sửa nó. */
 
 [data-theme="dark"] .badge-office-shifts {
   background: #1e1b4b !important;
@@ -7943,7 +7861,6 @@ input[type="radio"],
 .slot-checkbox-label input[type="checkbox"],
 .matrix-cell input[type="checkbox"],
 .mode-radio-card input[type="radio"],
-.admin-slot-cb,
 .cb-student-row,
 .event-student-cb {
   width: 24px;
@@ -8002,13 +7919,11 @@ label:not([class]):has(> input[type="radio"]) {
    CHƯA LÀM Ở LÔ NÀY
      • Dạng thẻ (display: block + td[data-label]) khi ≤ 1023,98px: để A7.
      • Hình dạng nhãn vai trò trong bảng CTV: để A6 (lô 2.7e đã lo màu).
-     • Hai hộp bảng còn style inline border/border-radius/background
-       (admin.html:1735 .web-backup-table-wrapper, :1955
-       .payroll-table-container) vẫn bo 12px vì inline thắng quy tắc thường;
-       A7/A11 dọn inline thì chúng tự nhận bo 28 của khối này.
-     • Bản vá tối cũ [data-theme="dark"] .payroll-table th/td (:4211, :4217)
-       dùng !important + hex chàm nên vẫn thắng thead surface-c-high ở chế độ
-       tối. Xoá nó là việc của A11 (hoặc GĐ5), không phải của lô chỉ-thêm này.
+     • ĐÃ XONG Ở A11: hai hộp bảng (.web-backup-table-wrapper,
+       .payroll-table-container) hết style inline border/radius/background nên
+       nhận đúng bo 28 của khối này; sáu bản vá tối của bảng chấm công
+       ([data-theme="dark"] .payroll-table th/td và bốn cái còn lại) đã bị xoá
+       nên thead lấy đúng surface-c-high ở chế độ tối.
    -------------------------------------------------------------------------- */
 
 /* 1. Hộp bảng -------------------------------------------------------------- */
@@ -8159,20 +8074,24 @@ label:not([class]):has(> input[type="radio"]) {
    gom chúng vào một selector để không bao giờ lệch nhau. Nền là đúng một token
    --m3-scrim (sáng rgba(29,27,32,.52) / tối rgba(0,0,0,.66)) thay cho hai mã
    rgba viết cứng.
-   `backdrop-filter: blur(6px)` của bản cũ ĐƯỢC GIỮ, dù bản dựng M3 chỉ có lớp
-   scrim phẳng. Lý do đo được: bỏ nó đi thì Chromium vẽ sai cả cây vỏ che trong
-   ảnh `fullPage` của scripts/ui_capture.js — panel mờ đi, nội dung trang xuyên
-   qua, lớp scrim gần như biến mất (thử lại 2 lần; `will-change` và
-   `translateZ(0)` chỉ đỡ một phần). Trên màn hình thật thì cả hai cách đều
-   đúng, nhưng mọi ảnh duyệt [ẢNH] của modal từ đây tới A12 sẽ không đọc được.
-   Bỏ blur là việc của A9–A11, khi style inline của từng hộp thoại được dọn và
-   có thể đo lại bằng ảnh chụp vùng nhìn.
+   `backdrop-filter: blur(6px)` ĐƯỢC GIỮ, dù bản dựng M3 chỉ có lớp scrim
+   phẳng. Bước A9 đã thử bỏ lần thứ hai, sau khi 13 panel hết `width: 9xvw` ở
+   style inline, và kết quả vẫn y như ở 2.7h: trong ảnh `fullPage` của
+   scripts/ui_capture.js cả vỏ che lẫn panel hoá trong suốt, nội dung trang
+   xuyên qua, không đọc được hộp thoại nào. Đã thử thêm hai cách tạo lớp
+   compositing mà không làm mờ — `will-change: opacity` và
+   `backdrop-filter: blur(0px)` — cả hai đều KHÔNG sửa được (chụp lại và soi
+   `admin-04-student-form-modal-desktop.png` sau mỗi lần). Chỉ bán kính blur
+   khác 0 mới ép Chromium tách lớp đúng.
+   Trên màn hình thật và trong ảnh chụp VÙNG NHÌN (viewport) thì cả hai cách
+   đều đúng; A9–A11 duyệt hộp thoại bằng ảnh vùng nhìn ở 390 và 1440, sáng và
+   tối, nên blur ở đây không che mất gì. ĐỪNG thử bỏ lần thứ ba mà không đổi
+   cách chụp của ui_capture.js trước.
    KHÔNG đụng `display` ở đây: H5 và js/a11y_modal.js:153-155 đọc
    `style.display`, còn `.modal-overlay.active` (display:flex + fadeIn) để
-   nguyên. Đệm giữ đúng 16px như trước (--sp-4): nới rộng hơn sẽ bóp năm hộp
-   thoại còn `width: 9xvw` ở style inline trong dải 600–768px.
-   `.excel-modal-overlay` tự đặt nền và blur bằng !important nên không bị lô
-   này đổi — bảng tính Excel giữ nguyên vẻ cho tới A11.
+   nguyên. Đệm giữ đúng 16px như trước (--sp-4).
+   `.excel-modal-overlay` tự đặt nền bằng !important nên không bị lô này đổi;
+   bước A9 đã gỡ các dấu !important đó và cho nó dùng chung --m3-scrim.
    -------------------------------------------------------------------------- */
 .modal-overlay,
 .modal-backdrop {
@@ -8188,9 +8107,9 @@ label:not([class]):has(> input[type="radio"]) {
    thước (border-box vẫn tính 1px, không nhảy bố cục) mà không còn vẽ đường kẻ
    — M3 phân lớp bằng màu bề mặt. Ranh giới cho chế độ tương phản cao nằm ở
    khối forced-colors cuối lô.
-   Bề rộng mặc định 640px (md của §3.4). Bề rộng riêng của từng hộp thoại hiện
-   còn ở style inline (620/680/780/820/900/980/1000/1100 — nhóm B của §3.8,
-   dọn ở A9–A11) và vẫn thắng dòng dưới đây đúng như trước.
+   Bề rộng mặc định 640px (md của §3.4). Bề rộng riêng của từng hộp thoại đã
+   chuyển sang class `.modal-size-sm/-lg/-xl` ở khối GĐ4b (bước A9); không còn
+   panel nào đặt bề rộng ở style inline.
 
    Hiệu ứng vào: `dialogIn` (mờ dần + nhô lên) với spring nhanh của §7.1. Viết
    dạng longhand và ghi thẳng 300ms cubic-bezier(.3,1.3,.5,1) — đúng giá trị
@@ -8276,9 +8195,8 @@ label:not([class]):has(> input[type="radio"]) {
    thoại không nằm dưới vạch đó.
    KHÔNG dùng `100vw` (H18 / smoke.spec.js:415: `#modal-month-snapshot
    .modal-content` phải nằm trong 0..390 — `100vw` tính cả thanh cuộn dọc nên
-   sẽ tràn sang phải). Vỏ vẫn canh giữa theo trục ngang: năm hộp thoại còn
-   `width: 9xvw` ở style inline tạm thời hẹp hơn mép màn hình một chút, canh
-   giữa thì chúng cân, canh `stretch` thì chúng lệch hẳn sang trái.
+   sẽ tràn sang phải). Vỏ vẫn canh giữa theo trục ngang; từ A9 mọi panel đều
+   `width: 100%` nên canh giữa và canh `stretch` cho cùng một kết quả.
    -------------------------------------------------------------------------- */
 @media (max-width: 599.98px) {
   .modal-overlay,
@@ -11801,6 +11719,1440 @@ label:not([class]):has(> input[type="radio"]) {
    KHỐI IN CUỐI FILE (§3.2), không đặt trong khối thành phần này. */
 
 /* === end GĐ3b === */
+
+
+/* === GĐ4b ADMIN MODALS (A9–A11) === */
+/* ==========================================================================
+   06b  ADMIN · HỘP THOẠI — BƯỚC A9–A11 của tasks/ui-redesign-plan.md
+   --------------------------------------------------------------------------
+   Khối này đứng NGAY TRƯỚC khối "GĐ4 ADMIN (A1–A12)" vì hai phiên làm song
+   song: phiên kia nối thêm BÊN TRONG khối GĐ4 (A5–A8), phiên này chỉ ghi vào
+   đây. Hai vùng không giao nhau nên gộp nhánh không sinh xung đột.
+
+   Thứ tự nguồn là công cụ chính của khối: nó nằm SAU cả lô 2.7 (04a–04h) lẫn
+   mọi quy tắc cũ ở phần 2–5, nên một selector (0,1,0) ở đây đã thắng một
+   selector (0,1,0) ở trên mà không cần !important — §3.1.
+   ========================================================================== */
+
+/* --------------------------------------------------------------------------
+   A9.1  CỠ PANEL BẰNG CLASS, THAY CHO style="max-width/width: 9xvw"
+   --------------------------------------------------------------------------
+   §3.4 cho hộp thoại thang sm 480 / md 640 / lg 880 / xl 1080. Lô 2.7h đã đặt
+   md (640px) làm mặc định trên `.modal-box, .modal-content`, nên ở đây chỉ cần
+   ba class lệch khỏi mặc định; hộp thoại cỡ md KHÔNG mang class nào.
+
+   Trước bước này, 11 trong 13 panel của admin.html mang bề rộng riêng ở style
+   inline (580/620/680/780/820/900/980/1000/1100 cộng `width: 9xvw`). Inline
+   thắng mọi quy tắc, nên:
+     - `max-width: 640px` của 2.7h chưa bao giờ có hiệu lực;
+     - QUAN TRỌNG HƠN: `width: 100%` của bottom sheet (≤599,98px) cũng bị
+       `width: 95vw` đè, nên trên điện thoại hộp thoại vẫn là một thẻ nổi có
+       khe hai bên chứ không phải sheet dính đáy. Ảnh chụp 390px trước A9 cho
+       thấy đúng khe đó ở cả 13 hộp thoại.
+   Chuyển sang class thì cả hai quy tắc của 2.7h sống lại cùng lúc.
+
+   Không định nghĩa `.modal-size-md`: md là mặc định, thêm một class rỗng nghĩa
+   chỉ mời người sau gắn nhầm.
+   -------------------------------------------------------------------------- */
+.modal-size-sm {
+  max-width: 480px;
+}
+
+.modal-size-lg {
+  max-width: 880px;
+}
+
+.modal-size-xl {
+  max-width: 1080px;
+}
+
+/* --------------------------------------------------------------------------
+   A9.2  HAI HỘP THOẠI TỪNG TỰ ĐẶT KÍCH THƯỚC BẰNG !important
+   --------------------------------------------------------------------------
+   `.payroll-modal-dialog` (dòng ~3846 cũ) và `.excel-modal-dialog` (~2558 cũ)
+   lặp lại y nguyên những gì `.modal-box, .modal-content` đã có — display:flex,
+   flex-direction, max-height, overflow:hidden, bo góc, bóng — nhưng kèm
+   !important, nên chúng chặn luôn cả thang cỡ ở trên lẫn hiệu ứng dialogIn /
+   sheetUp của 2.7h. Hai khối đó bị XOÁ (22 dấu !important), phần còn thật sự
+   riêng viết lại ở đây ở độ ưu tiên thường.
+
+   Bảng tính Excel giữ 1300px: nó là bản mô phỏng Google Sheets 9 cột, hẹp hơn
+   thì mất cột. Đây là ngoại lệ duy nhất ngoài thang §3.4, ghi rõ để người sau
+   không "sửa" nó về xl.
+   -------------------------------------------------------------------------- */
+.excel-modal-dialog {
+  max-width: 1300px;
+}
+
+/* Vỏ che của bảng tính phải nằm TRÊN hộp thoại mở ra nó (mở từ trong
+   #modal-month-payroll). Trước đây là `z-index: var(--z-modal-nested)
+   !important` + một mã rgba viết cứng; cả hai đều thừa — selector này đứng
+   sau `.modal-overlay` nên cùng độ ưu tiên (0,1,0) là đã thắng, còn nền thì
+   lấy đúng --m3-scrim như mọi vỏ che khác (2.7h).
+   `.excel-modal-overlay.active { display: flex !important }` cũ cũng bị xoá:
+   `.modal-overlay.active` đã có đúng khai báo đó, cùng độ ưu tiên (0,2,0) và
+   cũng !important, nên bản sao chỉ là một dấu !important thừa. */
+.excel-modal-overlay {
+  z-index: var(--z-modal-nested);
+  background: var(--m3-scrim);
+}
+
+/* --------------------------------------------------------------------------
+   A9.3  ĐẦU HỘP THOẠI: PHỤ ĐỀ VÀ HÀNG THÔNG TIN
+   --------------------------------------------------------------------------
+   Bốn hộp thoại lô 1 đặt một dòng phụ đề dưới `.modal-title` bằng
+   style="font-size: 0.8rem; color: var(--text-muted)". Gom về một class.
+   -------------------------------------------------------------------------- */
+.modal-subtitle {
+  font-size: var(--m3-body-s);
+  color: var(--m3-on-surface-variant);
+  margin: var(--sp-1) 0 0;
+  line-height: 1.45;
+}
+
+.modal-meta-row {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  flex-wrap: wrap;
+  margin-bottom: var(--sp-4);
+  font-size: var(--m3-body-s);
+  color: var(--m3-on-surface-variant);
+}
+
+/* Chân hộp thoại nằm BÊN TRONG <form> (#student-form-modal) nên không được
+   ăn đệm ngang của `.modal-footer` — thân hộp thoại đã đệm rồi. */
+.modal-footer--inline {
+  padding: var(--sp-4) 0 0;
+  background: transparent;
+  border: 0;
+}
+
+/* --------------------------------------------------------------------------
+   A9.4  LƯỚI HAI CỘT TRONG BIỂU MẪU HỘP THOẠI
+   --------------------------------------------------------------------------
+   Thay năm chỗ style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem"
+   (#student-form-modal, #user-mgmt-modal, #modal-cloud-sync). Một cột khi hẹp:
+   mốc 600 của §3.7 là mốc bottom sheet, nhưng hai ô nhập 48px cạnh nhau đã
+   chật từ ~680px nên dùng 767,98.
+   -------------------------------------------------------------------------- */
+.modal-form-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--sp-4);
+}
+
+@media (max-width: 767.98px) {
+  .modal-form-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   A9.5  #student-form-modal — LƯỚI 2×2 THẺ TUẦN, VÙNG CHẠM 44px
+   --------------------------------------------------------------------------
+   `buildWeeklyAvailabilityEditor()` (js/admin.js) dựng 4 thẻ tuần, mỗi thẻ một
+   bảng 6 cột `Ca,T2,T3,T4,T5,T6` (H18 khoá đúng chuỗi đó, smoke.spec.js:160).
+   Trước A9 bốn thẻ xếp dọc thành một cột rất dài; nay 2×2 trên máy tính,
+   1 cột từ 767,98 xuống.
+
+   ĐIỂM CHẠM: `.admin-slot-cb` là ô đánh dấu thật, 13×13px mặc định của trình
+   duyệt — scripts/ui_audit.js:326 đo đúng getBoundingClientRect() của CHÍNH
+   phần tử control, nên bọc nó trong một <label> to không làm nó hết bị đếm.
+   Vì vậy ô đánh dấu tự nó trở thành một ô 44px: `appearance: none` rồi vẽ lại
+   như ô ma trận ca của §3.4 (nền surface-c-lowest, chọn → nền primary). Dấu
+   kiểm là `::after` chứ không phải ảnh nền, để không thêm mã màu trần nào.
+   Selector PHẢI là `.week-slot-table .admin-slot-cb` (0,2,0), không phải
+   `.admin-slot-cb` (0,1,0): lô 2.7f đặt `input[type="checkbox"] { width: 24px;
+   height: 24px }` và bộ chọn thuộc tính đó là (0,1,1), tức CAO hơn một class.
+   Lần đầu viết đúng một class, ô vẫn ra 24px và bo 12px nên trông như hình
+   tròn — ảnh chụp 390px bắt được.
+
+   Bề ngang: 5 cột ngày × 44px = 220px, cộng cột "Ca" ~52px = 272px, vẫn nằm
+   trong 326px lòng sheet ở 390px — H18 (#student-form-modal .modal-body không
+   cuộn ngang) giữ nguyên.
+   -------------------------------------------------------------------------- */
+#weekly-availability-editor {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--sp-3);
+}
+
+@media (max-width: 767.98px) {
+  #weekly-availability-editor {
+    grid-template-columns: 1fr;
+  }
+}
+
+.week-slot-card {
+  background: var(--m3-surface-c-lowest);
+  border: 1px solid transparent;
+  border-radius: var(--m3-shape-lg-i);
+  padding: var(--sp-3);
+  min-width: 0;
+}
+
+/* `.matrix-table` mang min-width 600px (lưới lịch cuộn ngang dùng chung tên).
+   Trong thẻ tuần phải gỡ, nếu không mỗi bảng tràn ~300px khỏi thẻ và kéo cả
+   `.modal-body` cuộn ngang — đúng thứ H18 cấm. */
+.week-slot-table {
+  min-width: 0;
+}
+
+.week-slot-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  margin-bottom: var(--sp-2);
+}
+
+.week-slot-name {
+  font-size: var(--m3-label-l);
+  font-weight: 700;
+  color: var(--m3-on-surface);
+}
+
+.week-slot-count {
+  font-size: var(--m3-label-m);
+  font-weight: 600;
+  color: var(--m3-on-surface-variant);
+}
+
+.week-slot-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.week-slot-table th,
+.week-slot-table td {
+  padding: 1px;
+  text-align: center;
+  font-size: var(--m3-label-m);
+  font-weight: 600;
+  color: var(--m3-on-surface-variant);
+  border: 0;
+  background: transparent;
+}
+
+.week-slot-table th {
+  padding-bottom: var(--sp-1);
+}
+
+.week-slot-table td:first-child,
+.week-slot-table th:first-child {
+  width: 3.1rem;
+  text-align: left;
+  padding-right: var(--sp-2);
+  color: var(--m3-on-surface);
+  white-space: nowrap;
+}
+
+.week-slot-table .admin-slot-cb {
+  appearance: none;
+  -webkit-appearance: none;
+  display: grid;
+  place-content: center;
+  width: 100%;
+  max-width: var(--touch-sm);
+  height: var(--touch-sm);
+  margin: 0 auto;
+  padding: 0;
+  border: 1px solid var(--m3-outline-variant);
+  border-radius: var(--m3-shape-md);
+  background: var(--m3-surface-c);
+  color: var(--m3-on-surface-variant);
+  cursor: pointer;
+  transition: background-color var(--m3-ease-standard), color var(--m3-ease-standard),
+              border-color var(--m3-ease-standard), border-radius var(--m3-spring-fast);
+}
+
+.week-slot-table .admin-slot-cb::after {
+  content: "✓";
+  display: block;
+  font-size: var(--m3-title-m);
+  font-weight: 800;
+  line-height: 1;
+  opacity: 0;
+}
+
+.week-slot-table .admin-slot-cb:checked {
+  background: var(--m3-primary);
+  border-color: transparent;
+  color: var(--m3-on-primary);
+  border-radius: var(--m3-shape-lg);
+}
+
+.week-slot-table .admin-slot-cb:checked::after {
+  opacity: 1;
+}
+
+.week-slot-table .admin-slot-cb:hover {
+  border-color: var(--m3-primary);
+}
+
+/* Tương phản cưỡng bức: nền tô bị thay bằng màu hệ thống nên dấu kiểm là thứ
+   duy nhất còn phân biệt được chọn / chưa chọn. */
+@media (forced-colors: active) {
+  .week-slot-table .admin-slot-cb {
+    border: 1px solid CanvasText;
+  }
+
+  .week-slot-table .admin-slot-cb:checked::after {
+    opacity: 1;
+    forced-color-adjust: none;
+    color: CanvasText;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   A9.6  #modal-shift-capacity — THẺ LỰA CHỌN SỐ NGƯỜI / CA
+   --------------------------------------------------------------------------
+   Hai nhãn radio và một nhãn checkbox trước đây là `display:flex` + accent-color
+   ở style inline. Chuyển thành thẻ lựa chọn của §3.4 (`:has(input:checked)` →
+   primary-container) và nâng vùng chạm lên 44px.
+   Giữ nguyên chuỗi "không dính sang tháng sau" trong thân hộp thoại (H13).
+   -------------------------------------------------------------------------- */
+.choice-card {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sp-3);
+  min-height: var(--touch-sm);
+  padding: var(--sp-3) var(--sp-4);
+  margin-bottom: var(--sp-2);
+  background: var(--m3-surface-c);
+  border: 2px solid transparent;
+  border-radius: var(--m3-shape-lg-i);
+  font-size: var(--m3-body-m);
+  color: var(--m3-on-surface);
+  cursor: pointer;
+  transition: background-color var(--m3-ease-standard), color var(--m3-ease-standard),
+              border-color var(--m3-ease-standard), border-radius var(--m3-spring-fast);
+}
+
+.choice-card:hover {
+  background: var(--m3-surface-c-high);
+}
+
+.choice-card:has(input:checked) {
+  background: var(--m3-primary-container);
+  color: var(--m3-on-primary-container);
+  border-color: var(--m3-primary);
+  border-radius: var(--m3-shape-xl) var(--m3-shape-sm) var(--m3-shape-xl) var(--m3-shape-sm);
+}
+
+.choice-card:has(:focus-visible) {
+  outline: 3px solid var(--m3-primary);
+  outline-offset: 2px;
+}
+
+/* Ô chọn bên trong thẻ: 24px là sàn của WCAG 2.2 "Target Size (Minimum)" cho
+   control nằm TRONG một vùng bấm lớn hơn — cả thẻ cao tối thiểu 44px và toàn
+   bộ thẻ đều bấm được vì nó là <label>.
+   KHÔNG gom `.admin-checkbox` vào đây: khối GĐ4 (A4) đứng SAU khối này đã cho
+   class đó một ô 44px vẽ bằng appearance:none; liệt kê lại ở đây chỉ tạo một
+   quy tắc không bao giờ thắng. */
+.choice-card input[type="radio"],
+.choice-card input[type="checkbox"] {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  margin: 0;
+  accent-color: var(--m3-primary);
+  cursor: pointer;
+}
+
+.choice-card-divider {
+  border-top: 1px solid var(--m3-outline-variant);
+  padding-top: var(--sp-3);
+  margin-top: var(--sp-3);
+}
+
+.modal-section-title {
+  font-size: var(--m3-label-l);
+  font-weight: 700;
+  color: var(--m3-on-surface);
+  margin-bottom: var(--sp-2);
+}
+
+/* --------------------------------------------------------------------------
+   A9.7  #modal-month-snapshot — TIÊU ĐỀ THẬT SỰ LÀ TIÊU ĐỀ
+   --------------------------------------------------------------------------
+   `<h3 id="month-snapshot-title">` không mang class `.modal-title` nên nó
+   nhận cỡ chữ h3 mặc định thay vì headline-s/800 của 2.7h. Chỉ thêm class
+   (id giữ nguyên — H1, và aria-labelledby trỏ vào id đó).
+   Bảng bên trong chuyển thành thẻ ở A11 cùng mọi bảng khác trong hộp thoại.
+   -------------------------------------------------------------------------- */
+
+/* --------------------------------------------------------------------------
+   A10.1  BANNER TONAL (§3.4) — #import-validation-box, #pending-claim-box
+   --------------------------------------------------------------------------
+   Hai hộp này trước đây tự vẽ bằng mã hex trong style inline (#fffbeb +
+   #f59e0b, #fcd34d + #fde68a…), nên ở chế độ tối chúng là hai mảng vàng chói
+   trên nền tím than. Công thức banner của §3.4 đi qua cặp *-container /
+   on-*-container nên tự đúng cả hai theme.
+
+   KHÔNG đụng `role`/`aria-live` và KHÔNG đụng `display`: cả hai hộp do JS bật
+   tắt bằng `style.display` (H5, nhóm A của §3.8), nên `style="display: none"`
+   ở markup PHẢI ở lại.
+   -------------------------------------------------------------------------- */
+.tonal-banner {
+  padding: var(--sp-4);
+  margin-bottom: var(--sp-4);
+  border: 1px solid transparent;
+  border-radius: var(--m3-shape-lg);
+  background: var(--m3-surface-c-lowest);
+  color: var(--m3-on-surface);
+  font-size: var(--m3-body-s);
+  line-height: 1.5;
+}
+
+.tonal-banner--info {
+  background: var(--m3-tertiary-container);
+  color: var(--m3-on-tertiary-container);
+}
+
+.tonal-banner--warn {
+  background: var(--m3-warning-container);
+  color: var(--m3-on-warning-container);
+}
+
+.tonal-banner--error {
+  background: var(--m3-error-container);
+  color: var(--m3-on-error-container);
+}
+
+.tonal-banner-title {
+  font-weight: 800;
+  font-size: var(--m3-label-l);
+  margin-bottom: var(--sp-1);
+}
+
+.tonal-banner-note {
+  font-size: var(--m3-label-m);
+  opacity: 0.9;
+}
+
+.tonal-banner ul {
+  margin: 0 0 var(--sp-2) 1.1rem;
+  padding: 0;
+  font-size: var(--m3-body-s);
+  line-height: 1.5;
+}
+
+.tonal-banner ul:last-child {
+  margin-bottom: 0;
+}
+
+/* Hàng yêu cầu MSSV chờ duyệt: thẻ con nằm TRÊN nền banner nên phải sáng hơn
+   nó một bậc, không phải một mã trắng cứng. */
+.claim-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  flex-wrap: wrap;
+  padding: var(--sp-2) var(--sp-3);
+  background: var(--m3-surface-c-lowest);
+  color: var(--m3-on-surface);
+  border: 1px solid transparent;
+  border-radius: var(--m3-shape-md);
+}
+
+.claim-row-main {
+  min-width: 0;
+}
+
+.claim-row-meta {
+  font-size: var(--m3-body-s);
+  color: var(--m3-on-surface-variant);
+}
+
+.claim-row-time {
+  font-size: var(--m3-label-m);
+  color: var(--m3-on-surface-variant);
+}
+
+.claim-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+
+.claim-actions {
+  display: flex;
+  gap: var(--sp-2);
+  flex-wrap: wrap;
+}
+
+/* --------------------------------------------------------------------------
+   A10.2  MẢNH DÙNG CHUNG TRONG THÂN HỘP THOẠI
+   -------------------------------------------------------------------------- */
+.modal-title-row {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+}
+
+.modal-lead {
+  font-size: var(--m3-body-m);
+  color: var(--m3-on-surface-variant);
+  margin-bottom: var(--sp-4);
+  line-height: 1.55;
+}
+
+/* Dải ngang "nhãn bên trái, nút bên phải" — dùng ở hàng tải file mẫu, hàng
+   chọn chế độ nạp và hàng đếm yêu cầu đổi ca. */
+.modal-inline-card {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--sp-3);
+  margin-bottom: var(--sp-4);
+  padding: var(--sp-3) var(--sp-4);
+  background: var(--m3-surface-c-lowest);
+  border: 1px solid transparent;
+  border-radius: var(--m3-shape-lg);
+}
+
+.modal-toolbar-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  margin-bottom: var(--sp-3);
+}
+
+.modal-footer--end {
+  justify-content: flex-end;
+}
+
+/* Khung cuộn của bảng nằm trong hộp thoại. Chiều cao trần giữ nguyên 380px
+   như style inline cũ để hộp thoại không cao vọt khi có nhiều yêu cầu. */
+.modal-table-scroll {
+  max-height: 380px;
+  overflow: auto;
+}
+
+/* --------------------------------------------------------------------------
+   A10.3  #import-excel-modal — HAI THẺ CHỌN CHẾ ĐỘ NẠP
+   --------------------------------------------------------------------------
+   Chọn "Thay thế toàn bộ" là thao tác phá huỷ (xoá sạch danh sách cũ), nên nút
+   xác nhận phải đổi sang dáng nguy hiểm. Làm bằng `:has()` chứ không bằng JS:
+   trạng thái đã nằm trong DOM (`#import-mode-replace:checked`), thêm một
+   listener nữa chỉ là một nguồn sự thật thứ hai có thể lệch.
+   -------------------------------------------------------------------------- */
+.import-mode-group {
+  display: flex;
+  gap: var(--sp-3);
+  flex-wrap: wrap;
+}
+
+.import-mode-group .choice-card {
+  margin-bottom: 0;
+  align-items: center;
+}
+
+#import-excel-modal:has(#import-mode-replace:checked) #btn-confirm-import {
+  background: var(--m3-error-container);
+  color: var(--m3-on-error-container);
+  border-color: var(--m3-error);
+}
+
+/* --------------------------------------------------------------------------
+   A10.4  #excel-export-modal — ĐẦU HỘP THOẠI THEO BỀ MẶT, KHÔNG CÒN GRADIENT
+   --------------------------------------------------------------------------
+   Đầu hộp thoại cũ là `linear-gradient(135deg, #065f46, #047857)` + chữ trắng
+   ở style inline; scripts/ui_audit.js xếp mọi chữ trên nền gradient vào cột
+   "phải soi mắt" vì không tính được tỷ lệ tương phản. Thay bằng cặp
+   secondary-container / on-secondary-container: đo được, đạt AA ở cả hai
+   theme, và nút đóng hết cần hai mã màu trắng ở style inline.
+   -------------------------------------------------------------------------- */
+.excel-modal-head {
+  background: var(--m3-secondary-container);
+  color: var(--m3-on-secondary-container);
+  border-radius: var(--m3-shape-xxl) var(--m3-shape-xxl) 0 0;
+  gap: var(--sp-3);
+}
+
+.excel-modal-head .modal-title,
+.excel-modal-head p {
+  color: inherit;
+}
+
+.excel-modal-head .modal-close-btn {
+  background: var(--m3-surface-c-lowest);
+  color: var(--m3-on-surface-variant);
+}
+
+.excel-head-brand {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  min-width: 0;
+}
+
+.excel-head-icon {
+  font-size: var(--m3-headline-s);
+  line-height: 1;
+}
+
+.excel-cols-badge {
+  display: inline-block;
+  padding: var(--sp-1) var(--sp-3);
+  border-radius: var(--m3-shape-full);
+  background: var(--m3-success-container);
+  color: var(--m3-on-success-container);
+  font-size: var(--m3-label-m);
+  font-weight: 700;
+}
+
+.dropzone-title {
+  font-weight: 700;
+  font-size: var(--m3-body-l);
+  margin-bottom: var(--sp-1);
+}
+
+.dropzone-link {
+  color: var(--m3-primary);
+  text-decoration: underline;
+}
+
+.dropzone-hint {
+  font-size: var(--m3-body-s);
+  color: var(--m3-on-surface-variant);
+}
+
+/* Hàng pill tab bên trong hộp thoại (#user-mgmt-modal, #modal-backup-center). */
+.modal-tabs-row {
+  margin-bottom: var(--sp-4);
+}
+
+/* Nút gửi chiếm trọn bề ngang ở cuối hai form trong #user-mgmt-modal. */
+.modal-submit-btn {
+  margin-top: var(--sp-4);
+}
+
+.excel-control-item--aligned {
+  justify-content: flex-end;
+}
+
+.excel-action-group {
+  display: flex;
+  gap: var(--sp-2);
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+@media (max-width: 599.98px) {
+  .excel-modal-head {
+    border-radius: var(--m3-shape-xl) var(--m3-shape-xl) 0 0;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   A10.5  BẢNG TRONG HỘP THOẠI → THẺ KHI HẸP (§3.4, dòng "Bảng")
+   --------------------------------------------------------------------------
+   Ở 390px mọi bảng trong hộp thoại đều bị cắt cụt: `.user-mgmt-table` dồn sáu
+   cột vào 326px thành những cột một chữ, còn bảng đổi ca (8 cột, min-width
+   680–820px) thì mất hẳn nửa phải. Mốc 1023,98 của §3.4 dành cho bảng toàn
+   trang; trong hộp thoại lòng chỉ còn ~600px ở tablet nên chuyển sớm hơn, tại
+   767,98.
+
+   Mỗi `<td>` phải có `data-label`; các template JS của bước A10/A11 đã thêm.
+   Ô nào KHÔNG có data-label (ô "trống" colspan) vẫn hiện bình thường vì
+   `::before` rỗng thì không chiếm chỗ.
+   -------------------------------------------------------------------------- */
+@media (max-width: 767.98px) {
+  .table-as-cards,
+  .table-as-cards thead,
+  .table-as-cards tbody,
+  .table-as-cards tr,
+  .table-as-cards td {
+    display: block;
+    width: auto;
+    min-width: 0;
+  }
+
+  .table-as-cards thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .table-as-cards tr {
+    margin-bottom: var(--sp-3);
+    padding: var(--sp-2) var(--sp-3);
+    background: var(--m3-surface-c-lowest);
+    border: 1px solid transparent;
+    border-radius: var(--m3-shape-lg);
+  }
+
+  .table-as-cards td {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: var(--sp-3);
+    padding: var(--sp-1) 0;
+    border: 0;
+    text-align: left;
+  }
+
+  .table-as-cards td::before {
+    content: attr(data-label);
+    flex: none;
+    font-size: var(--m3-label-m);
+    font-weight: 700;
+    color: var(--m3-on-surface-variant);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+
+  /* Ô cuối (hàng nút) trải hết bề ngang, không có nhãn. */
+  .table-as-cards td[data-label=""] {
+    justify-content: flex-start;
+  }
+
+  .table-as-cards td[data-label=""]::before,
+  .table-as-cards td:not([data-label])::before {
+    content: none;
+  }
+
+  /* Ô "chưa có gì" (colspan) là một khối giữa trang, KHÔNG phải hàng flex:
+     nó chứa icon + hai dòng chữ + có khi cả một nút, mà flex sẽ dàn chúng
+     cạnh nhau rồi bóp mỗi thứ còn vài ký tự. Ảnh 390px của trung tâm sao lưu
+     bắt được đúng lỗi đó. */
+  .table-as-cards td[colspan] {
+    display: block;
+    text-align: center;
+  }
+
+  /* Hàng rỗng không nên trông như một thẻ dữ liệu. */
+  .table-as-cards tbody tr:has(td[colspan]) {
+    background: transparent;
+    padding: 0;
+  }
+
+  /* Khung cuộn quanh bảng hết việc khi bảng đã là thẻ. */
+  .modal-table-scroll {
+    max-height: none;
+    overflow: visible;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   A10.6  #user-mgmt-modal — NÚT MẮT CỦA Ô MÃ PIN
+   --------------------------------------------------------------------------
+   `aria-pressed` là thứ trình đọc màn hình dùng để nói "đang hiện" / "đang
+   che"; trước A10 nút chỉ đổi emoji 👁️ ↔ 🙈 nên người dùng NVDA không biết
+   PIN đang hiện hay không. js/admin.js nay đặt aria-pressed và đổi aria-label
+   theo trạng thái; ở đây chỉ tô trạng thái bật.
+   -------------------------------------------------------------------------- */
+/* --------------------------------------------------------------------------
+   A10.7  Ô BẢNG ĐỔI CA VÀ BẢNG CÁN BỘ
+   --------------------------------------------------------------------------
+   Thay 18 chỗ style inline trong hai template của js/admin.js. Hai badge
+   "Trực Hộ" / "Đổi Ca Chéo" trước đây là rgba + hex viết cứng (#059669,
+   #4f46e5) nên ở chế độ tối chúng là hai đốm màu trên nền than; nay dùng cặp
+   container của §3.4 nên đúng cả hai theme.
+   -------------------------------------------------------------------------- */
+.swap-row-actions {
+  display: flex;
+  gap: var(--sp-2);
+  justify-content: flex-end;
+  flex-wrap: wrap;
+}
+
+.swap-cell-num,
+.user-cell-num {
+  text-align: center;
+  font-weight: 700;
+  color: var(--m3-on-surface-variant);
+  font-variant-numeric: tabular-nums;
+}
+
+.swap-cell-sub {
+  font-size: var(--m3-label-m);
+  color: var(--m3-on-surface-variant);
+}
+
+.swap-cell-shift {
+  font-size: var(--m3-body-s);
+  font-weight: 600;
+}
+
+.swap-cell-reason {
+  max-width: 220px;
+  font-size: var(--m3-body-s);
+}
+
+.swap-cell-actions {
+  text-align: right;
+}
+
+.swap-week-badge {
+  background: var(--m3-primary-container);
+  color: var(--m3-on-primary-container);
+  font-weight: 800;
+}
+
+.swap-type-cover {
+  background: var(--m3-success-container);
+  color: var(--m3-on-success-container);
+  font-weight: 700;
+}
+
+.swap-type-trade {
+  background: var(--m3-tertiary-container);
+  color: var(--m3-on-tertiary-container);
+  font-weight: 700;
+}
+
+.user-badge-self {
+  background: var(--m3-primary-container);
+  color: var(--m3-on-primary-container);
+}
+
+.user-cell-role {
+  font-size: var(--m3-body-s);
+  color: var(--m3-on-surface-variant);
+}
+
+/* Hàng "chưa có gì" của bảng trong hộp thoại (colspan). */
+.table-empty-cell {
+  text-align: center;
+  padding: var(--sp-8) var(--sp-4);
+  color: var(--m3-on-surface-variant);
+}
+
+@media (max-width: 767.98px) {
+  .table-as-cards .swap-cell-num,
+  .table-as-cards .user-cell-num,
+  .table-as-cards .swap-cell-actions {
+    text-align: left;
+  }
+
+  .table-as-cards .swap-cell-reason {
+    max-width: none;
+  }
+
+  .swap-row-actions {
+    justify-content: flex-start;
+  }
+}
+
+.btn-reveal-pin[aria-pressed="true"] {
+  background: var(--m3-primary-container);
+  color: var(--m3-on-primary-container);
+}
+
+.recovery-card {
+  margin-bottom: var(--sp-3);
+  padding: var(--sp-3) var(--sp-4);
+  background: var(--m3-surface-c-lowest);
+  border: 1px solid transparent;
+  border-radius: var(--m3-shape-lg);
+}
+
+.recovery-card-title {
+  font-weight: 700;
+  font-size: var(--m3-label-l);
+  color: var(--m3-on-surface);
+}
+
+.recovery-code-result {
+  font-family: ui-monospace, monospace;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  margin-left: var(--sp-3);
+  color: var(--m3-primary);
+}
+
+/* --------------------------------------------------------------------------
+   A11.1  THỨ TỰ CHỒNG CỦA HỘP THOẠI LỒNG NHAU
+   --------------------------------------------------------------------------
+   Bốn hộp thoại từng tự viết z-index ở style inline: 1050 (#excel-export-modal
+   — đã gỡ ở A9), 1060 (#modal-month-payroll), 1070 (#modal-cloud-sync),
+   1080 (#modal-payroll-student-detail). Thang đó chỉ có hai bậc thật:
+     - hộp thoại mở từ trang  → --z-modal (3000), tức mặc định của
+       `.modal-overlay`, nên KHÔNG cần class: bảng chấm công và trung tâm đám
+       mây rơi vào đây (1060 và 1070 chỉ hơn nhau vì hai hộp này không bao giờ
+       mở cùng lúc);
+     - hộp thoại mở TỪ TRONG một hộp thoại khác → --z-modal-nested (3100):
+       bảng tính Excel (mở từ bảng chấm công) và chi tiết công của một CTV
+       (cũng mở từ bảng chấm công).
+   Đã mở thử bảng chấm công → chi tiết CTV và bảng chấm công → bảng tính Excel
+   ở 390 và 1440 để chắc hộp con vẫn nằm trên hộp cha.
+   -------------------------------------------------------------------------- */
+.modal-z-nested {
+  z-index: var(--z-modal-nested);
+}
+
+/* --------------------------------------------------------------------------
+   A11.2  #modal-month-payroll — ĐẦU HỘP THOẠI, 4 TILE KPI, BẢNG
+   --------------------------------------------------------------------------
+   Đầu hộp thoại cũ là `linear-gradient(135deg, #1e1b4b, #312e81)` + chữ trắng
+   và #c7d2fe ở style inline. Bốn thẻ KPI cũng tự đặt nền, viền và bóng ở
+   inline nên công thức bề mặt của lô 2.7d chưa bao giờ chạm tới chúng — đó là
+   lý do phải có sáu bản vá `[data-theme="dark"] .payroll-*`. Dọn inline xong
+   thì cả hai biến mất cùng lúc.
+   -------------------------------------------------------------------------- */
+.payroll-modal-header {
+  background: var(--m3-surface-c-highest);
+  color: var(--m3-on-surface);
+  border-radius: var(--m3-shape-xxl) var(--m3-shape-xxl) 0 0;
+  border-bottom: 0;
+  gap: var(--sp-3);
+}
+
+.payroll-modal-header .modal-title,
+.payroll-modal-header p {
+  color: inherit;
+}
+
+.payroll-head-brand {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  min-width: 0;
+}
+
+.payroll-header-icon {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  border-radius: var(--m3-shape-xl) var(--m3-shape-sm) var(--m3-shape-xl) var(--m3-shape-sm);
+  background: var(--m3-primary-container);
+  color: var(--m3-on-primary-container);
+  font-size: var(--m3-title-l);
+}
+
+.payroll-modal-body {
+  background: var(--m3-surface-c-high);
+}
+
+/* Ô biểu tượng của mỗi tile KPI. */
+.payroll-stat-icon {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: var(--m3-shape-lg-i);
+  background: var(--m3-secondary-container);
+  color: var(--m3-on-secondary-container);
+  font-size: var(--m3-title-l);
+}
+
+.payroll-stat-label {
+  font-size: var(--m3-label-m);
+  font-weight: 600;
+  color: var(--m3-on-surface-variant);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.payroll-stat-card .stat-value {
+  font-weight: 800;
+  color: var(--m3-on-surface);
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Tile "TỔNG CÔNG TOÀN BAN": một bề mặt tonal thay cho gradient + viền 2px. */
+.payroll-stat-card.card-total-highlight {
+  background: var(--m3-success-container);
+  color: var(--m3-on-success-container);
+  border: 1px solid transparent;
+}
+
+.payroll-stat-card.card-total-highlight .payroll-stat-label,
+.payroll-stat-card.card-total-highlight .stat-value {
+  color: inherit;
+}
+
+.payroll-stat-card.card-total-highlight .payroll-stat-icon {
+  background: var(--m3-success);
+  color: var(--m3-on-success);
+}
+
+.payroll-policy-note {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  margin-top: var(--sp-4);
+  padding: var(--sp-3) var(--sp-4);
+  background: var(--m3-surface-c-lowest);
+  border: 1px solid transparent;
+  border-radius: var(--m3-shape-lg);
+  font-size: var(--m3-body-s);
+  color: var(--m3-on-surface-variant);
+}
+
+.payroll-policy-contact {
+  font-weight: 600;
+  color: var(--m3-primary);
+}
+
+.payroll-modal-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+}
+
+.payroll-footer-summary {
+  font-size: var(--m3-body-s);
+  color: var(--m3-on-surface-variant);
+  margin-right: auto;
+}
+
+/* Ô trong bảng chấm công — thay 10 chỗ style inline của template. */
+.payroll-cell-num,
+.payroll-cell-center {
+  text-align: center;
+}
+
+.payroll-cell-name {
+  font-weight: 700;
+  color: var(--m3-on-surface);
+}
+
+.payroll-cell-mssv {
+  font-weight: 600;
+  color: var(--m3-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.payroll-empty-icon {
+  font-size: var(--m3-headline-m);
+  margin-bottom: var(--sp-1);
+}
+
+@media (max-width: 767.98px) {
+  .table-as-cards .payroll-cell-num,
+  .table-as-cards .payroll-cell-center {
+    text-align: left;
+  }
+
+  .payroll-modal-header {
+    border-radius: var(--m3-shape-xl) var(--m3-shape-xl) 0 0;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   A11.3  #modal-payroll-student-detail — HỘP THOẠI LỒNG
+   -------------------------------------------------------------------------- */
+/* Ô tìm kiếm trong thanh công cụ bảng chấm công, và hai mảnh nhỏ của trung
+   tâm đám mây — thay style inline. */
+.payroll-search-wrap {
+  flex: 1;
+  min-width: 250px;
+  max-width: 380px;
+}
+
+.cloud-input-grow {
+  flex: 1;
+  min-width: 220px;
+}
+
+.cloud-staff-head {
+  margin-top: var(--sp-3);
+  margin-bottom: 0;
+}
+
+/* Thân #modal-month-snapshot: template JS đặt <p> và bảng thẳng vào đây. */
+.modal-snapshot-body > p:first-child {
+  font-size: var(--m3-body-m);
+  color: var(--m3-on-surface);
+  margin-bottom: var(--sp-1);
+}
+
+.payroll-detail-group {
+  margin-bottom: var(--sp-5);
+}
+
+.payroll-detail-head {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  margin-bottom: var(--sp-2);
+  font-weight: 700;
+  font-size: var(--m3-label-l);
+  color: var(--m3-on-surface);
+}
+
+.payroll-detail-list {
+  margin: 0 0 0 1.25rem;
+  font-size: var(--m3-body-s);
+  line-height: 1.7;
+  color: var(--m3-on-surface);
+}
+
+.badge-office-count {
+  background: var(--m3-secondary-container);
+  color: var(--m3-on-secondary-container);
+}
+
+.badge-event-count {
+  background: var(--m3-tertiary-container);
+  color: var(--m3-on-tertiary-container);
+}
+
+/* --------------------------------------------------------------------------
+   A11.4  #modal-backup-center
+   -------------------------------------------------------------------------- */
+.backup-hero {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--sp-3);
+  margin-bottom: var(--sp-5);
+  padding: var(--sp-4) var(--sp-5);
+  background: var(--m3-primary-container);
+  color: var(--m3-on-primary-container);
+  border: 1px solid transparent;
+  border-radius: var(--m3-shape-xl) var(--m3-shape-sm) var(--m3-shape-xl) var(--m3-shape-sm);
+}
+
+.backup-hero-title {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  flex-wrap: wrap;
+  font-weight: 700;
+  font-size: var(--m3-body-l);
+}
+
+.backup-hero-desc {
+  font-size: var(--m3-body-s);
+  margin-top: var(--sp-1);
+  line-height: 1.45;
+}
+
+.backup-hero-actions {
+  display: flex;
+  gap: var(--sp-2);
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.backup-retention-badge {
+  background: var(--m3-success-container);
+  color: var(--m3-on-success-container);
+  font-weight: 700;
+}
+
+.backup-count-badge {
+  background: var(--m3-surface-c-high);
+  color: var(--m3-on-surface);
+}
+
+.backup-tips {
+  margin-top: var(--sp-4);
+  padding: var(--sp-3) var(--sp-4);
+  background: var(--m3-surface-c-lowest);
+  border: 1px solid transparent;
+  border-radius: var(--m3-shape-lg);
+  font-size: var(--m3-body-s);
+  color: var(--m3-on-surface-variant);
+  line-height: 1.5;
+}
+
+.backup-download-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--sp-3);
+  padding: var(--sp-4) var(--sp-5);
+  background: var(--m3-surface-c-lowest);
+  border: 1px solid transparent;
+  border-radius: var(--m3-shape-lg);
+}
+
+.backup-preview-box {
+  margin-bottom: var(--sp-5);
+  padding: var(--sp-5);
+  background: var(--m3-primary-container);
+  color: var(--m3-on-primary-container);
+  border: 1px solid transparent;
+  border-radius: var(--m3-shape-lg);
+}
+
+.backup-preview-title {
+  font-weight: 700;
+  font-size: var(--m3-body-l);
+  margin-bottom: var(--sp-2);
+}
+
+.backup-preview-details {
+  font-size: var(--m3-body-s);
+  line-height: 1.6;
+}
+
+.backup-preview-actions {
+  margin-top: var(--sp-4);
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--sp-3);
+}
+
+.backup-danger-list {
+  margin: 0 0 0 1.25rem;
+  font-size: var(--m3-body-s);
+  line-height: 1.6;
+}
+
+.backup-row-actions {
+  display: flex;
+  gap: var(--sp-2);
+  justify-content: center;
+  flex-wrap: wrap;
+}
+
+/* Ô trong bảng sao lưu — thay 12 chỗ style inline của template js/admin.js,
+   trong đó có ba mã hex (#eef2ff/#4338ca/#c7d2fe, #059669, #ecfdf5/#065f46/
+   #a7f3d0) vốn không đổi theo theme. */
+.backup-cell-num,
+.backup-cell-size {
+  text-align: center;
+  font-weight: 600;
+  color: var(--m3-on-surface-variant);
+  font-variant-numeric: tabular-nums;
+}
+
+.backup-cell-name {
+  font-weight: 700;
+  color: var(--m3-on-surface);
+}
+
+.backup-cell-badges {
+  display: flex;
+  gap: var(--sp-1);
+  align-items: center;
+  flex-wrap: wrap;
+  margin-top: var(--sp-1);
+}
+
+.backup-month-badge {
+  background: var(--m3-secondary-container);
+  color: var(--m3-on-secondary-container);
+  border: 1px solid transparent;
+  cursor: pointer;
+  font-weight: 700;
+}
+
+.backup-cell-strong {
+  font-weight: 600;
+  font-size: var(--m3-body-s);
+  color: var(--m3-on-surface);
+}
+
+.backup-cell-expiry {
+  font-size: var(--m3-label-m);
+  font-weight: 600;
+  color: var(--m3-success);
+  margin-top: var(--sp-1);
+}
+
+.backup-cell-stat {
+  font-size: var(--m3-body-s);
+  color: var(--m3-on-surface);
+}
+
+.backup-cell-substat {
+  font-size: var(--m3-label-m);
+  color: var(--m3-on-surface-variant);
+}
+
+.table-empty-title {
+  font-weight: 600;
+  font-size: var(--m3-body-m);
+  margin-bottom: var(--sp-1);
+}
+
+.table-empty-sub {
+  font-size: var(--m3-body-s);
+  margin-bottom: var(--sp-3);
+}
+
+@media (max-width: 767.98px) {
+  .table-as-cards .backup-cell-num,
+  .table-as-cards .backup-cell-size {
+    text-align: left;
+  }
+
+  .backup-row-actions {
+    justify-content: flex-start;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   A11.5  #modal-cloud-sync
+   -------------------------------------------------------------------------- */
+.cloud-status-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--sp-3);
+  margin-bottom: var(--sp-5);
+  padding: var(--sp-4);
+  background: var(--m3-surface-c-lowest);
+  border: 1px solid transparent;
+  border-radius: var(--m3-shape-lg);
+}
+
+.cloud-status-main {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  min-width: 0;
+}
+
+.cloud-status-dot {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  border-radius: var(--m3-shape-full);
+  background: var(--m3-outline);
+}
+
+.cloud-status-title {
+  font-weight: 700;
+  font-size: var(--m3-body-l);
+  color: var(--m3-on-surface);
+}
+
+.cloud-status-desc {
+  font-size: var(--m3-body-s);
+  color: var(--m3-on-surface-variant);
+}
+
+.cloud-section {
+  margin-bottom: var(--sp-4);
+  padding: var(--sp-4);
+  background: var(--m3-surface-c-lowest);
+  border: 1px solid transparent;
+  border-radius: var(--m3-shape-lg);
+}
+
+.cloud-section-divider {
+  border-top: 1px solid var(--m3-outline-variant);
+  padding-top: var(--sp-4);
+  margin-bottom: var(--sp-4);
+}
+
+.cloud-section-title {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  font-size: var(--m3-body-l);
+  font-weight: 700;
+  color: var(--m3-on-surface);
+  margin-bottom: var(--sp-2);
+}
+
+.cloud-row {
+  display: flex;
+  gap: var(--sp-2);
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.cloud-row--end {
+  justify-content: flex-end;
+  margin-bottom: var(--sp-5);
+}
+
+.cloud-input-mono {
+  font-family: ui-monospace, monospace;
+}
+
+.cloud-input-mssv {
+  max-width: 220px;
+  margin: 0;
+}
+
+.cloud-auth-status {
+  font-size: var(--m3-body-s);
+  color: var(--m3-on-surface-variant);
+}
+
+.staff-email-list {
+  list-style: none;
+  margin: var(--sp-2) 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+}
+
+.staff-email-status {
+  font-size: var(--m3-label-m);
+  color: var(--m3-on-surface-variant);
+  margin-top: var(--sp-1);
+}
+
+.cloud-guide {
+  padding: var(--sp-4);
+  background: var(--m3-tertiary-container);
+  color: var(--m3-on-tertiary-container);
+  border: 1px solid transparent;
+  border-radius: var(--m3-shape-lg);
+  font-size: var(--m3-body-s);
+  line-height: 1.65;
+}
+
+.cloud-guide ol {
+  margin: 0 0 0 1.25rem;
+}
+
+.cloud-guide-title {
+  font-weight: 700;
+  margin-bottom: var(--sp-1);
+  font-size: var(--m3-body-m);
+}
+
+.cloud-guide-note {
+  margin-top: var(--sp-2);
+  font-size: var(--m3-label-l);
+}
+
+.cloud-last-sync {
+  font-size: var(--m3-body-s);
+  color: var(--m3-on-surface-variant);
+  margin-right: auto;
+}
+
+/* --------------------------------------------------------------------------
+   A11.6  #modal-event-registrants — BẢNG NGƯỜI ĐĂNG KÝ THÀNH THẺ
+   --------------------------------------------------------------------------
+   Bảng 6 cột trong hộp thoại; ở 390px nó bị cắt mất cột "Thời gian" và cột
+   nút "Gỡ". Dùng chung công thức `.table-as-cards` của A10 (template
+   js/admin.js nay in `data-label` cho từng ô).
+   -------------------------------------------------------------------------- */
+@media (max-width: 767.98px) {
+  .table-as-cards .ev-admin-num,
+  .table-as-cards .ev-admin-mono {
+    text-align: left;
+  }
+}
+
+/* === end GĐ4b === */
 
 
 /* === GĐ4 ADMIN (A1–A12) === */
