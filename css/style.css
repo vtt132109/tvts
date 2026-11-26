@@ -13632,8 +13632,15 @@ label:not([class]):has(> input[type="radio"]) {
     white-space: nowrap;
   }
 
+  /* `width: auto` là BẮT BUỘC, không thừa: khối `@media (max-width: 768px)`
+     cũ (style.css ~3520) đặt `.header-actions { width: 100% }`. Cộng với
+     `flex: none` ở đây thì cụm hành động chiếm TRỌN hàng 1, `.brand` bị ép
+     còn 0px và cụm hành động phủ lên chính logo — đo được brand w=0 ở
+     320/390/480/768px. Tiêu đề "Bảng Điều Hành Quản Trị (Admin)" biến mất
+     khỏi hàng 1 trên mọi máy hẹp, đúng thứ mà hàng 1 sinh ra để mang. */
   .admin-page .header-actions {
     flex: none;
+    width: auto;
   }
 
   /* Hàng 1 chỉ còn thương hiệu + theme; phụ đề và tên cán bộ bỏ đi để giữ
