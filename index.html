@@ -617,6 +617,45 @@
     </div>
 
     <!-- ====================================================================
+         PHẦN 1b: SỰ KIỆN MỞ ĐĂNG KÝ
+         --------------------------------------------------------------------
+         Ẩn mặc định bằng CSS (.ev-board { display: none }); js/student.js bật
+         lên bằng style.display khi bảng sự kiện có ít nhất một sự kiện.
+         Mục này KHÔNG bao giờ nói tới phân loại cộng tác viên (H24): chỉ có
+         tổng số chỗ còn lại, hoặc số chỗ còn lại dành cho chính bạn.
+         ==================================================================== -->
+    <section class="card ev-board" id="section-student-events" aria-labelledby="ev-board-title">
+      <div class="card-header">
+        <div>
+          <h2 class="card-title" id="ev-board-title">🗓️ Sự Kiện Mở Đăng Ký</h2>
+          <p class="card-desc">Đăng ký xong là bạn có chỗ ngay, không cần chờ duyệt. Đổi ý thì huỷ được tới khi đăng ký đóng.</p>
+        </div>
+        <button type="button" class="btn btn-secondary btn-sm ev-btn" id="btn-ev-refresh"
+                aria-label="Tải lại số chỗ còn trống của các sự kiện">
+          🔄 Làm Mới
+        </button>
+      </div>
+      <div class="card-body">
+        <div class="ev-mssv-row">
+          <div class="ev-field">
+            <label class="ev-label" for="ev-mssv-input">MSSV của bạn</label>
+            <input type="text" id="ev-mssv-input" class="ev-input" inputmode="numeric"
+                   pattern="[0-9]*" maxlength="32" autocomplete="off"
+                   placeholder="Ví dụ: 22990012"
+                   aria-describedby="ev-mssv-help">
+          </div>
+          <button type="button" class="btn btn-primary btn-sm ev-btn" id="btn-ev-check-mssv">
+            Xem Chỗ Của Tôi
+          </button>
+        </div>
+        <p class="ev-hint" id="ev-mssv-help">Nhập MSSV để biết chính xác số chỗ còn lại dành cho bạn và để đăng ký.</p>
+        <p class="ev-hint ev-identity" id="ev-mssv-name"></p>
+        <p class="ev-live" id="ev-live" role="status" aria-live="polite"></p>
+        <ul class="ev-list" id="ev-list" role="list"></ul>
+      </div>
+    </section>
+
+    <!-- ====================================================================
          PHẦN 2: TRA CỨU NHANH CA TRỰC CỦA TÔI
          ==================================================================== -->
     <section class="card" id="section-student-lookup" style="margin-bottom: 2.5rem;">

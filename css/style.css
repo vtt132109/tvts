@@ -7676,6 +7676,199 @@ input[type="checkbox"]:checked {
   color: var(--m3-on-surface-variant);
 }
 
+/* --------------------------------------------------------------------------
+   CỔNG SINH VIÊN — MỤC "SỰ KIỆN MỞ ĐĂNG KÝ"
+   Ẩn mặc định ở đây; js/student.js bật lên bằng style.display (H5) khi bảng
+   sự kiện có ít nhất một sự kiện. Không có nhãn nào nói về phân loại (H24).
+   -------------------------------------------------------------------------- */
+.ev-board {
+  display: none;
+  margin-bottom: var(--sp-10);
+}
+
+.ev-label {
+  display: block;
+  margin-bottom: var(--sp-1);
+  font-size: var(--m3-label-s);
+  font-weight: 700;
+  color: var(--m3-on-surface-variant);
+}
+
+.ev-field {
+  flex: 1 1 180px;
+  min-width: 0;
+}
+
+.ev-input {
+  width: 100%;
+  min-height: var(--touch);
+  padding: var(--sp-2) var(--sp-3);
+  font-family: var(--m3-font);
+  font-size: var(--m3-body-m);
+  color: var(--m3-on-surface);
+  background: var(--m3-surface-c-lowest);
+  border: 1px solid var(--m3-outline);
+  border-radius: var(--m3-shape-md);
+}
+
+.ev-input:focus-visible {
+  outline: 3px solid var(--m3-primary);
+  outline-offset: 2px;
+}
+
+.ev-mssv-row {
+  display: flex;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: var(--sp-3);
+  margin-bottom: var(--sp-2);
+}
+
+.ev-btn {
+  min-height: var(--touch);
+  padding: var(--sp-2) var(--sp-4);
+  font-size: var(--m3-label-l);
+}
+
+.ev-hint {
+  margin: 0 0 var(--sp-2);
+  font-size: var(--m3-label-s);
+  line-height: 1.5;
+  color: var(--m3-on-surface-variant);
+}
+
+.ev-identity {
+  font-weight: 700;
+  color: var(--m3-on-surface);
+}
+
+.ev-live {
+  margin: 0 0 var(--sp-3);
+  min-height: 1.25em;
+  font-size: var(--m3-body-s);
+  line-height: 1.5;
+  color: var(--m3-on-surface);
+}
+
+.ev-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: var(--sp-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ev-item {
+  display: flex;
+  min-width: 0;
+}
+
+.ev-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: var(--sp-4);
+  background: var(--m3-surface-c-lowest);
+  border: 1px solid var(--m3-outline-variant);
+  border-radius: var(--m3-shape-xl);
+}
+
+.ev-card-title {
+  margin: 0;
+  font-size: var(--m3-title-m);
+  font-weight: 700;
+  line-height: 1.35;
+  color: var(--m3-on-surface);
+  overflow-wrap: break-word;
+}
+
+.ev-card-meta {
+  margin: 0;
+  font-size: var(--m3-body-s);
+  line-height: 1.5;
+  color: var(--m3-on-surface-variant);
+  overflow-wrap: break-word;
+}
+
+.ev-card-desc {
+  margin: 0;
+  font-size: var(--m3-body-s);
+  line-height: 1.55;
+  color: var(--m3-on-surface);
+  overflow-wrap: break-word;
+}
+
+.ev-card-seats {
+  margin: 0;
+  font-size: var(--m3-body-m);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--m3-on-surface);
+}
+
+/* Trạng thái LUÔN có chữ + icon, không chỉ dựa vào màu. */
+.ev-chip {
+  display: inline-block;
+  align-self: flex-start;
+  margin: 0;
+  padding: var(--sp-1) var(--sp-3);
+  font-size: var(--m3-label-s);
+  font-weight: 700;
+  border-radius: var(--m3-shape-full);
+  border: 1px solid transparent;
+}
+
+.ev-chip:focus-visible {
+  outline: 3px solid var(--m3-primary);
+  outline-offset: 2px;
+}
+
+.ev-chip-open {
+  color: var(--m3-on-success-container);
+  background: var(--m3-success-container);
+}
+
+.ev-chip-full {
+  color: var(--m3-on-warning-container);
+  background: var(--m3-warning-container);
+}
+
+.ev-chip-mine {
+  color: var(--m3-on-primary-container);
+  background: var(--m3-primary-container);
+}
+
+.ev-chip-off {
+  color: var(--m3-on-surface-variant);
+  background: var(--m3-surface-c-high);
+}
+
+.ev-card .ev-btn[aria-disabled="true"] {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+@media (max-width: 480px) {
+  .ev-list {
+    grid-template-columns: 1fr;
+  }
+
+  .ev-mssv-row .ev-btn {
+    width: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ev-card,
+  .ev-chip,
+  .ev-btn {
+    transition: none;
+  }
+}
+
 /* === end EVENTS === */
 
 

@@ -159,7 +159,7 @@ function bootStudentPortal(options = {}) {
 
   vm.createContext(sandbox);
 
-  ['js/month_calendar.js', 'js/scheduler.js', 'js/common.js'].forEach(rel => {
+  ['js/month_calendar.js', 'js/scheduler.js', 'js/common.js', 'js/event_board.js'].forEach(rel => {
     vm.runInContext(fs.readFileSync(path.resolve(__dirname, '..', rel), 'utf8'), sandbox, { filename: rel });
   });
 
@@ -526,6 +526,203 @@ runTest('H24: form đổi ca tìm được ca của MSSV ở cả hai hình dạ
     assert.ok(!/"(old|new)"|roleKey|selfPosition/.test(JSON.stringify(found)),
       `${label}: kết quả không được chứa vai trò. Thực tế: ${JSON.stringify(found)}`);
   });
+});
+
+// ===========================================================================
+// MỤC "SỰ KIỆN MỞ ĐĂNG KÝ" (bước E8) — H24 và hiển thị số chỗ
+// ===========================================================================
+const indexHtmlSrc = fs.readFileSync(path.resolve(__dirname, '../index.html'), 'utf8');
+const studentJsSrc = fs.readFileSync(studentJsPath, 'utf8');
+
+const SAMPLE_BOARD = {
+  evt_any: {
+    title: 'Ngày hội tư vấn Gia Định',
+    description: 'Mang theo áo Ban, tập trung 07:15 tại cổng chính.',
+    date: '2026-12-20', timeOfDay: 'morning', startTime: '07:30', endTime: '11:30',
+    location: 'Bình Thạnh, TP.HCM', workUnits: 1,
+    open: true, deadline: new Date(2026, 11, 20, 7, 30).getTime(),
+    seats: { a0: true, a1: true, a2: true }
+  },
+  evt_split: {
+    title: 'Tư vấn THPT Thủ Đức',
+    description: '', date: '2026-12-22', timeOfDay: 'afternoon',
+    startTime: '13:00', endTime: '16:30', location: 'Thủ Đức', workUnits: 1,
+    open: true, deadline: new Date(2026, 11, 22, 13, 0).getTime(),
+    seats: { p0: true, p1: true, q0: true, q1: true, q2: true }
+  }
+};
+
+runTest('E8.1: index.html có mục sự kiện với tên truy cập, không style inline', () => {
+  assert.ok(indexHtmlSrc.includes('id="section-student-events"'),
+    'index.html phải có mục #section-student-events');
+  const start = indexHtmlSrc.indexOf('<section class="card ev-board"');
+  const end = indexHtmlSrc.indexOf('</section>', start);
+  assert.ok(start > 0 && end > start, 'Không tìm thấy mục sự kiện trong index.html');
+  const markup = indexHtmlSrc.slice(start, end);
+  assert.ok(markup.indexOf('style=') === -1,
+    'Mục sự kiện không được chứa thuộc tính style inline (ratchet ui_budget.json)');
+  assert.ok(markup.includes('aria-labelledby="ev-board-title"'), 'Mục phải có aria-labelledby');
+  assert.ok(markup.includes('aria-live="polite"') && markup.includes('id="ev-live"'),
+    'Phải có vùng aria-live để đọc kết quả thao tác');
+  assert.ok(markup.includes('role="list"'), 'Danh sách sự kiện phải có role="list"');
+  assert.ok(/aria-label="[^"]+"/.test(markup), 'Nút Làm Mới phải có tên truy cập');
+  // Mục phải nằm GIỮA đăng ký ca rảnh và tra cứu MSSV.
+  assert.ok(indexHtmlSrc.indexOf('id="section-student-registration"') < start
+    && start < indexHtmlSrc.indexOf('id="section-student-lookup"'),
+  'Mục sự kiện phải nằm giữa mục đăng ký ca rảnh và mục tra cứu MSSV');
+});
+
+runTest('E8.2: Mục sự kiện ẩn mặc định bằng CSS, bật/tắt bằng style.display (H5)', () => {
+  const css = fs.readFileSync(path.resolve(__dirname, '../css/style.css'), 'utf8');
+  assert.ok(/\.ev-board\s*\{[^}]*display:\s*none/.test(css),
+    '.ev-board phải ẩn mặc định trong CSS (không có style inline trong HTML)');
+  assert.ok(/section\.style\.display = 'none'/.test(studentJsSrc)
+    && /section\.style\.display = 'block'/.test(studentJsSrc),
+  'js/student.js phải bật/tắt mục bằng style.display theo H5');
+});
+
+runTest('E8.3: Không có sự kiện nào thì mục bị ẩn hẳn', () => {
+  const { window: w, document: doc } = bootStudentPortal();
+  w.studentTestHelper.setEventBoardState({ board: {}, seats: {} });
+  assert.strictEqual(doc.getElementById('section-student-events').style.display, 'none',
+    'Bảng rỗng thì phải ẩn cả mục');
+  assert.strictEqual(w.studentTestHelper.getEventBoardCardHtml(), '',
+    'Không được render thẻ nào khi bảng rỗng');
+});
+
+runTest('E8.4: Trước khi nhập MSSV chỉ hiện TỔNG số chỗ còn lại', () => {
+  const { window: w, document: doc } = bootStudentPortal();
+  w.studentTestHelper.setEventBoardState({
+    board: SAMPLE_BOARD,
+    seats: { evt_any: { a0: 'uid-khac' }, evt_split: { p0: 'uid-khac', p1: 'uid-khac' } },
+    mssv: '', uid: 'uid-toi', groups: {}, regs: {}
+  });
+  assert.strictEqual(doc.getElementById('section-student-events').style.display, 'block');
+  const html = w.studentTestHelper.getEventBoardCardHtml();
+  assert.ok(html.includes('Còn 2/3 chỗ'), `Sự kiện chung phải hiện tổng còn lại. HTML: ${html.slice(0, 400)}`);
+  assert.ok(html.includes('Còn 3/5 chỗ'),
+    'Sự kiện có hạn mức cũng chỉ hiện TỔNG còn lại khi chưa biết MSSV');
+  assert.ok(html.indexOf('dành cho bạn') === -1,
+    'Chưa nhập MSSV thì không được nói "dành cho bạn"');
+});
+
+runTest('E8.5: Sau khi nhập MSSV hiện số chỗ còn lại DÀNH CHO BẠN', () => {
+  const { window: w } = bootStudentPortal();
+  w.studentTestHelper.setEventBoardState({
+    board: SAMPLE_BOARD,
+    seats: { evt_split: { p0: 'uid-khac', p1: 'uid-khac' } },
+    mssv: '2299001', uid: 'uid-toi', groups: { evt_split: 'q' }, regs: {}
+  });
+  const html = w.studentTestHelper.getEventBoardCardHtml();
+  assert.ok(html.includes('Còn 3/3 chỗ dành cho bạn'),
+    `Phải đếm theo đúng chỗ của người xem. HTML: ${html.slice(0, 600)}`);
+  // Và tuyệt đối không nói con số của người khác.
+  assert.ok(html.indexOf('Còn 0/2') === -1, 'Không được hiện con số của phần còn lại');
+});
+
+runTest('E8.6: Hết chỗ dành cho bạn thì thẻ ghi "Đã đủ người"', () => {
+  const { window: w } = bootStudentPortal();
+  w.studentTestHelper.setEventBoardState({
+    board: SAMPLE_BOARD,
+    seats: { evt_split: { q0: 'u1', q1: 'u2', q2: 'u3' } },
+    mssv: '2299001', uid: 'uid-toi', groups: { evt_split: 'q' }, regs: {}
+  });
+  const html = w.studentTestHelper.getEventBoardCardHtml();
+  assert.ok(html.includes('🚫 Đã đủ người'),
+    `Hết chỗ của chính mình phải ghi "Đã đủ người". HTML: ${html.slice(0, 800)}`);
+  assert.ok(html.includes('aria-disabled="true"'),
+    'Nút đăng ký phải bị khoá bằng aria-disabled, kèm chữ nêu lý do');
+  // Sự kiện còn chỗ chung vẫn mở bình thường.
+  assert.ok(html.includes('🟢 Đang mở'), 'Sự kiện khác vẫn phải mở');
+});
+
+runTest('E8.7: Đủ người KHÔNG chặn huỷ — người đã đăng ký vẫn thấy nút Huỷ', () => {
+  const { window: w } = bootStudentPortal();
+  w.studentTestHelper.setEventBoardState({
+    board: SAMPLE_BOARD,
+    seats: { evt_any: { a0: 'uid-toi', a1: 'u2', a2: 'u3' } },
+    mssv: '2299001', uid: 'uid-toi', groups: {}, regs: {}
+  });
+  const html = w.studentTestHelper.getEventBoardCardHtml();
+  assert.ok(html.includes('✅ Bạn đã đăng ký'), 'Phải nhận ra chỗ của chính mình');
+  assert.ok(html.includes('Huỷ đăng ký'),
+    `Sự kiện đã đủ người vẫn phải cho huỷ (D2). HTML: ${html.slice(0, 800)}`);
+});
+
+runTest('E8.8: Đăng ký đã đóng thì nói rõ cách liên hệ, không có nút', () => {
+  const { window: w } = bootStudentPortal();
+  const closed = { evt_c: Object.assign({}, SAMPLE_BOARD.evt_any, { open: false }) };
+  w.studentTestHelper.setEventBoardState({
+    board: closed, seats: { evt_c: { a0: 'uid-toi' } },
+    mssv: '2299001', uid: 'uid-toi', groups: {}, regs: {}
+  });
+  const html = w.studentTestHelper.getEventBoardCardHtml();
+  assert.ok(html.includes('Đăng ký đã đóng, liên hệ Ban Tuyển Sinh để huỷ.'),
+    `Phải nêu cách xử lý khi đã đóng. HTML: ${html.slice(0, 600)}`);
+  assert.ok(html.indexOf('data-ev-act="cancel"') === -1, 'Không được còn nút huỷ');
+});
+
+runTest('E8.9: Trạng thái luôn có CHỮ và icon, nút nối với chip bằng aria-describedby', () => {
+  const { window: w } = bootStudentPortal();
+  w.studentTestHelper.setEventBoardState({
+    board: SAMPLE_BOARD, seats: {}, mssv: '', uid: 'uid-toi', groups: {}, regs: {}
+  });
+  const html = w.studentTestHelper.getEventBoardCardHtml();
+  assert.ok(html.includes('aria-describedby="ev-chip-evt_any"'),
+    'Nút phải trỏ tới chip trạng thái của đúng thẻ');
+  assert.ok(html.includes('Hạn đăng ký: ') && /\d{2}:\d{2} thứ /.test(html),
+    `Hạn đăng ký phải viết rõ giờ và thứ. HTML: ${html.slice(0, 800)}`);
+  assert.ok(html.includes('📅') && html.includes('🟢 Đang mở'),
+    'Trạng thái không được chỉ dựa vào màu');
+});
+
+runTest('E8.10: DOM sinh viên KHÔNG chứa chữ nào về phân loại cộng tác viên (H24)', () => {
+  const { window: w } = bootStudentPortal();
+  w.studentTestHelper.setEventBoardState({
+    board: SAMPLE_BOARD,
+    seats: { evt_split: { p0: 'u1' } },
+    mssv: '2299001', uid: 'uid-toi', groups: { evt_split: 'q' }, regs: {}
+  });
+  const html = w.studentTestHelper.getEventBoardCardHtml();
+  ['Cũ', 'Mới', 'tập sự', 'Tập Sự', 'chính thức', 'nhóm', 'poolOf',
+    'badge-old', 'badge-new', 'role'].forEach(needle => {
+    assert.ok(html.toLowerCase().indexOf(needle.toLowerCase()) === -1,
+      `DOM sự kiện phía sinh viên chứa "${needle}": ${html.slice(0, 600)}`);
+  });
+  // Mã chỗ 'p'/'q' có thể xuất hiện trong id/thuộc tính dữ liệu, nhưng không
+  // được in ra cho người đọc dưới dạng nhãn.
+  assert.ok(html.indexOf('>q<') === -1 && html.indexOf('>p<') === -1,
+    'Không bao giờ in mã chỗ ra cho người đọc');
+});
+
+runTest('E8.11: js/student.js không dùng tên biến/khoá mang nghĩa phân loại', () => {
+  ['poolOf', 'oldSeats', 'newSeats', 'studentRole', 'selfRole', 'roleKey',
+    'badge-old', 'badge-new', 'data-role='].forEach(needle => {
+    assert.ok(studentJsSrc.indexOf(needle) === -1,
+      `js/student.js chứa "${needle}" — vi phạm H24`);
+  });
+  assert.ok(!/tập sự/i.test(studentJsSrc), 'js/student.js không được chứa chữ "tập sự"');
+});
+
+runTest('E8.12: Làm mới mỗi 60 giây và chỉ khi tab đang hiển thị', () => {
+  assert.ok(/EVENT_REFRESH_MS = 60000/.test(studentJsSrc), 'Phải làm mới mỗi 60 giây');
+  assert.ok(/if \(document\.hidden\) return;/.test(studentJsSrc),
+    'Tab bị ẩn thì không gọi mạng');
+  assert.ok(/visibilitychange/.test(studentJsSrc),
+    'Quay lại tab phải tải lại số chỗ ngay');
+});
+
+runTest('E8.13: Thao tác hai bước, không modal', () => {
+  const { window: w } = bootStudentPortal();
+  w.studentTestHelper.setEventBoardState({
+    board: SAMPLE_BOARD, seats: {}, mssv: '2299001', uid: 'uid-toi', groups: {}, regs: {}
+  });
+  assert.ok(w.studentTestHelper.getEventBoardCardHtml().includes('>Đăng ký<'),
+    'Lần đầu nút ghi "Đăng ký"');
+  assert.ok(/evPendingAction !== eventId/.test(studentJsSrc),
+    'Bấm lần đầu chỉ đổi nhãn nút, không gửi lên Cloud');
+  assert.ok(studentJsSrc.includes('Bấm lần nữa để xác nhận đăng ký'),
+    'Phải có bước xác nhận bằng chữ rõ ràng');
 });
 
 console.log('\n==================================================');

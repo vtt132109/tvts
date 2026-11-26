@@ -600,6 +600,7 @@ function paintSlotAvailability() {
     updateMatrixGateState();
     renderCommonSchedule();
     paintSlotAvailability();
+    initEventBoard();
 
     // Cập nhật trạng thái đếm ngược thời gian mở cổng mỗi 30 giây
     setInterval(evaluateRegistrationWindow, 30000);
@@ -3090,6 +3091,25 @@ window.dispatchEvent(new CustomEvent('ts:data-changed', { detail: { keys: [STORA
     extractStudentShiftsFromSchedule,
     // H24: đọc người trực của một ca ở dạng trung tính (chấp nhận cả payload cũ)
     slotMemberList,
+    // Mục "Sự kiện mở đăng ký" (bước E8): cho test dựng lại bảng với dữ liệu giả.
+    renderEventBoard: () => {
+      evBoardMap = readEventBoardStore();
+      renderEventBoard();
+    },
+    setEventBoardState: (next) => {
+      const patch = next && typeof next === 'object' ? next : {};
+      if (patch.board !== undefined) evBoardMap = patch.board;
+      if (patch.seats !== undefined) evSeatMap = patch.seats;
+      if (patch.mssv !== undefined) evMssv = String(patch.mssv || '');
+      if (patch.uid !== undefined) evMyUid = String(patch.uid || '');
+      if (patch.groups !== undefined) evMyGroups = patch.groups;
+      if (patch.regs !== undefined) evMyRegs = patch.regs;
+      renderEventBoard();
+    },
+    getEventBoardCardHtml: () => {
+      const list = document.getElementById('ev-list');
+      return list ? String(list.innerHTML || '') : '';
+    },
     findStudentAndShiftsByMssv,
     // #12: lịch sử ca trực nhiều tháng
     buildShiftHistory: (mssv, options) => buildStudentShiftHistory(mssv, options),
@@ -3183,6 +3203,393 @@ window.dispatchEvent(new CustomEvent('ts:data-changed', { detail: { keys: [STORA
         updateThemeUI(isDark);
       }
     });
+  }
+
+  /**
+   * ==========================================================================
+   * SỰ KIỆN MỞ ĐĂNG KÝ (mục #section-student-events)
+   * ==========================================================================
+   * Cổng sinh viên KHÔNG biết phân loại cộng tác viên, và không bao giờ nói tới
+   * nó (H24). Bảng sự kiện công khai chỉ có mã chỗ mờ ('a' / 'p' / 'q'), xáo
+   * trộn theo từng sự kiện; con số duy nhất được hiện là:
+   *   - trước khi nhập MSSV: TỔNG số chỗ còn lại của sự kiện;
+   *   - sau khi nhập MSSV đúng: số chỗ còn lại DÀNH CHO BẠN.
+   * Không có chữ nào nói "bạn thuộc nhóm nào", và không bao giờ hiện con số của
+   * người khác.
+   *
+   * Sức chứa do máy chủ thực thi (xem database.rules.json): mỗi chỗ là một khoá
+   * ghi được một lần. Giao diện chỉ hiển thị; hết chỗ là Rules từ chối ghi.
+   */
+  const EVENT_BOARD_KEY = 'ts_event_board_v1';
+  const EVENT_REFRESH_MS = 60000;
+  const EV_WEEKDAYS = ['Chủ Nhật', 'thứ Hai', 'thứ Ba', 'thứ Tư', 'thứ Năm', 'thứ Sáu', 'thứ Bảy'];
+
+  let evBoardMap = {};
+  let evSeatMap = {};
+  let evMyRegs = {};
+  let evMyGroups = {};
+  let evMyUid = '';
+  let evMssv = '';
+  let evFullName = '';
+  let evPendingAction = '';
+  let evBusy = false;
+  let evRefreshTimer = null;
+
+  function evBoardApi() {
+    return window.EventBoard || null;
+  }
+
+  function readEventBoardStore() {
+    try {
+      const raw = localStorage.getItem(EVENT_BOARD_KEY);
+      if (!raw) return {};
+      const parsed = JSON.parse(raw);
+      return (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) ? parsed : {};
+    } catch (e) {
+      return {};
+    }
+  }
+
+  function evFormatDate(dateText) {
+    const text = String(dateText || '').trim();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(text)) return text;
+    const parts = text.split('-').map(Number);
+    const d = new Date(parts[0], parts[1] - 1, parts[2]);
+    if (isNaN(d.getTime())) return text;
+    const p = (n) => String(n).padStart(2, '0');
+    return `${EV_WEEKDAYS[d.getDay()]} ${p(d.getDate())}/${p(d.getMonth() + 1)}/${d.getFullYear()}`;
+  }
+
+  function evSetLive(message) {
+    const live = document.getElementById('ev-live');
+    if (live) live.textContent = String(message || '');
+  }
+
+  /** Tìm cộng tác viên theo MSSV trong danh bạ công khai (không có phân loại). */
+  function evFindStudent(mssv) {
+    const id = String(mssv || '').trim();
+    if (!id) return null;
+    let list = [];
+    try {
+      const raw = localStorage.getItem(STORAGE_KEYS.STUDENTS);
+      if (raw) list = JSON.parse(raw) || [];
+    } catch (e) {
+      list = [];
+    }
+    if (!Array.isArray(list)) return null;
+    return list.find(st => st && String(st.studentId || '').trim() === id) || null;
+  }
+
+  /** MSSV đang dùng cho mục sự kiện: ô riêng của mục, hoặc ô MSSV của form tra cứu. */
+  function evResolveMssv() {
+    const own = document.getElementById('ev-mssv-input');
+    const typed = own ? String(own.value || '').trim() : '';
+    if (typed) return typed;
+    const lookup = document.getElementById('input-studentid');
+    return lookup ? String(lookup.value || '').trim() : '';
+  }
+
+  function evRemainingText(entry) {
+    const api = evBoardApi();
+    if (!api) return '';
+    const seats = entry.seats || {};
+    const seatMap = evSeatMap[entry.id] || {};
+    const group = evMssv ? (evMyGroups[entry.id] || '') : '';
+    const free = api.countFree(seats, seatMap, group);
+    const total = api.countSeatsInGroup(seats, group);
+    return group
+      ? `Còn ${free}/${total} chỗ dành cho bạn`
+      : `Còn ${free}/${total} chỗ`;
+  }
+
+  const EV_CHIPS = {
+    registered: { text: '✅ Bạn đã đăng ký', cls: 'ev-chip-mine' },
+    closed: { text: '⏸️ Đã đóng đăng ký', cls: 'ev-chip-off' },
+    expired: { text: '⌛ Hết hạn đăng ký', cls: 'ev-chip-off' },
+    full: { text: '🚫 Đã đủ người', cls: 'ev-chip-full' },
+    open: { text: '🟢 Đang mở', cls: 'ev-chip-open' }
+  };
+
+  function evRenderCard(entry) {
+    const api = evBoardApi();
+    const seatMap = evSeatMap[entry.id] || {};
+    const myReg = evMyRegs[entry.id] || null;
+    const group = evMssv ? (evMyGroups[entry.id] || '') : '';
+    const status = api.statusOf(entry, seatMap, Date.now(), evMyUid, myReg, group);
+    const chip = EV_CHIPS[status] || EV_CHIPS.closed;
+    const chipId = `ev-chip-${entry.id}`;
+    const pending = evPendingAction === entry.id;
+
+    let action = '';
+    if (status === 'registered') {
+      action = api.canCancel(entry, Date.now())
+        ? `<button type="button" class="btn btn-secondary btn-sm ev-btn ev-action"
+              data-ev-id="${escapeHtml(entry.id)}" data-ev-act="cancel"
+              aria-describedby="${chipId}">${pending ? 'Bấm lần nữa để xác nhận huỷ' : 'Huỷ đăng ký'}</button>`
+        : '<p class="ev-hint">Đăng ký đã đóng, liên hệ Ban Tuyển Sinh để huỷ.</p>';
+    } else if (status === 'open') {
+      action = `<button type="button" class="btn btn-primary btn-sm ev-btn ev-action"
+            data-ev-id="${escapeHtml(entry.id)}" data-ev-act="register"
+            aria-describedby="${chipId}">${pending ? 'Bấm lần nữa để xác nhận đăng ký' : 'Đăng ký'}</button>`;
+    } else if (status === 'full') {
+      action = `<button type="button" class="btn btn-secondary btn-sm ev-btn" aria-disabled="true"
+            aria-describedby="${chipId}">Đã đủ người</button>`;
+    }
+
+    const timeText = api.formatTimeRangeVi(entry);
+    const deadlineText = api.formatDeadlineVi(entry.deadline);
+    const openForSignup = status === 'open' || status === 'full';
+
+    return `
+      <li class="ev-item">
+        <article class="ev-card">
+          <h3 class="ev-card-title">${escapeHtml(entry.title || 'Sự kiện')}</h3>
+          <p class="ev-card-meta">📅 ${escapeHtml(evFormatDate(entry.date))} · ${escapeHtml(timeText)}</p>
+          ${entry.location ? `<p class="ev-card-meta">📍 ${escapeHtml(entry.location)}</p>` : ''}
+          ${entry.description ? `<p class="ev-card-desc">${escapeHtml(entry.description)}</p>` : ''}
+          <p class="ev-card-seats">${escapeHtml(evRemainingText(entry))}</p>
+          ${deadlineText && openForSignup ? `<p class="ev-card-meta">⏰ Hạn đăng ký: ${escapeHtml(deadlineText)}</p>` : ''}
+          <p class="ev-chip ${chip.cls}" id="${chipId}">${escapeHtml(chip.text)}</p>
+          ${action}
+        </article>
+      </li>
+    `;
+  }
+
+  function renderEventBoard() {
+    const section = document.getElementById('section-student-events');
+    const list = document.getElementById('ev-list');
+    const api = evBoardApi();
+    if (!section || !list || !api) return;
+
+    const entries = api.listBoardEvents(evBoardMap, Date.now());
+    if (entries.length === 0) {
+      section.style.display = 'none';
+      list.innerHTML = '';
+      return;
+    }
+    section.style.display = 'block';
+    list.innerHTML = entries.map(evRenderCard).join('');
+  }
+
+  /** Đọc lại số chỗ đã có người (một lần gọi cho cả bảng). */
+  async function evRefreshSeats(options) {
+    const csm = window.CloudSyncManager;
+    const api = evBoardApi();
+    if (!csm || !api || typeof csm.readEventSeats !== 'function') return false;
+
+    const res = await csm.readEventSeats();
+    if (!res || !res.success) {
+      if (options && options.loud) evSetLive('Chưa mở đăng ký trực tuyến.');
+      return false;
+    }
+    evSeatMap = res.seats || {};
+    evMyUid = res.uid || evMyUid;
+
+    // Đổi máy/trình duyệt thì chỗ không mang uid hiện tại nữa: đọc bản ghi đăng
+    // ký của chính mình (Rules cho chủ MSSV đọc) để vẫn thấy và huỷ được.
+    if (evMssv && typeof csm.readMyEventReg === 'function') {
+      const ids = api.listBoardEvents(evBoardMap, Date.now()).map(e => e.id);
+      for (let i = 0; i < ids.length; i++) {
+        const id = ids[i];
+        if (api.mySeat(evSeatMap[id] || {}, evMyUid, null)) {
+          evMyRegs[id] = null;
+          continue;
+        }
+        const mine = await csm.readMyEventReg(id, evMssv);
+        evMyRegs[id] = (mine && mine.success && mine.reg) ? mine.reg : null;
+      }
+    }
+    renderEventBoard();
+    return true;
+  }
+
+  /**
+   * Xác nhận MSSV để hiện số chỗ còn lại DÀNH CHO BẠN.
+   *
+   * Phải giữ chỗ MSSV trước (`claimMssv`) vì Rules chỉ cho chủ MSSV đọc dòng
+   * dữ liệu của chính mình — đây cũng đúng là bước mà việc đăng ký cần, nên
+   * không phát sinh thao tác nào thừa. Giữ chỗ thất bại thì mục này vẫn dùng
+   * được, chỉ là hiện TỔNG số chỗ còn lại.
+   */
+  async function evConfirmMssv() {
+    const api = evBoardApi();
+    const csm = window.CloudSyncManager;
+    if (!api) return;
+
+    const id = evResolveMssv();
+    const nameBox = document.getElementById('ev-mssv-name');
+    if (!/^[A-Za-z0-9_-]{2,32}$/.test(id)) {
+      evMssv = '';
+      evMyGroups = {};
+      if (nameBox) nameBox.textContent = '';
+      evSetLive('Hãy nhập đúng MSSV của bạn.');
+      renderEventBoard();
+      return;
+    }
+
+    const student = evFindStudent(id);
+    if (!student) {
+      evMssv = '';
+      evMyGroups = {};
+      if (nameBox) nameBox.textContent = '';
+      evSetLive('MSSV này không có trong danh sách cộng tác viên. Liên hệ Ban Tuyển Sinh nếu cần.');
+      renderEventBoard();
+      return;
+    }
+
+    evMssv = id;
+    evFullName = String(student.fullName || '');
+    if (nameBox) nameBox.textContent = `Đang xem với MSSV ${id} — ${evFullName}`;
+    evSetLive('Đang kiểm tra số chỗ còn lại cho bạn…');
+
+    evMyGroups = {};
+    if (csm && typeof csm.readMyEventSeatGroup === 'function') {
+      const claim = (typeof csm.claimMssv === 'function')
+        ? await csm.claimMssv(id)
+        : { success: true };
+      if (claim && claim.success) {
+        const entries = api.listBoardEvents(evBoardMap, Date.now());
+        for (let i = 0; i < entries.length; i++) {
+          const entry = entries[i];
+          const needsCode = Object.keys(entry.seats || {})
+            .some(key => key[0] === 'p' || key[0] === 'q');
+          if (!needsCode) continue;
+          const probe = await csm.readMyEventSeatGroup(entry.id, id);
+          if (probe && probe.success && probe.group) evMyGroups[entry.id] = probe.group;
+        }
+      } else if (claim && claim.forbidden) {
+        evSetLive(claim.error || 'MSSV này đang gắn với một thiết bị khác.');
+      }
+    }
+
+    await evRefreshSeats({ loud: true });
+    renderEventBoard();
+    evSetLive(`Đã cập nhật số chỗ còn lại cho MSSV ${id}.`);
+  }
+
+  function evFocusChip(eventId) {
+    const chip = document.getElementById(`ev-chip-${eventId}`);
+    if (chip && typeof chip.scrollIntoView === 'function') {
+      chip.setAttribute('tabindex', '-1');
+      try { chip.focus(); } catch (e) {}
+    }
+  }
+
+  /** Hai bước, không modal: bấm lần đầu đổi nhãn nút, bấm lần nữa mới gửi. */
+  async function handleEventAction(eventId, action) {
+    const csm = window.CloudSyncManager;
+    if (!csm || evBusy) return;
+
+    if (evPendingAction !== eventId) {
+      evPendingAction = eventId;
+      renderEventBoard();
+      evSetLive(action === 'cancel'
+        ? 'Bấm lần nữa để xác nhận huỷ đăng ký.'
+        : 'Bấm lần nữa để xác nhận đăng ký.');
+      return;
+    }
+    evPendingAction = '';
+
+    const id = evResolveMssv();
+    if (!/^[A-Za-z0-9_-]{2,32}$/.test(id)) {
+      evSetLive('Hãy nhập MSSV của bạn trước khi đăng ký.');
+      renderEventBoard();
+      return;
+    }
+    if (!evMssv || evMssv !== id) {
+      await evConfirmMssv();
+      if (!evMssv) return;
+    }
+
+    evBusy = true;
+    evSetLive(action === 'cancel' ? 'Đang huỷ đăng ký…' : 'Đang giữ chỗ cho bạn…');
+    let res = null;
+    try {
+      res = action === 'cancel'
+        ? await csm.cancelEventReg(eventId, evMssv)
+        : await csm.registerEvent(eventId, evMssv, evFullName);
+    } catch (err) {
+      res = { success: false, error: 'Không kết nối được Đám mây. Hãy thử lại.' };
+    }
+    evBusy = false;
+
+    if (res && res.success) {
+      const message = action === 'cancel'
+        ? 'Đã huỷ đăng ký. Chỗ này đã trống lại.'
+        : 'Đăng ký thành công. Bạn đã có chỗ.';
+      evSetLive(message);
+      showToast(message, 'success');
+    } else {
+      const message = (res && res.error) || 'Chưa mở đăng ký trực tuyến.';
+      evSetLive(message);
+      showToast(message, 'error');
+    }
+
+    await evRefreshSeats();
+    renderEventBoard();
+    evFocusChip(eventId);
+  }
+
+  function evScheduleAutoRefresh() {
+    if (evRefreshTimer) {
+      clearInterval(evRefreshTimer);
+      evRefreshTimer = null;
+    }
+    evRefreshTimer = setInterval(() => {
+      if (document.hidden) return;
+      if (evBusy) return;
+      if (Object.keys(evBoardMap).length === 0) return;
+      evRefreshSeats();
+    }, EVENT_REFRESH_MS);
+  }
+
+  function initEventBoard() {
+    if (!evBoardApi()) return;
+    evBoardMap = readEventBoardStore();
+    renderEventBoard();
+
+    const btnRefresh = document.getElementById('btn-ev-refresh');
+    if (btnRefresh) {
+      btnRefresh.addEventListener('click', async () => {
+        evSetLive('Đang tải lại số chỗ còn trống…');
+        const ok = await evRefreshSeats({ loud: true });
+        if (ok) evSetLive('Đã tải lại số chỗ còn trống.');
+      });
+    }
+
+    const btnCheck = document.getElementById('btn-ev-check-mssv');
+    if (btnCheck) btnCheck.addEventListener('click', () => { evConfirmMssv(); });
+
+    const list = document.getElementById('ev-list');
+    if (list) {
+      list.addEventListener('click', (e) => {
+        const btn = e.target && e.target.closest ? e.target.closest('.ev-action') : null;
+        if (!btn) return;
+        if (btn.getAttribute('aria-disabled') === 'true') return;
+        handleEventAction(btn.getAttribute('data-ev-id'), btn.getAttribute('data-ev-act'));
+      });
+    }
+
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden && Object.keys(evBoardMap).length > 0) evRefreshSeats();
+    });
+
+    // Bảng sự kiện do Cloud ghi vào máy: dựng lại ngay khi có bản mới.
+    window.addEventListener('ts:data-changed', (e) => {
+      const keys = (e.detail && Array.isArray(e.detail.keys)) ? e.detail.keys : [];
+      if (keys.length === 0 || keys.includes(EVENT_BOARD_KEY)) {
+        evBoardMap = readEventBoardStore();
+        renderEventBoard();
+      }
+    });
+
+    if (Object.keys(evBoardMap).length > 0) {
+      evRefreshSeats();
+      evScheduleAutoRefresh();
+    } else {
+      evScheduleAutoRefresh();
+    }
   }
 
   // Phím tắt bí mật dành cho Ban Điều Hành Tuyển Sinh (Ctrl + Shift + A)
