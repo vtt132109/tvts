@@ -1310,7 +1310,7 @@
   <!-- ====================================================================
        MODAL 4: BẢNG TÍNH XUẤT EXCEL & SAO CHÉP GOOGLE SHEETS CHUẨN HCM-UTE
        ==================================================================== -->
-  <div class="modal-overlay excel-modal-overlay" id="excel-export-modal" role="dialog" aria-modal="true" aria-labelledby="excel-export-modal-title" tabindex="-1">
+  <div class="modal-overlay excel-modal-overlay modal-z-nested" id="excel-export-modal" role="dialog" aria-modal="true" aria-labelledby="excel-export-modal-title" tabindex="-1">
     <div class="modal-box excel-modal-dialog">
       <div class="modal-header excel-modal-head">
         <div class="excel-head-brand">
@@ -1595,7 +1595,7 @@
   <div class="modal-overlay modal-backdrop" id="modal-backup-center" role="dialog" aria-modal="true" aria-labelledby="modal-backup-center-title" tabindex="-1" style="display: none;">
     <div class="modal-content modal-size-lg">
       <div class="modal-header">
-        <h3 class="modal-title" id="modal-backup-center-title" style="display: flex; align-items: center; gap: 0.5rem;">
+        <h3 class="modal-title modal-title-row" id="modal-backup-center-title">
           <span>💾 Trung Tâm Sao Lưu & Khôi Phục Dữ Liệu Tuyển Sinh</span>
         </h3>
         <button type="button" class="modal-close-btn" id="btn-close-backup-modal" aria-label="Đóng hộp thoại">&times;</button>
@@ -1603,7 +1603,7 @@
       <div class="modal-body">
         
         <!-- Tab chuyển đổi chức năng sao lưu -->
-        <div class="backup-tabs-nav">
+        <div class="backup-tabs-nav modal-tabs-row">
           <button type="button" class="backup-tab-btn active" data-backup-tab="tab-web-backups" id="btn-tab-web-backups">
             🗄️ Sao Lưu Trên Web (Lưu 6 Tháng)
           </button>
@@ -1620,40 +1620,40 @@
 
         <!-- Tab 0: Sao Lưu Trực Tiếp Trên Web (Tối Đa 6 Tháng) -->
         <div class="backup-tab-content" id="tab-web-backups">
-          <div style="background: linear-gradient(135deg, rgba(99, 102, 241, 0.08), rgba(16, 185, 129, 0.08)); border: 1.5px solid var(--primary-light, #818cf8); border-radius: var(--radius-md); padding: 1rem 1.25rem; margin-bottom: 1.25rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.85rem;">
+          <div class="backup-hero">
             <div>
-              <div style="font-weight: 700; font-size: 0.98rem; color: var(--text-main); display: flex; align-items: center; gap: 0.4rem;">
+              <div class="backup-hero-title">
                 <span>🗄️ Cơ Chế Sao Lưu Trực Tiếp Trên Trình Duyệt Web</span>
-                <span class="badge" style="background: #10b981; color: #fff; font-size: 0.72rem; padding: 0.2rem 0.6rem; border-radius: var(--radius-full);">Tối đa 6 Tháng</span>
+                <span class="badge backup-retention-badge">Tối đa 6 Tháng</span>
               </div>
-              <div style="font-size: 0.82rem; color: var(--text-muted); margin-top: 0.25rem; line-height: 1.45;">
+              <div class="backup-hero-desc">
                 Dữ liệu được lưu trữ tự động an toàn trong trình duyệt web. Khôi phục nhanh 1-click bất kỳ lúc nào. Hệ thống tự động dọn dẹp các bản sao lưu cũ quá 6 tháng (180 ngày).
               </div>
             </div>
-            <div style="display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap;">
-              <button type="button" class="btn btn-primary" id="btn-create-web-backup" onclick="window.adminTriggerCreateWebBackup && window.adminTriggerCreateWebBackup()" style="font-weight: 700; display: inline-flex; align-items: center; gap: 0.4rem;">
+            <div class="backup-hero-actions">
+              <button type="button" class="btn btn-primary" id="btn-create-web-backup" onclick="window.adminTriggerCreateWebBackup && window.adminTriggerCreateWebBackup()">
                 <span>💾 Tạo Bản Sao Lưu Trên Web Ngay</span>
               </button>
-              <button type="button" class="btn btn-secondary" id="btn-quick-backup-current-month" onclick="window.adminQuickBackupCurrentMonth && window.adminQuickBackupCurrentMonth()" style="font-weight: 700; display: inline-flex; align-items: center; gap: 0.4rem; background: #eef2ff; color: #4338ca; border: 1.5px solid #a5b4fc;" title="Tạo ngay bản sao lưu cho tháng hiện tại chỉ với 1-click">
+              <button type="button" class="btn btn-secondary" id="btn-quick-backup-current-month" onclick="window.adminQuickBackupCurrentMonth && window.adminQuickBackupCurrentMonth()" title="Tạo ngay bản sao lưu cho tháng hiện tại chỉ với 1-click">
                 <span>⚡ Tạo Bản Sao Lưu Tháng Này</span>
               </button>
             </div>
           </div>
 
           <!-- Thanh Thống Kê Dung Lượng & Bản Sao Lưu -->
-          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.85rem; font-size: 0.84rem; flex-wrap: wrap; gap: 0.5rem;">
-            <div style="font-weight: 700; color: var(--text-main); display: flex; align-items: center; gap: 0.4rem;">
+          <div class="modal-toolbar-row">
+            <div class="modal-section-title modal-title-row">
               <span>📋 Danh Sách Các Bản Sao Lưu Đã Lưu (Tối Đa 6 Bản):</span>
-              <span id="web-backup-count-badge" class="badge" style="background: var(--bg-card-hover); border: 1px solid var(--border-color); color: var(--text-main); font-size: 0.76rem; padding: 0.15rem 0.55rem; border-radius: var(--radius-full);">0 / 6 bản</span>
+              <span id="web-backup-count-badge" class="badge backup-count-badge">0 / 6 bản</span>
             </div>
-            <div style="color: var(--text-muted);" id="web-backup-storage-info">
+            <div class="form-hint" id="web-backup-storage-info">
               Dung lượng đã dùng: 0 KB | Hạn lưu: 180 ngày gần nhất
             </div>
           </div>
 
           <!-- Bảng Danh Sách Bản Sao Lưu Trên Web -->
-          <div class="web-backup-table-wrapper" style="border: 1px solid var(--border-color); border-radius: var(--radius-md); overflow-x: auto; background: var(--bg-card);">
-            <table class="user-mgmt-table" style="margin: 0; min-width: 680px;" aria-label="Danh sách bản sao lưu trên web">
+          <div class="web-backup-table-wrapper">
+            <table class="user-mgmt-table table-as-cards" aria-label="Danh sách bản sao lưu trên web">
               <thead>
                 <tr>
                   <th style="width: 45px; text-align: center;">STT</th>
@@ -1671,14 +1671,14 @@
           </div>
 
           <!-- Hộp hướng dẫn & gợi ý -->
-          <div style="margin-top: 1rem; padding: 0.85rem 1rem; background: #f8fafc; border-radius: var(--radius-sm); border: 1px solid var(--border-color); font-size: 0.8rem; color: var(--text-muted); line-height: 1.5;">
+          <div class="backup-tips">
             💡 <em><strong>Mẹo an toàn:</strong> Khi bạn bấm "Khôi Phục Nhanh", toàn bộ hệ thống (danh sách sinh viên, lịch phân công 4 tuần, cấu hình cổng và tài khoản cán bộ) sẽ được đưa về chính xác trạng thái của thời điểm sao lưu đó. Khi bạn bấm "Khởi Tạo Lịch Tháng Mới", hệ thống cũng sẽ tự động lưu 1 snapshot vào danh sách này.</em>
           </div>
         </div>
 
         <!-- Tab 1: Xuất Bản Sao Lưu -->
         <div class="backup-tab-content" id="tab-export-backup" style="display: none;">
-          <p style="font-size: 0.88rem; color: var(--text-muted); margin-bottom: 1.25rem;">
+          <p class="modal-lead">
             Tải về toàn bộ cơ sở dữ liệu hệ thống (Danh sách sinh viên, Cấu hình cổng, Bảng phân công 4 tuần, Đề xuất đổi ca và Tài khoản cán bộ) thành 1 file <code>.json</code> an toàn để lưu trữ dự phòng định kỳ.
           </p>
 
@@ -1701,12 +1701,12 @@
             </div>
           </div>
 
-          <div style="background: var(--bg-card-hover); padding: 1rem 1.25rem; border-radius: var(--radius-md); border: 1px solid var(--border-color); display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.75rem;">
+          <div class="backup-download-row">
             <div>
-              <div style="font-weight: 700; font-size: 0.95rem; color: var(--text-main);">Tải về Snapshot Dữ Liệu Hệ Thống</div>
-              <div style="font-size: 0.8rem; color: var(--text-muted);">Định dạng chuẩn JSON, mã hóa UTF-8 tiếng Việt đầy đủ</div>
+              <div class="modal-section-title">Tải về Snapshot Dữ Liệu Hệ Thống</div>
+              <div class="form-hint">Định dạng chuẩn JSON, mã hóa UTF-8 tiếng Việt đầy đủ</div>
             </div>
-            <button type="button" class="btn btn-primary" id="btn-download-backup-json" style="font-weight: 700;">
+            <button type="button" class="btn btn-primary" id="btn-download-backup-json">
               <span>⬇️ Tải Về File Sao Lưu (.json)</span>
             </button>
           </div>
@@ -1714,31 +1714,31 @@
 
         <!-- Tab 2: Phục Hồi Dữ Liệu -->
         <div class="backup-tab-content" id="tab-restore-backup" style="display: none;">
-          <p style="font-size: 0.88rem; color: var(--text-muted); margin-bottom: 1.25rem;">
+          <p class="modal-lead">
             Chọn file backup <code>.json</code> đã tải về trước đó để khôi phục lại dữ liệu toàn hệ thống. Hệ thống sẽ kiểm tra tính toàn vẹn của file trước khi ghi đè.
           </p>
 
           <div class="backup-dropzone" id="backup-file-dropzone">
             <input type="file" id="input-backup-file" accept=".json,application/json" style="display: none;" aria-label="Chọn file JSON sao lưu hệ thống">
-            <div style="font-size: 2.2rem; margin-bottom: 0.35rem;">📂</div>
-            <div style="font-weight: 700; font-size: 1rem; margin-bottom: 0.25rem;">
-              Kéo thả file sao lưu (.json) vào đây hoặc <span style="color: var(--primary); text-decoration: underline;">chọn file từ máy tính</span>
+            <div class="import-icon">📂</div>
+            <div class="dropzone-title">
+              Kéo thả file sao lưu (.json) vào đây hoặc <span class="dropzone-link">chọn file từ máy tính</span>
             </div>
-            <div style="font-size: 0.78rem; color: var(--text-muted);">
+            <div class="dropzone-hint">
               File sao lưu định dạng .json do Hệ thống Ban Tư Vấn Tuyển Sinh tạo ra
             </div>
           </div>
 
-          <div id="backup-preview-box" style="display: none; background: var(--bg-card-hover); padding: 1.25rem; border-radius: var(--radius-md); border: 1.5px solid var(--primary); margin-bottom: 1.25rem;">
-            <div style="font-weight: 700; font-size: 0.95rem; color: var(--primary); margin-bottom: 0.5rem;" id="backup-preview-title">
+          <div id="backup-preview-box" class="backup-preview-box" style="display: none;">
+            <div class="backup-preview-title" id="backup-preview-title">
               ✓ File Hợp Lệ Sẵn Sàng Khôi Phục
             </div>
-            <div style="font-size: 0.85rem; line-height: 1.6;" id="backup-preview-details">
+            <div class="backup-preview-details" id="backup-preview-details">
               <!-- File summary injected here -->
             </div>
-            <div style="margin-top: 1rem; display: flex; justify-content: flex-end; gap: 0.75rem;">
+            <div class="backup-preview-actions">
               <button type="button" class="btn btn-secondary btn-sm" id="btn-cancel-restore-preview">Hủy Bỏ</button>
-              <button type="button" class="btn btn-primary btn-sm" id="btn-confirm-restore" style="font-weight: 700;">
+              <button type="button" class="btn btn-primary btn-sm" id="btn-confirm-restore">
                 <span>🚀 Xác Nhận Khôi Phục Ngay</span>
               </button>
             </div>
@@ -1747,15 +1747,15 @@
 
         <!-- Tab 3: Khởi Tạo Tháng Mới -->
         <div class="backup-tab-content" id="tab-new-month-reset" style="display: none;">
-          <p style="font-size: 0.88rem; color: var(--text-muted); margin-bottom: 1.25rem;">
+          <p class="modal-lead">
             Khi bước sang kỳ tuyển sinh tháng mới, bạn có thể lưu trữ lịch trực tháng cũ và làm sạch bảng 4 tuần để chuẩn bị phân công mới, <strong>trong khi vẫn bảo tồn 100% danh sách sinh viên đăng ký</strong>.
           </p>
 
-          <div style="background: rgba(245, 158, 11, 0.08); border: 1.5px solid #f59e0b; padding: 1.25rem; border-radius: var(--radius-md); margin-bottom: 1.25rem;">
-            <h4 style="color: #b45309; font-weight: 700; font-size: 0.95rem; margin-bottom: 0.4rem;">
+          <div class="tonal-banner tonal-banner--warn">
+            <h4 class="tonal-banner-title">
               ⚠️ Thao Tác Khởi Tạo Kỳ Trực Mới:
             </h4>
-            <ul style="font-size: 0.85rem; color: var(--text-main); margin-left: 1.25rem; line-height: 1.6;">
+            <ul class="backup-danger-list">
               <li>Tự động tạo 1 bản sao lưu dự phòng kỳ cũ trước khi đặt lại.</li>
               <li>Xóa sạch lịch phân công 4 tuần để xếp ca từ đầu.</li>
               <li>Xóa các đề xuất đổi ca của kỳ cũ.</li>
@@ -1763,15 +1763,15 @@
             </ul>
           </div>
 
-          <div style="display: flex; justify-content: flex-end;">
-            <button type="button" class="btn btn-warning" id="btn-start-new-month" style="font-weight: 700;">
+          <div class="backup-preview-actions">
+            <button type="button" class="btn btn-danger-outline" id="btn-start-new-month">
               <span>🗂️ Khởi Tạo Lịch Tháng Mới</span>
             </button>
           </div>
         </div>
 
       </div>
-      <div class="modal-footer" style="display: flex; justify-content: flex-end;">
+      <div class="modal-footer modal-footer--end">
         <button type="button" class="btn btn-secondary" id="btn-close-backup-footer">Đóng Hộp Thoại</button>
       </div>
     </div> <!-- /.modal-content -->
@@ -1781,90 +1781,90 @@
        MODAL 6: BẢNG CHẤM CÔNG CTV THEO THÁNG (PAYROLL-01)
        Tổng hợp ca trực văn phòng 4 tuần + các sự kiện ngoại kiểm đi tour
        ==================================================================== -->
-  <div class="modal-overlay modal-backdrop" id="modal-month-payroll" role="dialog" aria-modal="true" aria-labelledby="month-payroll-title" tabindex="-1" style="display: none; z-index: 1060;">
+  <div class="modal-overlay modal-backdrop" id="modal-month-payroll" role="dialog" aria-modal="true" aria-labelledby="month-payroll-title" tabindex="-1" style="display: none;">
     <div class="modal-content payroll-modal-dialog modal-size-xl">
       
       <!-- Modal Header -->
-      <div class="modal-header payroll-modal-header" style="background: linear-gradient(135deg, #1e1b4b, #312e81); color: #ffffff; padding: 1.1rem 1.5rem; border-top-left-radius: var(--radius-lg); border-top-right-radius: var(--radius-lg);">
-        <div style="display: flex; align-items: center; gap: 0.85rem;">
-          <div class="payroll-header-icon" style="font-size: 1.75rem; background: rgba(255, 255, 255, 0.12); width: 48px; height: 48px; border-radius: 12px; display: flex; align-items: center; justify-content: center;">
+      <div class="modal-header payroll-modal-header">
+        <div class="payroll-head-brand">
+          <div class="payroll-header-icon">
             📋
           </div>
           <div>
-            <h3 class="modal-title" id="month-payroll-title" style="color: #ffffff; font-size: 1.25rem; font-weight: 800; margin-bottom: 0.2rem; letter-spacing: -0.01em;">
+            <h3 class="modal-title" id="month-payroll-title">
               📋 BẢNG CHẤM CÔNG CTV - THÁNG 10/2026
             </h3>
-            <p id="month-payroll-subtitle" style="font-size: 0.82rem; color: #c7d2fe; margin: 0;">
+            <p class="modal-subtitle" id="month-payroll-subtitle">
               Tổng hợp số ca trực văn phòng luân phiên 4 tuần của cộng tác viên tuyển sinh
             </p>
           </div>
         </div>
-        <button type="button" class="modal-close-btn" id="btn-close-month-payroll-modal" onclick="window.adminCloseMonthPayroll && window.adminCloseMonthPayroll()" style="color: #ffffff; background: rgba(255,255,255,0.15);" aria-label="Đóng bảng chấm công">&times;</button>
+        <button type="button" class="modal-close-btn" id="btn-close-month-payroll-modal" onclick="window.adminCloseMonthPayroll && window.adminCloseMonthPayroll()" aria-label="Đóng bảng chấm công">&times;</button>
       </div>
 
       <!-- Modal Body -->
-      <div class="modal-body payroll-modal-body" style="padding: 1.25rem 1.5rem; overflow-y: auto; flex: 1;">
+      <div class="modal-body payroll-modal-body">
         
         <!-- 4 Ô Chỉ Số Thống Kê (Summary 4 Cards) -->
-        <div class="payroll-stats-grid" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1rem; margin-bottom: 1.25rem;">
+        <div class="payroll-stats-grid">
           
-          <div class="payroll-stat-card card-students" style="background: var(--bg-card); border: 1.5px solid var(--border-color); border-radius: var(--radius-md); padding: 1rem; display: flex; align-items: center; gap: 1rem; box-shadow: var(--shadow-sm);">
-            <div class="stat-icon-wrap" style="width: 44px; height: 44px; border-radius: 10px; background: #e0e7ff; color: #4338ca; display: flex; align-items: center; justify-content: center; font-size: 1.4rem;">
+          <div class="payroll-stat-card card-students">
+            <div class="stat-icon-wrap payroll-stat-icon">
               👥
             </div>
             <div>
-              <div style="font-size: 0.78rem; font-weight: 600; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.05em;">Tổng CTV Nhận Công</div>
-              <div class="stat-value" id="payroll-stat-total-students" style="font-size: 1.6rem; font-weight: 800; color: var(--text-main); line-height: 1.2;">0</div>
+              <div class="payroll-stat-label">Tổng CTV Nhận Công</div>
+              <div class="stat-value" id="payroll-stat-total-students">0</div>
             </div>
           </div>
 
-          <div class="payroll-stat-card card-office" style="background: var(--bg-card); border: 1.5px solid var(--border-color); border-radius: var(--radius-md); padding: 1rem; display: flex; align-items: center; gap: 1rem; box-shadow: var(--shadow-sm);">
-            <div class="stat-icon-wrap" style="width: 44px; height: 44px; border-radius: 10px; background: #ede9fe; color: #6366f1; display: flex; align-items: center; justify-content: center; font-size: 1.4rem;">
+          <div class="payroll-stat-card card-office">
+            <div class="stat-icon-wrap payroll-stat-icon">
               🏢
             </div>
             <div>
-              <div style="font-size: 0.78rem; font-weight: 600; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.05em;">Tổng Ca Trực VP (4 tuần)</div>
-              <div class="stat-value" id="payroll-stat-office-shifts" style="font-size: 1.6rem; font-weight: 800; color: #4f46e5; line-height: 1.2;">0</div>
+              <div class="payroll-stat-label">Tổng Ca Trực VP (4 tuần)</div>
+              <div class="stat-value" id="payroll-stat-office-shifts">0</div>
             </div>
           </div>
 
           <div class="payroll-stat-card card-events" style="display: none;" id="payroll-stat-event-card">
-            <div class="stat-icon-wrap" style="width: 44px; height: 44px; border-radius: 10px; background: #fdf2f8; color: #db2777; display: flex; align-items: center; justify-content: center; font-size: 1.4rem;">
+            <div class="stat-icon-wrap payroll-stat-icon">
               🎟️
             </div>
             <div>
-              <div style="font-size: 0.78rem; font-weight: 600; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.05em;">Tổng Công Sự Kiện</div>
-              <div class="stat-value" id="payroll-stat-event-units" style="font-size: 1.6rem; font-weight: 800; color: #db2777; line-height: 1.2;">0</div>
+              <div class="payroll-stat-label">Tổng Công Sự Kiện</div>
+              <div class="stat-value" id="payroll-stat-event-units">0</div>
             </div>
           </div>
 
-          <div class="payroll-stat-card card-total-highlight" style="background: linear-gradient(135deg, rgba(16, 185, 129, 0.1), rgba(5, 150, 105, 0.15)); border: 2px solid #10b981; border-radius: var(--radius-md); padding: 1rem; display: flex; align-items: center; gap: 1rem; box-shadow: 0 4px 12px rgba(16, 185, 129, 0.15);">
-            <div class="stat-icon-wrap" style="width: 44px; height: 44px; border-radius: 10px; background: #10b981; color: #ffffff; display: flex; align-items: center; justify-content: center; font-size: 1.4rem; box-shadow: 0 2px 8px rgba(16, 185, 129, 0.35);">
+          <div class="payroll-stat-card card-total-highlight">
+            <div class="stat-icon-wrap payroll-stat-icon">
               🏆
             </div>
             <div>
-              <div style="font-size: 0.78rem; font-weight: 700; color: #065f46; text-transform: uppercase; letter-spacing: 0.05em;">TỔNG CÔNG TOÀN BAN</div>
-              <div class="stat-value" id="payroll-stat-total-units" style="font-size: 1.75rem; font-weight: 800; color: #047857; line-height: 1.2;">0</div>
+              <div class="payroll-stat-label">TỔNG CÔNG TOÀN BAN</div>
+              <div class="stat-value" id="payroll-stat-total-units">0</div>
             </div>
           </div>
 
         </div>
 
         <!-- Toolbar Bộ Lọc & Tìm Kiếm & Nút Xuất/In -->
-        <div class="payroll-toolbar" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.85rem; margin-bottom: 1rem; background: var(--bg-card); padding: 0.85rem 1rem; border-radius: var(--radius-md); border: 1px solid var(--border-color);">
+        <div class="payroll-toolbar">
           
           <!-- Ô Tìm Kiếm Nhanh CTV -->
-          <div class="search-input-wrap" style="min-width: 250px; flex: 1; max-width: 380px;">
+          <div class="search-input-wrap payroll-search-wrap">
             <span class="search-icon">🔍</span>
             <input type="text" id="input-search-payroll" class="form-input" placeholder="Tìm kiếm theo Tên hoặc MSSV…" aria-label="Tìm kiếm CTV trong bảng chấm công">
           </div>
 
           <!-- Nút In & Xuất Excel -->
-          <div class="payroll-actions" style="display: flex; align-items: center; gap: 0.5rem;">
-            <button type="button" class="btn btn-secondary btn-sm" id="btn-print-month-payroll" onclick="window.adminPrintMonthPayroll && window.adminPrintMonthPayroll()" style="font-weight: 700; display: inline-flex; align-items: center; gap: 0.35rem;" title="In bảng chấm công chuẩn A4 ngang">
+          <div class="payroll-actions cloud-row">
+            <button type="button" class="btn btn-secondary btn-sm" id="btn-print-month-payroll" onclick="window.adminPrintMonthPayroll && window.adminPrintMonthPayroll()" title="In bảng chấm công chuẩn A4 ngang">
               <span>🖨️ In Bảng Công</span>
             </button>
-            <button type="button" class="btn btn-primary btn-sm" id="btn-export-month-payroll-excel" onclick="window.adminExportMonthPayrollExcel && window.adminExportMonthPayrollExcel()" style="background: #107c41; border: none; font-weight: 700; display: inline-flex; align-items: center; gap: 0.35rem;" title="Xuất file bảng tính Excel (.xls)">
+            <button type="button" class="btn btn-primary btn-sm" id="btn-export-month-payroll-excel" onclick="window.adminExportMonthPayrollExcel && window.adminExportMonthPayrollExcel()" title="Xuất file bảng tính Excel (.xls)">
               <span>📊 Xuất Excel (.xls)</span>
             </button>
           </div>
@@ -1872,8 +1872,8 @@
         </div>
 
         <!-- Bảng Danh Sách Chấm Công CTV -->
-        <div class="payroll-table-container" style="border: 1px solid var(--border-color); border-radius: var(--radius-md); overflow-x: auto; background: var(--bg-card); max-height: 480px;">
-          <table class="data-table payroll-table" id="table-month-payroll" style="margin: 0; min-width: 820px;" aria-label="Bảng chấm công cộng tác viên">
+        <div class="payroll-table-container">
+          <table class="data-table payroll-table table-as-cards" id="table-month-payroll" aria-label="Bảng chấm công cộng tác viên">
             <thead>
               <tr>
                 <th style="width: 50px; text-align: center;">STT</th>
@@ -1892,11 +1892,11 @@
         </div>
 
         <!-- Hướng dẫn & Quy định tính công -->
-        <div class="payroll-policy-note" style="margin-top: 1rem; padding: 0.75rem 1rem; background: var(--bg-card-hover); border-radius: var(--radius-sm); border: 1px dashed var(--border-color); font-size: 0.8rem; color: var(--text-muted); display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.5rem;">
+        <div class="payroll-policy-note">
           <div>
             📌 <strong>Quy tắc tính công:</strong> 1 Ca trực văn phòng (Sáng/Chiều) = <strong>1 công</strong>.
           </div>
-          <div style="font-weight: 600; color: var(--primary);">
+          <div class="payroll-policy-contact">
             Mọi thắc mắc về ca trực vui lòng liên hệ Ban Điều Hành Tuyển Sinh.
           </div>
         </div>
@@ -1904,8 +1904,8 @@
       </div>
 
       <!-- Modal Footer -->
-      <div class="modal-footer payroll-modal-footer" style="padding: 0.9rem 1.5rem; background: var(--bg-card); border-top: 1px solid var(--border-color); display: flex; justify-content: space-between; align-items: center;">
-        <div style="font-size: 0.82rem; color: var(--text-muted);" id="payroll-footer-summary-text">
+      <div class="modal-footer payroll-modal-footer">
+        <div class="payroll-footer-summary" id="payroll-footer-summary-text">
           Hiển thị 0 CTV trong danh sách
         </div>
         <button type="button" class="btn btn-secondary" id="btn-close-month-payroll-footer" onclick="window.adminCloseMonthPayroll && window.adminCloseMonthPayroll()">
@@ -1919,14 +1919,14 @@
   <!-- ====================================================================
        MODAL 8: CHI TIẾT CÔNG TRỰC CỦA 1 CTV TRONG THÁNG
        ==================================================================== -->
-  <div class="modal-overlay modal-backdrop" id="modal-payroll-student-detail" role="dialog" aria-modal="true" aria-labelledby="payroll-detail-student-name" tabindex="-1" style="display: none; z-index: 1080;">
+  <div class="modal-overlay modal-backdrop modal-z-nested" id="modal-payroll-student-detail" role="dialog" aria-modal="true" aria-labelledby="payroll-detail-student-name" tabindex="-1" style="display: none;">
     <div class="modal-content">
-      <div class="modal-header" style="background: var(--bg-card-hover); border-bottom: 1px solid var(--border-color);">
+      <div class="modal-header">
         <div>
-          <h3 class="modal-title" id="payroll-detail-student-name" style="font-size: 1.1rem; color: var(--text-main);">
+          <h3 class="modal-title" id="payroll-detail-student-name">
             👤 Chi Tiết Công Trực: -
           </h3>
-          <p id="payroll-detail-student-meta" style="font-size: 0.8rem; color: var(--text-muted); margin: 0;">
+          <p class="modal-subtitle" id="payroll-detail-student-meta">
             MSSV: - &bull; -
           </p>
         </div>
@@ -1934,28 +1934,28 @@
       </div>
       <div class="modal-body">
         
-        <div style="margin-bottom: 1.25rem;">
-          <div style="font-weight: 700; font-size: 0.88rem; color: var(--text-main); margin-bottom: 0.4rem; display: flex; align-items: center; gap: 0.4rem;">
+        <div class="payroll-detail-group">
+          <div class="payroll-detail-head">
             <span>🏢 Các Ca Trực Văn Phòng (4 Tuần):</span>
-            <span class="badge" id="payroll-detail-office-count" style="background: #ede9fe; color: #4338ca;">0 ca</span>
+            <span class="badge badge-office-count" id="payroll-detail-office-count">0 ca</span>
           </div>
-          <ul id="payroll-detail-office-list" style="margin-left: 1.25rem; font-size: 0.85rem; line-height: 1.7; color: var(--text-main);">
+          <ul class="payroll-detail-list" id="payroll-detail-office-list">
             <li>Chưa có ca trực nào</li>
           </ul>
         </div>
 
-        <div style="display: none;">
-          <div style="font-weight: 700; font-size: 0.88rem; color: var(--text-main); margin-bottom: 0.4rem; display: flex; align-items: center; gap: 0.4rem;">
-            <span>🎟️ Các Sự Kiện & Tour Tham Gia:</span>
-            <span class="badge" id="payroll-detail-event-count" style="background: #fdf2f8; color: #db2777;">0 sự kiện</span>
+        <div class="payroll-detail-group" style="display: none;">
+          <div class="payroll-detail-head">
+            <span>🎟️ Các Sự Kiện &amp; Tour Tham Gia:</span>
+            <span class="badge badge-event-count" id="payroll-detail-event-count">0 sự kiện</span>
           </div>
-          <ul id="payroll-detail-event-list" style="margin-left: 1.25rem; font-size: 0.85rem; line-height: 1.7; color: var(--text-main);">
+          <ul class="payroll-detail-list" id="payroll-detail-event-list">
             <li>Chưa tham gia sự kiện nào</li>
           </ul>
         </div>
 
       </div>
-      <div class="modal-footer" style="display: flex; justify-content: flex-end;">
+      <div class="modal-footer modal-footer--end">
         <button type="button" class="btn btn-secondary btn-sm" onclick="window.adminClosePayrollStudentDetail && window.adminClosePayrollStudentDetail()">
           Đóng Hộp Thoại
         </button>
@@ -1966,52 +1966,52 @@
   <!-- ====================================================================
        MODAL TRUNG TÂM ĐỒNG BỘ ĐÁM MÂY (FIREBASE CLOUD SYNC CENTER)
        ==================================================================== -->
-  <div class="modal-overlay modal-backdrop" id="modal-cloud-sync" role="dialog" aria-modal="true" aria-labelledby="modal-cloud-sync-title" tabindex="-1" style="display: none; z-index: 1070;">
+  <div class="modal-overlay modal-backdrop" id="modal-cloud-sync" role="dialog" aria-modal="true" aria-labelledby="modal-cloud-sync-title" tabindex="-1" style="display: none;">
     <div class="modal-content modal-size-lg">
       <div class="modal-header">
         <div>
-          <h2 class="modal-title" id="modal-cloud-sync-title" style="display: flex; align-items: center; gap: 0.5rem;">
+          <h2 class="modal-title modal-title-row" id="modal-cloud-sync-title">
             <span>☁️</span> <span>Trung Tâm Đồng Bộ Đám Mây (Firebase Cloud Sync)</span>
           </h2>
-          <p style="font-size: 0.82rem; color: var(--text-muted); margin-top: 0.2rem;">
+          <p class="modal-subtitle">
             Đồng bộ danh sách CTV, lịch trực và tài khoản cán bộ giữa mọi máy tính, điện thoại. Mật khẩu/PIN chỉ được đồng bộ dưới dạng <strong>hash có muối</strong> — không đọc được kể cả khi database bị lộ.
           </p>
         </div>
         <button type="button" class="modal-close" onclick="window.adminCloseCloudSyncModal && window.adminCloseCloudSyncModal()" aria-label="Đóng">&times;</button>
       </div>
 
-      <div class="modal-body" style="padding: 1.25rem;">
+      <div class="modal-body">
         <!-- Trạng thái kết nối hiện tại -->
-        <div id="cloud-sync-status-card" style="background: var(--bg-surface-2, #f8fafc); border: 1px solid var(--border-color, #e2e8f0); border-radius: 8px; padding: 1rem; margin-bottom: 1.25rem; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.75rem;">
-          <div style="display: flex; align-items: center; gap: 0.75rem;">
-            <div id="cloud-status-indicator" style="width: 14px; height: 14px; border-radius: 50%; background: #94a3b8;"></div>
+        <div id="cloud-sync-status-card" class="cloud-status-card">
+          <div class="cloud-status-main">
+            <div id="cloud-status-indicator" class="cloud-status-dot"></div>
             <div>
-              <div style="font-weight: 700; font-size: 0.95rem; color: var(--text-main);" id="cloud-status-title">Chế độ Cục bộ (Local-Only)</div>
-              <div style="font-size: 0.8rem; color: var(--text-muted);" id="cloud-status-desc">Dữ liệu hiện chỉ lưu trên trình duyệt máy này.</div>
+              <div class="cloud-status-title" id="cloud-status-title">Chế độ Cục bộ (Local-Only)</div>
+              <div class="cloud-status-desc" id="cloud-status-desc">Dữ liệu hiện chỉ lưu trên trình duyệt máy này.</div>
             </div>
           </div>
-          <div style="display: flex; gap: 0.5rem;">
-            <button type="button" class="btn btn-secondary btn-sm" id="btn-cloud-modal-pull" style="font-size: 0.82rem;">
+          <div class="cloud-row">
+            <button type="button" class="btn btn-secondary btn-sm" id="btn-cloud-modal-pull">
               <span>⬇️ Kéo Dữ Liệu Về</span>
             </button>
-            <button type="button" class="btn btn-primary btn-sm" id="btn-cloud-modal-push" style="font-size: 0.82rem;">
+            <button type="button" class="btn btn-primary btn-sm" id="btn-cloud-modal-push">
               <span>⬆️ Đẩy Lên Cloud</span>
             </button>
-            <button type="button" class="btn btn-secondary btn-sm" id="btn-cloud-pull-requests" style="font-size: 0.82rem;" title="Ca rảnh được gộp tự động, không cần duyệt từng yêu cầu; đề xuất đổi ca vẫn chờ duyệt.">
+            <button type="button" class="btn btn-secondary btn-sm" id="btn-cloud-pull-requests" title="Ca rảnh được gộp tự động, không cần duyệt từng yêu cầu; đề xuất đổi ca vẫn chờ duyệt.">
               <span>📥 Kéo Ca Rảnh &amp; Yêu Cầu</span>
             </button>
           </div>
         </div>
 
         <!-- Form cấu hình Firebase -->
-        <div style="border-top: 1px solid var(--border-color, #e2e8f0); padding-top: 1rem;">
-          <h3 style="font-size: 0.95rem; font-weight: 700; color: var(--text-main); margin-bottom: 0.75rem; display: flex; align-items: center; gap: 0.4rem;">
+        <div class="cloud-section-divider">
+          <h3 class="cloud-section-title">
             <span>⚙️ Cấu Hình Firebase Realtime Database:</span>
           </h3>
 
-          <div class="form-group" style="margin-bottom: 0.85rem;">
-            <label style="display: flex; align-items: center; gap: 0.5rem; font-size: 0.9rem; font-weight: 600; cursor: pointer;">
-              <input type="checkbox" id="cloud-input-enabled" style="width: 16px; height: 16px; accent-color: var(--primary);">
+          <div class="form-group">
+            <label class="choice-card">
+              <input type="checkbox" id="cloud-input-enabled" class="admin-checkbox">
               <span>Kích hoạt tính năng Đồng bộ Đám mây (Cloud Sync)</span>
             </label>
           </div>
@@ -2024,7 +2024,7 @@
             <div class="form-hint" style="font-size: 0.75rem;">URL từ mục Realtime Database trong Google Firebase Console (có đuôi .firebaseio.com).</div>
           </div>
 
-          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; margin-bottom: 0.85rem;">
+          <div class="modal-form-grid">
             <div class="form-group">
               <label class="form-label" for="cloud-input-path" style="font-weight: 600; font-size: 0.85rem;">
                 Nhánh Dữ Liệu (Sync Path)
@@ -2051,8 +2051,8 @@
           </div>
 
           <!-- Đăng nhập Google cho cán bộ: không dùng mật khẩu dùng chung -->
-          <div style="background: var(--bg-subtle); border: 1px solid var(--border-color); border-radius: var(--radius-md); padding: 0.85rem; margin-bottom: 0.85rem;">
-            <div style="font-size: 0.85rem; font-weight: 700; color: var(--text-main); margin-bottom: 0.5rem;">
+          <div class="cloud-section">
+            <div class="modal-section-title">
               🔐 Quyền Ghi Dữ Liệu (Đăng Nhập Google)
             </div>
             <div class="form-hint" style="font-size: 0.75rem; margin-bottom: 0.6rem;">
@@ -2060,14 +2060,14 @@
               <strong>email trong <code>/staff_emails</code></strong> mới đọc/ghi được dữ liệu riêng tư.
               Sinh viên không cần đăng nhập — trang sinh viên chỉ nhập MSSV.
             </div>
-            <div style="display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap;">
+            <div class="cloud-row">
               <button type="button" class="btn btn-primary btn-sm" id="btn-cloud-google-login">
                 <span>🔐 Đăng Nhập Google</span>
               </button>
               <button type="button" class="btn btn-secondary btn-sm" id="btn-cloud-google-logout" style="display: none;">
                 <span>Đăng Xuất Google</span>
               </button>
-              <span id="cloud-google-auth-status" style="font-size: 0.8rem; color: var(--text-muted);">
+              <span id="cloud-google-auth-status" class="cloud-auth-status">
                 ⛔ Chưa đăng nhập Google — chưa thể đọc/ghi dữ liệu riêng tư.
               </span>
             </div>
@@ -2081,8 +2081,8 @@
           </div>
 
           <!-- Giải phóng MSSV: sinh viên đổi máy/trình duyệt vẫn đăng ký lại được -->
-          <div style="background: var(--bg-subtle); border: 1px solid var(--border-color); border-radius: var(--radius-md); padding: 0.85rem; margin-bottom: 0.85rem;">
-            <div style="font-size: 0.85rem; font-weight: 700; color: var(--text-main); margin-bottom: 0.4rem;">
+          <div class="cloud-section">
+            <div class="modal-section-title">
               🔓 Giải Phóng MSSV Khỏi Phiên Cũ
             </div>
             <div class="form-hint" style="font-size: 0.75rem; margin-bottom: 0.6rem;">
@@ -2091,64 +2091,63 @@
               Sinh viên mở lại cổng và bấm lưu ca rảnh để giữ chỗ cho phiên mới.
               Cần đăng nhập Google cán bộ và đã Publish <code>database.rules.json</code> mới.
             </div>
-            <div style="display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap;">
-              <input id="cloud-release-mssv" class="form-input" type="text" inputmode="numeric"
-                placeholder="Ví dụ: 2310399" autocomplete="off" spellcheck="false"
-                style="font-size: 0.88rem; font-family: monospace; max-width: 220px; margin: 0;">
+            <div class="cloud-row">
+              <input id="cloud-release-mssv" class="form-input cloud-input-mono cloud-input-mssv" type="text" inputmode="numeric"
+                placeholder="Ví dụ: 2310399" autocomplete="off" spellcheck="false">
               <button type="button" class="btn btn-secondary btn-sm" id="btn-cloud-release-mssv">
                 <span>Giải Phóng MSSV</span>
               </button>
             </div>
           </div>
 
-          <div class="form-group" style="margin-bottom: 1.25rem;">
-            <label style="display: flex; align-items: center; gap: 0.5rem; font-size: 0.85rem; cursor: pointer; color: var(--text-main);">
-              <input type="checkbox" id="cloud-input-autosync" checked style="width: 15px; height: 15px; accent-color: var(--primary);">
+          <div class="form-group">
+            <label class="choice-card">
+              <input type="checkbox" id="cloud-input-autosync" checked class="admin-checkbox">
               <span>Tự động đồng bộ lên Đám mây khi có thay đổi trên máy này (Auto-Sync)</span>
             </label>
           </div>
 
           <!-- Nút hành động form -->
-          <div style="display: flex; gap: 0.5rem; align-items: center; justify-content: flex-end; margin-bottom: 1.25rem;">
+          <div class="cloud-row cloud-row--end">
             <button type="button" class="btn btn-secondary btn-sm" id="btn-cloud-test-conn">
               <span>🔍 Kiểm Tra Kết Nối</span>
             </button>
-            <button type="button" class="btn btn-primary btn-sm" id="btn-cloud-save-cfg" style="font-weight: 700;">
+            <button type="button" class="btn btn-primary btn-sm" id="btn-cloud-save-cfg">
               <span>💾 Lưu Cấu Hình</span>
             </button>
           </div>
         </div>
 
         <!-- Cấp quyền cán bộ theo email (không cần vào Firebase Console) -->
-        <div style="border-top: 1px solid var(--border-color, #e2e8f0); padding-top: 1rem; margin-bottom: 1rem;">
-          <h3 style="font-size: 0.95rem; font-weight: 700; color: var(--text-main); margin-bottom: 0.4rem; display: flex; align-items: center; gap: 0.4rem;">
+        <div class="cloud-section-divider">
+          <h3 class="cloud-section-title">
             <span>👥 Cấp Quyền Cán Bộ Theo Email</span>
           </h3>
-          <p class="form-hint" style="font-size: 0.76rem; margin-bottom: 0.6rem;">
+          <p class="form-hint">
             Người được cấp chỉ cần mở trang này và bấm <strong>Đăng nhập bằng Google</strong> bằng đúng email đó —
             không phải tạo node trong Firebase Console.
           </p>
-          <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
-            <input type="email" id="staff-email-input" class="form-input" placeholder="ten@gmail.com"
-                   autocomplete="off" style="flex: 1; min-width: 220px; font-size: 0.88rem;" aria-label="Email cán bộ cần cấp quyền">
-            <button type="button" class="btn btn-primary btn-sm" id="btn-grant-staff-email" style="white-space: nowrap; font-weight: 700;">
+          <div class="cloud-row">
+            <input type="email" id="staff-email-input" class="form-input cloud-input-grow" placeholder="ten@gmail.com"
+                   autocomplete="off" aria-label="Email cán bộ cần cấp quyền">
+            <button type="button" class="btn btn-primary btn-sm" id="btn-grant-staff-email">
               <span>＋ Cấp Quyền</span>
             </button>
           </div>
 
-          <div style="display: flex; align-items: center; justify-content: space-between; margin-top: 0.85rem;">
-            <strong style="font-size: 0.82rem; color: var(--text-main);">Danh sách đã cấp quyền</strong>
-            <button type="button" class="btn btn-secondary btn-sm" id="btn-refresh-staff-emails" style="font-size: 0.78rem;">
+          <div class="modal-toolbar-row cloud-staff-head">
+            <strong class="modal-section-title">Danh sách đã cấp quyền</strong>
+            <button type="button" class="btn btn-secondary btn-sm" id="btn-refresh-staff-emails">
               <span>↻ Tải Lại</span>
             </button>
           </div>
-          <ul id="staff-email-list" style="list-style: none; margin: 0.5rem 0 0; padding: 0; display: flex; flex-direction: column; gap: 0.35rem;"></ul>
-          <div id="staff-email-status" role="status" aria-live="polite" style="font-size: 0.76rem; color: var(--text-muted); margin-top: 0.35rem;"></div>
+          <ul id="staff-email-list" class="staff-email-list"></ul>
+          <div id="staff-email-status" class="staff-email-status" role="status" aria-live="polite"></div>
         </div>
 
-        <div style="background: var(--success-bg); border: 1px solid var(--success); border-radius: 8px; padding: 1rem; font-size: 0.82rem; color: var(--text-main); line-height: 1.65;">
-          <div style="font-weight: 700; margin-bottom: 0.4rem; font-size: 0.88rem;">📖 Bật đồng bộ an toàn (Google cho cán bộ, ẩn danh cho sinh viên):</div>
-          <ol style="margin-left: 1.25rem; margin-bottom: 0;">
+        <div class="cloud-guide">
+          <div class="cloud-guide-title">📖 Bật đồng bộ an toàn (Google cho cán bộ, ẩn danh cho sinh viên):</div>
+          <ol>
             <li>Vào <strong>console.firebase.google.com</strong> → dự án → <strong>Authentication</strong> → <strong>Sign-in method</strong>: bật <strong>Google</strong> và <strong>Anonymous</strong>.</li>
             <li><strong>Authentication → Settings → Authorized domains</strong>: thêm tên miền trang web (ví dụ <code>vtt132109.github.io</code>).</li>
             <li><strong>Project settings → General → Web API Key</strong>: dán vào ô “Web API Key” ở trên rồi bấm <strong>Lưu Cấu Hình</strong>.</li>
@@ -2158,15 +2157,15 @@
               <strong>👥 Cấp Quyền Cán Bộ Theo Email</strong> ở trên để thêm đồng nghiệp —
               <em>không cần vào tab Data tạo node bằng tay</em>.</li>
           </ol>
-          <div style="margin-top: 0.5rem; font-size: 0.78rem;">
+          <div class="cloud-guide-note">
             ⚠️ Đừng dùng “test mode” (mở công khai) — dữ liệu tuyển sinh từng bị lộ vì chế độ đó.
             Sinh viên không cần tài khoản: trang sinh viên tự tạo phiên ẩn danh để gửi yêu cầu, không hiện giao diện đăng nhập.
           </div>
         </div>
       </div>
 
-      <div class="modal-footer" style="display: flex; justify-content: space-between; align-items: center;">
-        <span style="font-size: 0.78rem; color: var(--text-muted);" id="cloud-last-sync-time">Chưa có lịch sử đồng bộ</span>
+      <div class="modal-footer modal-footer--split">
+        <span class="cloud-last-sync" id="cloud-last-sync-time">Chưa có lịch sử đồng bộ</span>
         <button type="button" class="btn btn-secondary btn-sm" onclick="window.adminCloseCloudSyncModal && window.adminCloseCloudSyncModal()">
           Đóng Hộp Thoại
         </button>
@@ -2224,7 +2223,7 @@
         <h3 class="modal-title" id="month-snapshot-title">Hồ sơ tháng</h3>
         <button type="button" class="modal-close-btn" aria-label="Đóng hồ sơ tháng" onclick="window.adminCloseMonthSnapshot()">&times;</button>
       </div>
-      <div class="modal-body" id="month-snapshot-content"></div>
+      <div class="modal-body modal-snapshot-body" id="month-snapshot-content"></div>
       <div class="modal-footer"><button type="button" class="btn btn-secondary" onclick="window.adminCloseMonthSnapshot()">Đóng</button></div>
     </div>
   </div>

@@ -3854,10 +3854,9 @@ select.form-input,
   box-shadow: var(--shadow-md);
 }
 
-.payroll-stat-card.card-total-highlight {
-  background: linear-gradient(135deg, rgba(16, 185, 129, 0.12), rgba(5, 150, 105, 0.08)) !important;
-  border: 2px solid #10b981 !important;
-}
+/* `.payroll-stat-card.card-total-highlight`: gradient lục + viền #10b981 kèm
+   !important đã chuyển sang cặp success-container / on-success-container ở
+   khối GĐ4b (bước A11) — đúng một bề mặt tonal, đọc được ở cả hai theme. */
 
 /* Toolbar & Filters */
 .payroll-toolbar {
@@ -4103,34 +4102,13 @@ select.form-input,
 }
 
 /* Dark Mode Overrides */
-[data-theme="dark"] .payroll-modal-body {
-  background: #0b0f19 !important;
-}
-
-[data-theme="dark"] .payroll-stat-card {
-  background: #131b2e !important;
-  border-color: #243049 !important;
-}
-
-[data-theme="dark"] .payroll-stat-card.card-total-highlight {
-  background: linear-gradient(135deg, rgba(16, 185, 129, 0.18), rgba(5, 150, 105, 0.25)) !important;
-  border-color: #10b981 !important;
-}
-
-[data-theme="dark"] .payroll-toolbar {
-  background: #131b2e !important;
-  border-color: #243049 !important;
-}
-
-[data-theme="dark"] .payroll-table th {
-  background: #172138 !important;
-  border-bottom-color: #27354f !important;
-  color: #f1f5f9 !important;
-}
-
-[data-theme="dark"] .payroll-table td {
-  border-bottom-color: #243049 !important;
-}
+/* Sáu bản vá tối của bảng chấm công ([data-theme="dark"] .payroll-modal-body,
+   .payroll-stat-card, .card-total-highlight, .payroll-toolbar,
+   .payroll-table th, .payroll-table td) đã bị XOÁ ở bước A11: chúng là 13 mã
+   hex chàm/xám viết cứng kèm !important, đè cả bề mặt M3 lẫn thead
+   surface-c-high của lô 2.7g. Sau khi style inline của 4 thẻ KPI và hai hộp
+   bảng được dọn, cả khối đọc hoàn toàn từ token nên §3.5 yêu cầu xoá bản vá,
+   không sửa nó. */
 
 [data-theme="dark"] .badge-office-shifts {
   background: #1e1b4b !important;
@@ -9054,13 +9032,11 @@ label:not([class]):has(> input[type="radio"]) {
    CHƯA LÀM Ở LÔ NÀY
      • Dạng thẻ (display: block + td[data-label]) khi ≤ 1023,98px: để A7.
      • Hình dạng nhãn vai trò trong bảng CTV: để A6 (lô 2.7e đã lo màu).
-     • Hai hộp bảng còn style inline border/border-radius/background
-       (admin.html:1735 .web-backup-table-wrapper, :1955
-       .payroll-table-container) vẫn bo 12px vì inline thắng quy tắc thường;
-       A7/A11 dọn inline thì chúng tự nhận bo 28 của khối này.
-     • Bản vá tối cũ [data-theme="dark"] .payroll-table th/td (:4211, :4217)
-       dùng !important + hex chàm nên vẫn thắng thead surface-c-high ở chế độ
-       tối. Xoá nó là việc của A11 (hoặc GĐ5), không phải của lô chỉ-thêm này.
+     • ĐÃ XONG Ở A11: hai hộp bảng (.web-backup-table-wrapper,
+       .payroll-table-container) hết style inline border/radius/background nên
+       nhận đúng bo 28 của khối này; sáu bản vá tối của bảng chấm công
+       ([data-theme="dark"] .payroll-table th/td và bốn cái còn lại) đã bị xoá
+       nên thead lấy đúng surface-c-high ở chế độ tối.
    -------------------------------------------------------------------------- */
 
 /* 1. Hộp bảng -------------------------------------------------------------- */
@@ -10669,15 +10645,29 @@ label:not([class]):has(> input[type="radio"]) {
     letter-spacing: 0.04em;
   }
 
-  /* Ô cuối (nút thao tác) và ô báo "chưa có gì" trải hết bề ngang. */
-  .table-as-cards td[data-label=""],
-  .table-as-cards td:not([data-label]) {
+  /* Ô cuối (hàng nút) trải hết bề ngang, không có nhãn. */
+  .table-as-cards td[data-label=""] {
     justify-content: flex-start;
   }
 
   .table-as-cards td[data-label=""]::before,
   .table-as-cards td:not([data-label])::before {
     content: none;
+  }
+
+  /* Ô "chưa có gì" (colspan) là một khối giữa trang, KHÔNG phải hàng flex:
+     nó chứa icon + hai dòng chữ + có khi cả một nút, mà flex sẽ dàn chúng
+     cạnh nhau rồi bóp mỗi thứ còn vài ký tự. Ảnh 390px của trung tâm sao lưu
+     bắt được đúng lỗi đó. */
+  .table-as-cards td[colspan] {
+    display: block;
+    text-align: center;
+  }
+
+  /* Hàng rỗng không nên trông như một thẻ dữ liệu. */
+  .table-as-cards tbody tr:has(td[colspan]) {
+    background: transparent;
+    padding: 0;
   }
 
   /* Khung cuộn quanh bảng hết việc khi bảng đã là thẻ. */
@@ -10813,6 +10803,585 @@ label:not([class]):has(> input[type="radio"]) {
   letter-spacing: 0.08em;
   margin-left: var(--sp-3);
   color: var(--m3-primary);
+}
+
+/* --------------------------------------------------------------------------
+   A11.1  THỨ TỰ CHỒNG CỦA HỘP THOẠI LỒNG NHAU
+   --------------------------------------------------------------------------
+   Bốn hộp thoại từng tự viết z-index ở style inline: 1050 (#excel-export-modal
+   — đã gỡ ở A9), 1060 (#modal-month-payroll), 1070 (#modal-cloud-sync),
+   1080 (#modal-payroll-student-detail). Thang đó chỉ có hai bậc thật:
+     - hộp thoại mở từ trang  → --z-modal (3000), tức mặc định của
+       `.modal-overlay`, nên KHÔNG cần class: bảng chấm công và trung tâm đám
+       mây rơi vào đây (1060 và 1070 chỉ hơn nhau vì hai hộp này không bao giờ
+       mở cùng lúc);
+     - hộp thoại mở TỪ TRONG một hộp thoại khác → --z-modal-nested (3100):
+       bảng tính Excel (mở từ bảng chấm công) và chi tiết công của một CTV
+       (cũng mở từ bảng chấm công).
+   Đã mở thử bảng chấm công → chi tiết CTV và bảng chấm công → bảng tính Excel
+   ở 390 và 1440 để chắc hộp con vẫn nằm trên hộp cha.
+   -------------------------------------------------------------------------- */
+.modal-z-nested {
+  z-index: var(--z-modal-nested);
+}
+
+/* --------------------------------------------------------------------------
+   A11.2  #modal-month-payroll — ĐẦU HỘP THOẠI, 4 TILE KPI, BẢNG
+   --------------------------------------------------------------------------
+   Đầu hộp thoại cũ là `linear-gradient(135deg, #1e1b4b, #312e81)` + chữ trắng
+   và #c7d2fe ở style inline. Bốn thẻ KPI cũng tự đặt nền, viền và bóng ở
+   inline nên công thức bề mặt của lô 2.7d chưa bao giờ chạm tới chúng — đó là
+   lý do phải có sáu bản vá `[data-theme="dark"] .payroll-*`. Dọn inline xong
+   thì cả hai biến mất cùng lúc.
+   -------------------------------------------------------------------------- */
+.payroll-modal-header {
+  background: var(--m3-surface-c-highest);
+  color: var(--m3-on-surface);
+  border-radius: var(--m3-shape-xxl) var(--m3-shape-xxl) 0 0;
+  border-bottom: 0;
+  gap: var(--sp-3);
+}
+
+.payroll-modal-header .modal-title,
+.payroll-modal-header p {
+  color: inherit;
+}
+
+.payroll-head-brand {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  min-width: 0;
+}
+
+.payroll-header-icon {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  border-radius: var(--m3-shape-xl) var(--m3-shape-sm) var(--m3-shape-xl) var(--m3-shape-sm);
+  background: var(--m3-primary-container);
+  color: var(--m3-on-primary-container);
+  font-size: var(--m3-title-l);
+}
+
+.payroll-modal-body {
+  background: var(--m3-surface-c-high);
+}
+
+/* Ô biểu tượng của mỗi tile KPI. */
+.payroll-stat-icon {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: var(--m3-shape-lg-i);
+  background: var(--m3-secondary-container);
+  color: var(--m3-on-secondary-container);
+  font-size: var(--m3-title-l);
+}
+
+.payroll-stat-label {
+  font-size: var(--m3-label-m);
+  font-weight: 600;
+  color: var(--m3-on-surface-variant);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.payroll-stat-card .stat-value {
+  font-weight: 800;
+  color: var(--m3-on-surface);
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Tile "TỔNG CÔNG TOÀN BAN": một bề mặt tonal thay cho gradient + viền 2px. */
+.payroll-stat-card.card-total-highlight {
+  background: var(--m3-success-container);
+  color: var(--m3-on-success-container);
+  border: 1px solid transparent;
+}
+
+.payroll-stat-card.card-total-highlight .payroll-stat-label,
+.payroll-stat-card.card-total-highlight .stat-value {
+  color: inherit;
+}
+
+.payroll-stat-card.card-total-highlight .payroll-stat-icon {
+  background: var(--m3-success);
+  color: var(--m3-on-success);
+}
+
+.payroll-policy-note {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  margin-top: var(--sp-4);
+  padding: var(--sp-3) var(--sp-4);
+  background: var(--m3-surface-c-lowest);
+  border: 1px solid transparent;
+  border-radius: var(--m3-shape-lg);
+  font-size: var(--m3-body-s);
+  color: var(--m3-on-surface-variant);
+}
+
+.payroll-policy-contact {
+  font-weight: 600;
+  color: var(--m3-primary);
+}
+
+.payroll-modal-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+}
+
+.payroll-footer-summary {
+  font-size: var(--m3-body-s);
+  color: var(--m3-on-surface-variant);
+  margin-right: auto;
+}
+
+/* Ô trong bảng chấm công — thay 10 chỗ style inline của template. */
+.payroll-cell-num,
+.payroll-cell-center {
+  text-align: center;
+}
+
+.payroll-cell-name {
+  font-weight: 700;
+  color: var(--m3-on-surface);
+}
+
+.payroll-cell-mssv {
+  font-weight: 600;
+  color: var(--m3-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.payroll-empty-icon {
+  font-size: var(--m3-headline-m);
+  margin-bottom: var(--sp-1);
+}
+
+@media (max-width: 767.98px) {
+  .table-as-cards .payroll-cell-num,
+  .table-as-cards .payroll-cell-center {
+    text-align: left;
+  }
+
+  .payroll-modal-header {
+    border-radius: var(--m3-shape-xl) var(--m3-shape-xl) 0 0;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   A11.3  #modal-payroll-student-detail — HỘP THOẠI LỒNG
+   -------------------------------------------------------------------------- */
+/* Ô tìm kiếm trong thanh công cụ bảng chấm công, và hai mảnh nhỏ của trung
+   tâm đám mây — thay style inline. */
+.payroll-search-wrap {
+  flex: 1;
+  min-width: 250px;
+  max-width: 380px;
+}
+
+.cloud-input-grow {
+  flex: 1;
+  min-width: 220px;
+}
+
+.cloud-staff-head {
+  margin-top: var(--sp-3);
+  margin-bottom: 0;
+}
+
+/* Thân #modal-month-snapshot: template JS đặt <p> và bảng thẳng vào đây. */
+.modal-snapshot-body > p:first-child {
+  font-size: var(--m3-body-m);
+  color: var(--m3-on-surface);
+  margin-bottom: var(--sp-1);
+}
+
+.payroll-detail-group {
+  margin-bottom: var(--sp-5);
+}
+
+.payroll-detail-head {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  margin-bottom: var(--sp-2);
+  font-weight: 700;
+  font-size: var(--m3-label-l);
+  color: var(--m3-on-surface);
+}
+
+.payroll-detail-list {
+  margin: 0 0 0 1.25rem;
+  font-size: var(--m3-body-s);
+  line-height: 1.7;
+  color: var(--m3-on-surface);
+}
+
+.badge-office-count {
+  background: var(--m3-secondary-container);
+  color: var(--m3-on-secondary-container);
+}
+
+.badge-event-count {
+  background: var(--m3-tertiary-container);
+  color: var(--m3-on-tertiary-container);
+}
+
+/* --------------------------------------------------------------------------
+   A11.4  #modal-backup-center
+   -------------------------------------------------------------------------- */
+.backup-hero {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--sp-3);
+  margin-bottom: var(--sp-5);
+  padding: var(--sp-4) var(--sp-5);
+  background: var(--m3-primary-container);
+  color: var(--m3-on-primary-container);
+  border: 1px solid transparent;
+  border-radius: var(--m3-shape-xl) var(--m3-shape-sm) var(--m3-shape-xl) var(--m3-shape-sm);
+}
+
+.backup-hero-title {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  flex-wrap: wrap;
+  font-weight: 700;
+  font-size: var(--m3-body-l);
+}
+
+.backup-hero-desc {
+  font-size: var(--m3-body-s);
+  margin-top: var(--sp-1);
+  line-height: 1.45;
+}
+
+.backup-hero-actions {
+  display: flex;
+  gap: var(--sp-2);
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.backup-retention-badge {
+  background: var(--m3-success-container);
+  color: var(--m3-on-success-container);
+  font-weight: 700;
+}
+
+.backup-count-badge {
+  background: var(--m3-surface-c-high);
+  color: var(--m3-on-surface);
+}
+
+.backup-tips {
+  margin-top: var(--sp-4);
+  padding: var(--sp-3) var(--sp-4);
+  background: var(--m3-surface-c-lowest);
+  border: 1px solid transparent;
+  border-radius: var(--m3-shape-lg);
+  font-size: var(--m3-body-s);
+  color: var(--m3-on-surface-variant);
+  line-height: 1.5;
+}
+
+.backup-download-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--sp-3);
+  padding: var(--sp-4) var(--sp-5);
+  background: var(--m3-surface-c-lowest);
+  border: 1px solid transparent;
+  border-radius: var(--m3-shape-lg);
+}
+
+.backup-preview-box {
+  margin-bottom: var(--sp-5);
+  padding: var(--sp-5);
+  background: var(--m3-primary-container);
+  color: var(--m3-on-primary-container);
+  border: 1px solid transparent;
+  border-radius: var(--m3-shape-lg);
+}
+
+.backup-preview-title {
+  font-weight: 700;
+  font-size: var(--m3-body-l);
+  margin-bottom: var(--sp-2);
+}
+
+.backup-preview-details {
+  font-size: var(--m3-body-s);
+  line-height: 1.6;
+}
+
+.backup-preview-actions {
+  margin-top: var(--sp-4);
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--sp-3);
+}
+
+.backup-danger-list {
+  margin: 0 0 0 1.25rem;
+  font-size: var(--m3-body-s);
+  line-height: 1.6;
+}
+
+.backup-row-actions {
+  display: flex;
+  gap: var(--sp-2);
+  justify-content: center;
+  flex-wrap: wrap;
+}
+
+/* Ô trong bảng sao lưu — thay 12 chỗ style inline của template js/admin.js,
+   trong đó có ba mã hex (#eef2ff/#4338ca/#c7d2fe, #059669, #ecfdf5/#065f46/
+   #a7f3d0) vốn không đổi theo theme. */
+.backup-cell-num,
+.backup-cell-size {
+  text-align: center;
+  font-weight: 600;
+  color: var(--m3-on-surface-variant);
+  font-variant-numeric: tabular-nums;
+}
+
+.backup-cell-name {
+  font-weight: 700;
+  color: var(--m3-on-surface);
+}
+
+.backup-cell-badges {
+  display: flex;
+  gap: var(--sp-1);
+  align-items: center;
+  flex-wrap: wrap;
+  margin-top: var(--sp-1);
+}
+
+.backup-month-badge {
+  background: var(--m3-secondary-container);
+  color: var(--m3-on-secondary-container);
+  border: 1px solid transparent;
+  cursor: pointer;
+  font-weight: 700;
+}
+
+.backup-cell-strong {
+  font-weight: 600;
+  font-size: var(--m3-body-s);
+  color: var(--m3-on-surface);
+}
+
+.backup-cell-expiry {
+  font-size: var(--m3-label-m);
+  font-weight: 600;
+  color: var(--m3-success);
+  margin-top: var(--sp-1);
+}
+
+.backup-cell-stat {
+  font-size: var(--m3-body-s);
+  color: var(--m3-on-surface);
+}
+
+.backup-cell-substat {
+  font-size: var(--m3-label-m);
+  color: var(--m3-on-surface-variant);
+}
+
+.table-empty-title {
+  font-weight: 600;
+  font-size: var(--m3-body-m);
+  margin-bottom: var(--sp-1);
+}
+
+.table-empty-sub {
+  font-size: var(--m3-body-s);
+  margin-bottom: var(--sp-3);
+}
+
+@media (max-width: 767.98px) {
+  .table-as-cards .backup-cell-num,
+  .table-as-cards .backup-cell-size {
+    text-align: left;
+  }
+
+  .backup-row-actions {
+    justify-content: flex-start;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   A11.5  #modal-cloud-sync
+   -------------------------------------------------------------------------- */
+.cloud-status-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--sp-3);
+  margin-bottom: var(--sp-5);
+  padding: var(--sp-4);
+  background: var(--m3-surface-c-lowest);
+  border: 1px solid transparent;
+  border-radius: var(--m3-shape-lg);
+}
+
+.cloud-status-main {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  min-width: 0;
+}
+
+.cloud-status-dot {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  border-radius: var(--m3-shape-full);
+  background: var(--m3-outline);
+}
+
+.cloud-status-title {
+  font-weight: 700;
+  font-size: var(--m3-body-l);
+  color: var(--m3-on-surface);
+}
+
+.cloud-status-desc {
+  font-size: var(--m3-body-s);
+  color: var(--m3-on-surface-variant);
+}
+
+.cloud-section {
+  margin-bottom: var(--sp-4);
+  padding: var(--sp-4);
+  background: var(--m3-surface-c-lowest);
+  border: 1px solid transparent;
+  border-radius: var(--m3-shape-lg);
+}
+
+.cloud-section-divider {
+  border-top: 1px solid var(--m3-outline-variant);
+  padding-top: var(--sp-4);
+  margin-bottom: var(--sp-4);
+}
+
+.cloud-section-title {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  font-size: var(--m3-body-l);
+  font-weight: 700;
+  color: var(--m3-on-surface);
+  margin-bottom: var(--sp-2);
+}
+
+.cloud-row {
+  display: flex;
+  gap: var(--sp-2);
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.cloud-row--end {
+  justify-content: flex-end;
+  margin-bottom: var(--sp-5);
+}
+
+.cloud-input-mono {
+  font-family: ui-monospace, monospace;
+}
+
+.cloud-input-mssv {
+  max-width: 220px;
+  margin: 0;
+}
+
+.cloud-auth-status {
+  font-size: var(--m3-body-s);
+  color: var(--m3-on-surface-variant);
+}
+
+.staff-email-list {
+  list-style: none;
+  margin: var(--sp-2) 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+}
+
+.staff-email-status {
+  font-size: var(--m3-label-m);
+  color: var(--m3-on-surface-variant);
+  margin-top: var(--sp-1);
+}
+
+.cloud-guide {
+  padding: var(--sp-4);
+  background: var(--m3-tertiary-container);
+  color: var(--m3-on-tertiary-container);
+  border: 1px solid transparent;
+  border-radius: var(--m3-shape-lg);
+  font-size: var(--m3-body-s);
+  line-height: 1.65;
+}
+
+.cloud-guide ol {
+  margin: 0 0 0 1.25rem;
+}
+
+.cloud-guide-title {
+  font-weight: 700;
+  margin-bottom: var(--sp-1);
+  font-size: var(--m3-body-m);
+}
+
+.cloud-guide-note {
+  margin-top: var(--sp-2);
+  font-size: var(--m3-label-l);
+}
+
+.cloud-last-sync {
+  font-size: var(--m3-body-s);
+  color: var(--m3-on-surface-variant);
+  margin-right: auto;
+}
+
+/* --------------------------------------------------------------------------
+   A11.6  #modal-event-registrants — BẢNG NGƯỜI ĐĂNG KÝ THÀNH THẺ
+   --------------------------------------------------------------------------
+   Bảng 6 cột trong hộp thoại; ở 390px nó bị cắt mất cột "Thời gian" và cột
+   nút "Gỡ". Dùng chung công thức `.table-as-cards` của A10 (template
+   js/admin.js nay in `data-label` cho từng ô).
+   -------------------------------------------------------------------------- */
+@media (max-width: 767.98px) {
+  .table-as-cards .ev-admin-num,
+  .table-as-cards .ev-admin-mono {
+    text-align: left;
+  }
 }
 
 /* === end GĐ4b === */
