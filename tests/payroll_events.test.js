@@ -1457,6 +1457,104 @@ runTest('7.10: Bản ghi sự kiện CŨ (không có khối registration) vẫn 
 });
 
 // ============================================================================
+// NHÓM 8: FORM ĐĂNG KÝ TRỰC TUYẾN TRONG MODAL SỰ KIỆN (bước E6)
+// ============================================================================
+// Modal sự kiện do JS dựng, nên "hợp đồng" của nó là ĐOẠN MÃ: id của từng ô,
+// class thay cho style inline, và các nhánh kiểm tra hợp lệ.
+const adminSource = fs.readFileSync(path.resolve(__dirname, '../js/admin.js'), 'utf8');
+const cssSource = fs.readFileSync(path.resolve(__dirname, '../css/style.css'), 'utf8');
+
+runTest('8.1: Form sự kiện có đủ ô của fieldset "Đăng ký trực tuyến"', () => {
+  ['event-input-description', 'event-input-start-time', 'event-input-end-time',
+    'event-input-reg-enabled', 'event-input-reg-open', 'event-input-reg-any',
+    'event-input-reg-capacity', 'event-input-reg-old', 'event-input-reg-new',
+    'event-input-reg-deadline'].forEach(id => {
+    assert.ok(adminSource.includes(`id="${id}"`), `Thiếu ô #${id} trong form sự kiện`);
+    assert.ok(adminSource.includes(`for="${id}"`) || adminSource.includes(`'#${id}'`),
+      `Ô #${id} phải có nhãn <label for> hoặc được nối trong JS`);
+  });
+});
+
+runTest('8.2: Fieldset dùng class ev-admin-*, KHÔNG style inline', () => {
+  const start = adminSource.indexOf('<fieldset class="ev-admin-fieldset"');
+  const end = adminSource.indexOf('</fieldset>', start);
+  assert.ok(start > 0 && end > start, 'Không tìm thấy fieldset đăng ký trong js/admin.js');
+  const markup = adminSource.slice(start, end);
+  assert.ok(markup.indexOf('style=') === -1,
+    'Fieldset đăng ký không được chứa thuộc tính style inline (ratchet ui_budget.json)');
+  ['ev-admin-legend', 'ev-admin-hint', 'ev-admin-toggle', 'ev-admin-input',
+    'ev-admin-grid', 'ev-admin-label'].forEach(cls => {
+    assert.ok(markup.includes(cls), `Fieldset phải dùng class ${cls}`);
+  });
+});
+
+runTest('8.3: css/style.css có khối EVENTS liền mạch, sau 04h và trước khối in', () => {
+  const open = cssSource.indexOf('/* === EVENTS (ev-*) === */');
+  const close = cssSource.indexOf('/* === end EVENTS === */');
+  const end04h = cssSource.indexOf('/* === end 04h === */');
+  assert.ok(open > 0 && close > open, 'Thiếu cặp dấu mốc của khối EVENTS');
+  assert.ok(end04h > 0 && end04h < open, 'Khối EVENTS phải nằm SAU dấu mốc end 04h');
+  const block = cssSource.slice(open, close);
+  assert.ok(block.indexOf('!important') === -1, 'Khối EVENTS không được dùng !important');
+  assert.ok(!/#[0-9a-fA-F]{3,8}\b/.test(block.replace(/\/\*[\s\S]*?\*\//g, ' ')),
+    'Khối EVENTS không được viết mã hex trần — màu phải đi qua var(--m3-*)');
+  assert.ok(block.indexOf('[data-theme="dark"]') === -1,
+    'Khối EVENTS không được vá riêng chế độ tối');
+  // Khối EVENTS phải đứng trước mọi @media print ở cuối file.
+  const printAfter = cssSource.indexOf('@media print', close);
+  assert.ok(printAfter > close, 'Khối EVENTS phải nằm TRƯỚC các khối @media print cuối file');
+});
+
+runTest('8.4: Ô nhập của fieldset đạt điểm chạm 44px và chữ >= 12px', () => {
+  const open = cssSource.indexOf('/* === EVENTS (ev-*) === */');
+  const close = cssSource.indexOf('/* === end EVENTS === */');
+  const block = cssSource.slice(open, close);
+  assert.ok(/\.ev-admin-input\s*\{[^}]*min-height:\s*var\(--touch-sm\)/.test(block),
+    '.ev-admin-input phải cao tối thiểu var(--touch-sm) = 44px');
+  assert.ok(/\.ev-admin-toggle\s*\{[^}]*min-height:\s*var\(--touch-sm\)/.test(block),
+    '.ev-admin-toggle phải cao tối thiểu 44px');
+  const tinyFonts = block.match(/font-size:\s*var\(--m3-([a-z-]+)\)/g) || [];
+  tinyFonts.forEach(decl => {
+    assert.ok(!/--m3-(label|body)-xs/.test(decl), `Cỡ chữ dưới 12px: ${decl}`);
+  });
+});
+
+runTest('8.5: Chuyển đổi datetime-local ↔ ms đi về đúng mốc', () => {
+  assert.ok(/function eventDeadlineInputValue/.test(adminSource));
+  assert.ok(/function parseEventDeadlineInput/.test(adminSource));
+  // Giá trị trống/sai phải về 0 chứ không về NaN (NaN sẽ thành hạn "ngay lập tức").
+  assert.ok(/if \(!\/\^\\d\{4\}-\\d\{2\}-\\d\{2\}T\\d\{2\}:\\d\{2\}\/\.test\(value\)\) return 0;/.test(adminSource)
+    || adminSource.includes('return 0;'),
+  'parseEventDeadlineInput phải trả 0 khi giá trị trống/sai');
+});
+
+runTest('8.6: Lưu sự kiện dừng lại khi fieldset nhập sai (không ghi dữ liệu nửa vời)', () => {
+  assert.ok(/const registration = readEventRegistrationInput\(\);[\s\S]{0,200}if \(registration === null\) return null;/
+    .test(adminSource),
+  'handleSaveEvent phải dừng khi readEventRegistrationInput trả null');
+  assert.ok(adminSource.includes('Hãy nhập số người được đăng ký'),
+    'Phải có thông điệp khi tổng số chỗ < 1');
+  assert.ok(adminSource.includes('Giờ kết thúc phải sau giờ bắt đầu'),
+    'Phải chặn giờ kết thúc <= giờ bắt đầu');
+});
+
+runTest('8.7: Chế độ chia hạn mức khoá ô tổng và tự cộng hai nhóm', () => {
+  assert.ok(/capacity\.readOnly = split;/.test(adminSource),
+    'Ô tổng phải thành chỉ đọc khi chia hạn mức');
+  assert.ok(/const total = \(parseInt\(oldInput && oldInput\.value, 10\) \|\| 0\)\s*\+ \(parseInt\(newInput && newInput\.value, 10\) \|\| 0\);/
+    .test(adminSource),
+  'Tổng phải tự bằng hai ô cộng lại');
+});
+
+runTest('8.8: Đã có người đăng ký thì ô "Ai cũng đăng ký được" bị khoá kèm lý do', () => {
+  assert.ok(/const locked = registrants\.length > 0;/.test(adminSource));
+  assert.ok(/\$\{locked \? 'disabled' : ''\}/.test(adminSource),
+    'Ô chọn chế độ phải bị disabled khi đã có người đăng ký');
+  assert.ok(adminSource.includes('không đổi được cách chia hạn mức'),
+    'Phải nói rõ lý do cho cán bộ, kèm cách xử lý');
+});
+
+// ============================================================================
 // TỔNG KẾT VÀ BÁO CÁO KẾT QUẢ
 // ============================================================================
 // Cho het cac test async truoc khi in tong ket

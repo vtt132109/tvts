@@ -7826,6 +7826,213 @@ async function handleDeleteWebBackup(backupId) {
    * 4. QUẢN LÝ MODAL THÊM / SỬA / XÓA SỰ KIỆN NGOẠI KIỂM
    * ==========================================================================
    */
+  /**
+   * ==========================================================================
+   * 4a. ĐĂNG KÝ TRỰC TUYẾN — FIELDSET TRONG FORM SỰ KIỆN
+   * ==========================================================================
+   * Markup dùng CLASS `ev-admin-*` (css/style.css, khối EVENTS), KHÔNG style
+   * inline: ratchet `tests/fixtures/ui_budget.json` đang ở mức đúng bằng số
+   * thuộc tính style inline hiện có, nên thêm một cái là test đỏ.
+   *
+   * Cán bộ ĐƯỢC thấy hạn mức từng nhóm (đây là trang quản trị). Chỉ nhánh công
+   * khai và trang sinh viên mới bị cấm (H24).
+   */
+  /** ms → giá trị cho <input type="datetime-local"> theo giờ máy. */
+  function eventDeadlineInputValue(ms) {
+    const stamp = Number(ms);
+    if (!isFinite(stamp) || stamp <= 0) return '';
+    const d = new Date(stamp);
+    if (isNaN(d.getTime())) return '';
+    const p = (n) => String(n).padStart(2, '0');
+    return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`
+      + `T${p(d.getHours())}:${p(d.getMinutes())}`;
+  }
+
+  /** Giá trị <input type="datetime-local"> → ms (0 nếu trống/sai). */
+  function parseEventDeadlineInput(text) {
+    const value = String(text || '').trim();
+    if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(value)) return 0;
+    const ms = new Date(value).getTime();
+    return isNaN(ms) ? 0 : ms;
+  }
+
+  function buildEventRegistrationFieldset(ev) {
+    const source = ev && typeof ev === 'object' ? ev : {};
+    const reg = EventManager && typeof EventManager.registrationOf === 'function'
+      ? EventManager.registrationOf(source)
+      : { enabled: false, open: true, mode: 'any', capacity: 10, oldSeats: 0, newSeats: 0, deadline: 0, description: '', startTime: '07:30', endTime: '11:30' };
+    const registrants = EventManager && typeof EventManager.registrantsOf === 'function'
+      ? EventManager.registrantsOf(source)
+      : [];
+    const locked = registrants.length > 0;
+    const isAny = reg.mode !== 'split';
+
+    const lockNote = locked
+      ? `Đã có ${registrants.length} bạn đăng ký: không đổi được cách chia hạn mức, `
+        + 'và không giảm được tổng số người xuống dưới con số này. Gỡ người trong bảng '
+        + '"Đăng ký" trước nếu cần.'
+      : 'Sinh viên chỉ thấy TỔNG số chỗ còn lại, không thấy hạn mức từng nhóm.';
+
+    return `
+      <fieldset class="ev-admin-fieldset">
+        <legend class="ev-admin-legend">🗓️ Đăng Ký Trực Tuyến</legend>
+        <p class="ev-admin-hint" id="ev-admin-reg-note">${escapeHtml(lockNote)}</p>
+
+        <label class="ev-admin-toggle" for="event-input-reg-enabled">
+          <input type="checkbox" id="event-input-reg-enabled" class="ev-admin-check" ${reg.enabled ? 'checked' : ''}>
+          <span class="ev-admin-toggle-text">Cho sinh viên đăng ký sự kiện này</span>
+        </label>
+
+        <div class="ev-admin-reg-body" id="ev-admin-reg-body" ${reg.enabled ? '' : 'hidden'}>
+          <label class="ev-admin-toggle" for="event-input-reg-open">
+            <input type="checkbox" id="event-input-reg-open" class="ev-admin-check" ${reg.open ? 'checked' : ''}>
+            <span class="ev-admin-toggle-text">Mở đăng ký (tắt là đóng ngay sau khi đẩy lên Cloud)</span>
+          </label>
+
+          <label class="ev-admin-toggle" for="event-input-reg-any">
+            <input type="checkbox" id="event-input-reg-any" class="ev-admin-check" ${isAny ? 'checked' : ''} ${locked ? 'disabled' : ''}>
+            <span class="ev-admin-toggle-text">Ai cũng đăng ký được (không chia hạn mức theo nhóm)</span>
+          </label>
+
+          <div class="ev-admin-field">
+            <label class="ev-admin-label" for="event-input-description">Mô tả cho sinh viên (tối đa 500 ký tự)</label>
+            <textarea id="event-input-description" class="ev-admin-input ev-admin-textarea" maxlength="500"
+              placeholder="Ví dụ: Mang theo áo Ban, tập trung 07:15 tại cổng chính.">${escapeHtml(reg.description || '')}</textarea>
+          </div>
+
+          <div class="ev-admin-grid">
+            <div class="ev-admin-field">
+              <label class="ev-admin-label" for="event-input-reg-capacity">Tổng số người</label>
+              <input type="number" id="event-input-reg-capacity" class="ev-admin-input" min="1" max="200" step="1"
+                value="${Number(reg.capacity) || 10}" ${isAny ? '' : 'readonly'}>
+            </div>
+            <div class="ev-admin-field ev-admin-split-field" id="ev-admin-field-old" ${isAny ? 'hidden' : ''}>
+              <label class="ev-admin-label" for="event-input-reg-old">Số chỗ nhóm Cũ</label>
+              <input type="number" id="event-input-reg-old" class="ev-admin-input" min="0" max="200" step="1"
+                value="${Number(reg.oldSeats) || 0}" ${isAny ? 'disabled' : ''}>
+            </div>
+            <div class="ev-admin-field ev-admin-split-field" id="ev-admin-field-new" ${isAny ? 'hidden' : ''}>
+              <label class="ev-admin-label" for="event-input-reg-new">Số chỗ nhóm Mới</label>
+              <input type="number" id="event-input-reg-new" class="ev-admin-input" min="0" max="200" step="1"
+                value="${Number(reg.newSeats) || 0}" ${isAny ? 'disabled' : ''}>
+            </div>
+          </div>
+
+          <div class="ev-admin-grid">
+            <div class="ev-admin-field">
+              <label class="ev-admin-label" for="event-input-start-time">Giờ bắt đầu</label>
+              <input type="time" id="event-input-start-time" class="ev-admin-input" value="${escapeHtml(reg.startTime || '')}">
+            </div>
+            <div class="ev-admin-field">
+              <label class="ev-admin-label" for="event-input-end-time">Giờ kết thúc</label>
+              <input type="time" id="event-input-end-time" class="ev-admin-input" value="${escapeHtml(reg.endTime || '')}">
+            </div>
+            <div class="ev-admin-field">
+              <label class="ev-admin-label" for="event-input-reg-deadline">Hạn đăng ký</label>
+              <input type="datetime-local" id="event-input-reg-deadline" class="ev-admin-input"
+                value="${escapeHtml(eventDeadlineInputValue(reg.deadline))}">
+            </div>
+          </div>
+
+          <p class="ev-admin-hint">Tự đóng khi đủ người (không có danh sách chờ). Sinh viên huỷ hoặc
+            đổi ý được bất cứ lúc nào tới khi đăng ký đóng; huỷ thì chỗ trống lại.
+            Để trống hạn đăng ký thì hệ thống lấy đúng giờ bắt đầu sự kiện.</p>
+        </div>
+      </fieldset>
+    `;
+  }
+
+  /** Nối các ô của fieldset đăng ký: hiện/ẩn, tổng = Cũ + Mới. */
+  function wireEventRegistrationFieldset(modal) {
+    if (!modal) return;
+    const enabled = modal.querySelector('#event-input-reg-enabled');
+    const body = modal.querySelector('#ev-admin-reg-body');
+    const any = modal.querySelector('#event-input-reg-any');
+    const capacity = modal.querySelector('#event-input-reg-capacity');
+    const oldField = modal.querySelector('#ev-admin-field-old');
+    const newField = modal.querySelector('#ev-admin-field-new');
+    const oldInput = modal.querySelector('#event-input-reg-old');
+    const newInput = modal.querySelector('#event-input-reg-new');
+
+    if (enabled && body) {
+      enabled.addEventListener('change', () => {
+        body.hidden = !enabled.checked;
+      });
+    }
+
+    const syncSplit = () => {
+      if (!any || !capacity) return;
+      const split = !any.checked;
+      if (oldField) oldField.hidden = !split;
+      if (newField) newField.hidden = !split;
+      if (oldInput) oldInput.disabled = !split;
+      if (newInput) newInput.disabled = !split;
+      capacity.readOnly = split;
+      if (split) {
+        const total = (parseInt(oldInput && oldInput.value, 10) || 0)
+          + (parseInt(newInput && newInput.value, 10) || 0);
+        capacity.value = String(total);
+      }
+    };
+
+    if (any) any.addEventListener('change', syncSplit);
+    [oldInput, newInput].forEach(input => {
+      if (input) input.addEventListener('input', syncSplit);
+    });
+  }
+
+  /**
+   * Đọc fieldset đăng ký thành khối `registration`.
+   * `undefined` = form không có fieldset (gọi từ test/API), `null` = nhập sai.
+   * Giờ mặc định và trần hạn đăng ký do `normalizeRegistration` tính từ chính
+   * bản ghi sự kiện (ngày + buổi), nên ở đây không cần truyền lại.
+   */
+  function readEventRegistrationInput() {
+    const enabled = document.getElementById('event-input-reg-enabled');
+    if (!enabled) return undefined;
+
+    const open = document.getElementById('event-input-reg-open');
+    const any = document.getElementById('event-input-reg-any');
+    const capacity = document.getElementById('event-input-reg-capacity');
+    const oldInput = document.getElementById('event-input-reg-old');
+    const newInput = document.getElementById('event-input-reg-new');
+    const deadline = document.getElementById('event-input-reg-deadline');
+    const description = document.getElementById('event-input-description');
+    const startTime = document.getElementById('event-input-start-time');
+    const endTime = document.getElementById('event-input-end-time');
+
+    const mode = (any && !any.checked) ? 'split' : 'any';
+    const oldSeats = parseInt(oldInput && oldInput.value, 10) || 0;
+    const newSeats = parseInt(newInput && newInput.value, 10) || 0;
+    const total = mode === 'split'
+      ? oldSeats + newSeats
+      : (parseInt(capacity && capacity.value, 10) || 0);
+
+    if (enabled.checked && total < 1) {
+      showToast('Hãy nhập số người được đăng ký (ít nhất 1 chỗ).', 'error');
+      return null;
+    }
+    const start = String((startTime && startTime.value) || '').trim();
+    const end = String((endTime && endTime.value) || '').trim();
+    if (enabled.checked && start && end && end <= start) {
+      showToast('Giờ kết thúc phải sau giờ bắt đầu.', 'error');
+      return null;
+    }
+
+    return {
+      enabled: enabled.checked === true,
+      open: !open || open.checked === true,
+      mode: mode,
+      capacity: total,
+      oldSeats: oldSeats,
+      newSeats: newSeats,
+      deadline: parseEventDeadlineInput(deadline && deadline.value),
+      description: String((description && description.value) || ''),
+      startTime: start,
+      endTime: end
+    };
+  }
+
   function handleOpenAddEventModal(eventData) {
     let modal = document.getElementById('modal-event-form');
     if (!modal) {
@@ -7907,6 +8114,8 @@ async function handleDeleteWebBackup(backupId) {
               <input type="text" id="event-input-note" class="form-input" placeholder="Ghi chú thêm về trang thiết bị, phương tiện…" value="${escapeHtml(ev.note || '')}" style="width: 100%; padding: 0.55rem 0.75rem; border: 1.5px solid #cbd5e1; border-radius: 8px;">
             </div>
 
+            ${buildEventRegistrationFieldset(ev)}
+
             <div class="form-group">
               <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.4rem;">
                 <label class="form-label" style="font-weight: 700; font-size: 0.88rem; margin: 0;">
@@ -7957,6 +8166,8 @@ async function handleDeleteWebBackup(backupId) {
         modal.querySelectorAll('.event-student-cb').forEach(cb => cb.checked = false);
       });
     }
+
+    wireEventRegistrationFieldset(modal);
   }
 
   function handleSaveEvent(eventData) {
@@ -7978,6 +8189,10 @@ async function handleDeleteWebBackup(backupId) {
 
       const assignedStudentIds = Array.from(checkedBoxes).map(cb => cb.value);
 
+      const registration = readEventRegistrationInput();
+      // null = người dùng nhập sai (đã hiện toast), dừng lại để họ sửa.
+      if (registration === null) return null;
+
       payload = {
         id: idInput?.value || undefined,
         title: titleInput.value.trim(),
@@ -7988,6 +8203,7 @@ async function handleDeleteWebBackup(backupId) {
         note: noteInput?.value?.trim() || '',
         assignedStudentIds: assignedStudentIds
       };
+      if (registration !== undefined) payload.registration = registration;
     }
 
     // Sửa = cập nhật TẠI CHỖ, không còn "xoá rồi thêm lại".

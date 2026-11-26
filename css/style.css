@@ -7439,6 +7439,134 @@ input[type="checkbox"]:checked {
 /* === end 04h === */
 
 
+/* === EVENTS (ev-*) === */
+/* ==========================================================================
+   ĐĂNG KÝ SỰ KIỆN TRỰC TUYẾN — tasks/event-registration-plan.md
+   --------------------------------------------------------------------------
+   MỘT khối liền mạch, đặt sau 04h và trước các khối in, để các lô giao diện
+   khác (04a–04h) và khối này không bao giờ chạm vào nhau.
+   Quy tắc của khối: màu CHỈ đi qua var(--m3-*) hoặc alias; không dùng khai báo
+   ưu tiên tuyệt đối, không mã hex trần, không vá riêng chế độ tối (mọi vai trò
+   màu đã tự đổi theo theme); điểm chạm >= 44px; chữ nhỏ nhất 12px.
+   Tiền tố: `ev-admin-*` cho trang quản trị, `ev-*` cho cổng sinh viên.
+   ========================================================================== */
+
+/* --- Fieldset "Đăng ký trực tuyến" trong form sự kiện (chỉ trang quản trị) --- */
+.ev-admin-fieldset {
+  margin: 0 0 var(--sp-3);
+  padding: var(--sp-4);
+  border: 1px solid var(--m3-outline-variant);
+  border-radius: var(--m3-shape-lg);
+  background: var(--m3-surface-c-low);
+}
+
+.ev-admin-legend {
+  padding: 0 var(--sp-2);
+  font-size: var(--m3-title-s);
+  font-weight: 700;
+  color: var(--m3-on-surface);
+}
+
+.ev-admin-hint {
+  margin: 0 0 var(--sp-3);
+  font-size: var(--m3-label-s);
+  line-height: 1.5;
+  color: var(--m3-on-surface-variant);
+}
+
+.ev-admin-toggle {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  min-height: var(--touch-sm);
+  padding: var(--sp-2) var(--sp-2);
+  border-radius: var(--m3-shape-md);
+  cursor: pointer;
+}
+
+.ev-admin-toggle:hover {
+  background: var(--m3-surface-c-high);
+}
+
+.ev-admin-check {
+  width: 20px;
+  height: 20px;
+  flex: 0 0 auto;
+  accent-color: var(--m3-primary);
+  cursor: pointer;
+}
+
+.ev-admin-check:disabled {
+  cursor: not-allowed;
+}
+
+.ev-admin-toggle-text {
+  font-size: var(--m3-body-m);
+  font-weight: 600;
+  color: var(--m3-on-surface);
+}
+
+.ev-admin-check:disabled + .ev-admin-toggle-text {
+  color: var(--m3-on-surface-variant);
+}
+
+.ev-admin-reg-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  margin-top: var(--sp-2);
+}
+
+.ev-admin-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: var(--sp-3);
+  margin-top: var(--sp-2);
+}
+
+.ev-admin-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+}
+
+.ev-admin-label {
+  font-size: var(--m3-label-s);
+  font-weight: 700;
+  color: var(--m3-on-surface-variant);
+}
+
+.ev-admin-input {
+  width: 100%;
+  min-height: var(--touch-sm);
+  padding: var(--sp-2) var(--sp-3);
+  font-family: var(--m3-font);
+  font-size: var(--m3-body-m);
+  color: var(--m3-on-surface);
+  background: var(--m3-surface-c-lowest);
+  border: 1px solid var(--m3-outline);
+  border-radius: var(--m3-shape-md);
+}
+
+.ev-admin-input:focus-visible {
+  outline: 3px solid var(--m3-primary);
+  outline-offset: 2px;
+}
+
+.ev-admin-input:read-only,
+.ev-admin-input:disabled {
+  color: var(--m3-on-surface-variant);
+  background: var(--m3-surface-c-high);
+}
+
+.ev-admin-textarea {
+  min-height: 72px;
+  resize: vertical;
+}
+
+/* === end EVENTS === */
+
+
 /* ==========================================================================
    08  PRINT — ĐẶT LẠI VAI TRÒ M3 VỀ BẢNG SÁNG (bước 2.3, mượn B1)
    --------------------------------------------------------------------------
