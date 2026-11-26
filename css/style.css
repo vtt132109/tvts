@@ -5342,7 +5342,10 @@ input[type="checkbox"]:checked {
   color: var(--text-muted);
 }
 
-.hero-cluster--primary .hero-cluster-label { color: var(--primary-hover); }
+/* Nền của cụm này là var(--primary-light) = --m3-primary-container, nên chữ
+   phải là vai trò đi kèm `on-primary-container`. Dùng --primary-hover (#7457C1)
+   chỉ đạt 4,2:1 trên #EADDFF — dưới 4,5:1 của AA cho chữ 12px/800. */
+.hero-cluster--primary .hero-cluster-label { color: var(--m3-on-primary-container); }
 .hero-cluster--danger .hero-cluster-label { color: var(--danger); }
 
 .hero-cluster-dot {

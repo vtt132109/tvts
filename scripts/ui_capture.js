@@ -171,13 +171,30 @@ const VIEWPORTS = {
   mobile: { width: 390, height: 844 }
 };
 
-/** Cổng đăng ký mở + lịch đã công bố, để trang sinh viên hiện đủ các phân hệ. */
+/** Cổng đăng ký mở + lịch ĐÃ công bố: lịch trực tuần, tra cứu MSSV, đổi ca. */
 const REG_CONFIG = JSON.stringify({
   mode: 'always_open',
   startTime: '2026-10-01T00:00',
   endTime: '2026-11-30T23:59',
   closedNotice: 'Cổng đăng ký ca trực tạm khóa để ban điều hành chốt danh sách xếp lịch.',
   publishSchedule: true
+});
+
+/**
+ * Cổng đăng ký mở + lịch CHƯA công bố: ma trận chọn ca rảnh.
+ *
+ * Công bố lịch và đăng ký ca rảnh LOẠI TRỪ NHAU (js/student.js), nên không còn
+ * một cấu hình nào cho cả hai cùng hiện. Trước đây REG_CONFIG được chú thích là
+ * "hiện đủ các phân hệ"; từ khi có quy tắc loại trừ, ảnh ma trận phải chụp ở
+ * một context riêng với publishSchedule = false, nếu không `#input-studentid`
+ * nằm trong khối đã ẩn và 4 ảnh ma trận biến mất khỏi bộ 51 tên.
+ */
+const REG_CONFIG_UNPUBLISHED = JSON.stringify({
+  mode: 'always_open',
+  startTime: '2026-10-01T00:00',
+  endTime: '2026-11-30T23:59',
+  closedNotice: 'Cổng đăng ký ca trực tạm khóa để ban điều hành chốt danh sách xếp lịch.',
+  publishSchedule: false
 });
 
 class Capturer {
@@ -303,6 +320,10 @@ async function runDevice(browser, cap, device) {
   const viewport = VIEWPORTS[device];
   const adminLocal = { ...fixtures.adminLocal, ts_scheduler_reg_config: REG_CONFIG };
   const studentLocal = { ...fixtures.studentLocal, ts_scheduler_reg_config: REG_CONFIG };
+  const studentLocalUnpublished = {
+    ...fixtures.studentLocal,
+    ts_scheduler_reg_config: REG_CONFIG_UNPUBLISHED
+  };
   const open = async (opts) => {
     const ctx = await browser.newContext({ viewport, deviceScaleFactor: 1 });
     const page = await ctx.newPage();
@@ -328,20 +349,6 @@ async function runDevice(browser, cap, device) {
       await cap.detail(page, 'student-agenda', device, '#student-agenda-mobile');
     }
 
-    await step('nhập MSSV để hiện ma trận ca', async () => {
-      await page.fill('#input-studentid', '2102001');
-      await page.dispatchEvent('#input-studentid', 'input');
-      await page.waitForTimeout(1200);
-      await page.locator('#cb-T2_S').check({ force: true }).catch(() => {});
-      await page.locator('#cb-T4_C').check({ force: true }).catch(() => {});
-      await page.waitForTimeout(500);
-      await cap.shot(page, 'student-02-mssv-matrix', device);
-      if (device === 'mobile') {
-        await cap.detail(page, 'student-matrix', device, '#section-student-registration');
-        await cap.detail(page, 'student-matrix-grid', device, '#shift-matrix-container');
-      }
-    });
-
     await step('hộp thoại đổi ca', async () => {
       await page.click('#btn-header-open-swap');
       await page.waitForTimeout(800);
@@ -355,6 +362,35 @@ async function runDevice(browser, cap, device) {
       await page.waitForTimeout(900);
       await page.locator('#section-student-lookup').scrollIntoViewIfNeeded();
       await cap.shot(page, 'student-04-lookup', device);
+    });
+
+    await ctx.close();
+  }
+
+  // ---- CỔNG SINH VIÊN · MA TRẬN CHỌN CA (lịch CHƯA công bố) ----
+  // Context riêng vì quy tắc loại trừ: đã công bố lịch thì khối đăng ký bị ẩn.
+  {
+    const { ctx, page } = await open({
+      local: studentLocalUnpublished,
+      session: {},
+      testFlag: false
+    });
+    await page.goto(cap.base + '/index.html', { waitUntil: 'load' });
+    await page.waitForTimeout(1800);
+    await cap.applyTheme(page);
+
+    await step('nhập MSSV để hiện ma trận ca', async () => {
+      await page.fill('#input-studentid', '2102001');
+      await page.dispatchEvent('#input-studentid', 'input');
+      await page.waitForTimeout(1200);
+      await page.locator('#cb-T2_S').check({ force: true }).catch(() => {});
+      await page.locator('#cb-T4_C').check({ force: true }).catch(() => {});
+      await page.waitForTimeout(500);
+      await cap.shot(page, 'student-02-mssv-matrix', device);
+      if (device === 'mobile') {
+        await cap.detail(page, 'student-matrix', device, '#section-student-registration');
+        await cap.detail(page, 'student-matrix-grid', device, '#shift-matrix-container');
+      }
     });
 
     await ctx.close();

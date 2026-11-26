@@ -58,6 +58,22 @@ const REG_CONFIG = JSON.stringify({
   publishSchedule: true
 });
 
+/**
+ * Cùng cấu hình nhưng lịch CHƯA công bố, để còn đo được ma trận chọn ca rảnh.
+ *
+ * Công bố lịch và đăng ký ca rảnh LOẠI TRỪ NHAU (js/student.js), nên với
+ * REG_CONFIG ở trên khối #section-student-registration bị ẩn và audit không
+ * còn thấy ma trận ca — toàn bộ chữ nhỏ / điểm chạm / tương phản trong đó sẽ
+ * tự nhiên "về 0" mà không ai sửa gì. Lượt thứ ba dưới đây đo đúng phần đó.
+ */
+const REG_CONFIG_UNPUBLISHED = JSON.stringify({
+  mode: 'always_open',
+  startTime: '2026-10-01T00:00',
+  endTime: '2026-11-30T23:59',
+  closedNotice: 'Cổng đăng ký ca trực tạm khóa để ban điều hành chốt danh sách xếp lịch.',
+  publishSchedule: false
+});
+
 // ---------------------------------------------------------------------------
 // 1. Tham số
 // ---------------------------------------------------------------------------
@@ -410,7 +426,7 @@ async function adminViewModes(page) {
 
 async function auditPage(browser, base, pageSpec, theme) {
   const result = {
-    page: pageSpec.file,
+    page: pageSpec.label || pageSpec.file,
     theme: theme,
     overflow: [],
     contrastFailures: [],
@@ -564,6 +580,17 @@ async function main() {
         testFlag: true,
         session: fixtures.adminSession,
         local: { ...fixtures.adminLocal, ts_scheduler_reg_config: REG_CONFIG }
+      },
+      {
+        // Lượt thứ ba: cùng trang sinh viên nhưng lịch chưa công bố, nên khối
+        // #section-student-registration (ma trận chọn ca) hiện ra và được đo.
+        file: '/index.html',
+        label: '/index.html (chưa công bố lịch)',
+        isAdmin: false,
+        ready: 'h1',
+        testFlag: false,
+        session: {},
+        local: { ...fixtures.studentLocal, ts_scheduler_reg_config: REG_CONFIG_UNPUBLISHED }
       }
     ];
     const themes = args.theme === 'both' ? ['light', 'dark'] : [args.theme];
@@ -573,7 +600,7 @@ async function main() {
     try {
       for (const theme of themes) {
         for (const spec of pages) {
-          console.log(`\n=== ${spec.file} · ${theme} ===`);
+          console.log(`\n=== ${spec.label || spec.file} · ${theme} ===`);
           const r = await auditPage(browser, base, spec, theme);
           results.push(r);
           const overflowing = r.overflow.filter(o => o.overflowing);
