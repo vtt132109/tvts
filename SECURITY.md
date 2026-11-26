@@ -467,3 +467,128 @@ trong DOM); `tests/ui_contract.test.js` `3.3`/`3.4` + `tests/fixtures/ui_budget.
 > Không cần Publish lại Rules cho đợt này. Khi phát hành, nhớ đổi token `?v=` của
 > `index.html`/`admin.html` để trình duyệt sinh viên không dùng bản `js/student.js` cũ
 > (bản cũ chỉ đọc `oldMember`/`newMember` nên sẽ thấy lịch trống với payload mới).
+
+---
+
+## 13. Đăng ký sự kiện trực tuyến — mô hình ghế (2026-11-26)
+
+> Kế hoạch: `tasks/event-registration-plan.md`. Test canh: `tests/event_board.test.js` (suite 24),
+> `tests/cloud_sync.test.js` nhóm **12.30–12.48** (chuỗi Rules), **24.x** (nhánh công khai + hạn mức
+> riêng), **25.x** (API client), `tests/payroll_events.test.js` nhóm **7–9**,
+> `tests/student_portal_bugs.test.js` **E8.1–E8.13**, `tests/e2e/events.spec.js` (10 test).
+
+### 13.1 Vì sao dùng "ghế" chứ không đếm số người
+
+Security Rules của Realtime Database **không đếm được số con của một node**. Vì vậy sức chứa được
+thực thi bằng **danh sách ghế đặt trước**: mỗi ghế là một khoá cố định (`a0`, `a1`, … hoặc `p0`,
+`q0`, …) và **chỉ ghi được một lần** (`!data.exists()`). Hết ghế trống thì không ai ghi được nữa —
+**sự kiện tự đóng ở phía máy chủ**, không phụ thuộc giao diện. Người huỷ thì ghế trống lại và sự
+kiện tự mở lại.
+
+### 13.2 Các nhánh dữ liệu
+
+| Nhánh | Giá trị | Ai đọc | Ai ghi |
+|---|---|---|---|
+| `tvts_public/eventBoard/{E}` | `{title, description, date, timeOfDay, startTime, endTime, location, workUnits, open, deadline, seats, updatedAt}` — **whitelist** | mọi người | cán bộ |
+| `tvts_production_data/eventPools/{E}/{MSSV}` | `'p'` hoặc `'q'` | cán bộ, **và chủ MSSV chỉ đọc đúng dòng của mình** | cán bộ |
+| `tvts_requests/event_seats/{E}/{seat}` | `uid` | `auth != null` (để đếm chỗ) | sinh viên (một lần) / huỷ; cán bộ |
+| `tvts_requests/event_seat_mssv/{E}/{seat}` | `MSSV` | cán bộ | sinh viên (một lần, có kiểm hạn mức) / huỷ; cán bộ |
+| `tvts_requests/event_regs/{E}/{MSSV}` | `{seat, uid, at, fullName?}` | chủ MSSV, cán bộ | sinh viên (một lần) / huỷ; cán bộ |
+
+Ba nhánh `tvts_requests/*` được ghi trong **MỘT** PATCH nhiều đường dẫn vào `tvts_requests.json`.
+Trong PATCH đó `newData` là cây **sau** cập nhật, nên mỗi nhánh kiểm chéo hai nhánh kia: ghế ↔ MSSV
+↔ đăng ký phải trỏ về nhau. Thiếu một khoá thì **cả** lần ghi bị từ chối — không bao giờ có ghế
+"mồ côi" chiếm chỗ của người khác. Huỷ là cùng ba khoá đó về `null`.
+
+`tvts_production_data` được PATCH **trước** `tvts_public` (`pushToCloud` rồi `pushPublicToCloud`),
+nên `eventPools` luôn có mặt trước khi bảng công khai mở sự kiện.
+
+### 13.3 H24 — nhánh công khai và cổng sinh viên không mang phân loại
+
+- `eventBoard` đi qua **whitelist** (`PUBLIC_EVENT_BOARD_KEYS`, `js/cloud_sync.js`). Một trường mới
+  thêm vào bản ghi sự kiện (ví dụ `registration.poolOf`, `registeredMssvs`) **không** tự rò ra.
+- Nhóm ghế chỉ dùng **mã mờ**: `a` (chung), `p`, `q`. Ánh xạ mã ghế với nhóm sinh **ngẫu nhiên theo
+  từng sự kiện** (`normalizeRegistration`, giữ nguyên sau khi đã sinh) và chỉ nằm ở dữ liệu riêng
+  của cán bộ. Biết mình ngồi ghế `p` ở sự kiện E không cho biết gì ở sự kiện khác.
+- Cổng sinh viên hiện **tổng** số chỗ còn lại; sau khi nhập MSSV đúng thì hiện số chỗ còn lại
+  **dành cho chính người đó** (đọc đúng một dòng `eventPools/{E}/{MSSV}`), và thẻ ghi "Đã đủ người"
+  khi hết chỗ của chính mình. Không bao giờ hiện con số của phần còn lại, và không có chữ nào nói
+  về phân loại.
+- Nhánh `tvts_public/events` (bản cũ mang `assignedStudentIds`) **ngừng công bố**:
+  `buildPublicPayload` gửi `events: null` để lần đẩy đầu tiên xoá luôn dữ liệu cũ trên Cloud.
+- Rủi ro còn lại (đã chấp nhận): sinh viên biết ghế của mình thuộc mã `p` hay `q`. Client thử ghế
+  theo thứ tự **xáo trộn** và mọi thông điệp lỗi đều chung ("Không còn chỗ phù hợp cho bạn."), nên
+  mã nhóm không bao giờ được in ra cho người đọc.
+
+### 13.4 Các tình huống đã được máy chủ chặn
+
+| Tình huống | Cơ chế |
+|---|---|
+| Đủ người | Hết ghế trống nên `!data.exists()` chặn mọi lần ghi |
+| Hai người tranh ghế cuối | Ghế ghi một lần; người thua nhận 401 nên client đọc lại và thử ghế trống khác (tối đa 3 vòng / 12 lần ghi) |
+| Đăng ký trùng | `event_regs/{E}/{MSSV}` chỉ ghi được một lần |
+| Đăng ký hộ MSSV người khác | Cần `mssv_owner/{MSSV} === auth.uid`, và MSSV phải có trong `tvts_public/mssvIndex` |
+| Quá hạn | `now < eventBoard/{E}/deadline` — **giờ máy chủ** |
+| Cán bộ tắt "Mở đăng ký" | `eventBoard/{E}/open === true` bắt buộc khi ghi |
+| Ghế sai nhóm | `eventPools/{E}/{MSSV}` phải khớp chữ cái đầu của mã ghế; ghế `a*` nhận mọi CTV |
+| Huỷ khi đã đủ người | Nhánh huỷ **không** kiểm ghế trống nên vẫn huỷ được (quyết định của chủ dự án) |
+| Huỷ sau khi đăng ký đã đóng | Bị từ chối; giao diện chỉ dẫn liên hệ Ban Tuyển Sinh (cán bộ gỡ được bất kể hạn) |
+| Rules chưa publish | Nhánh mới không có quyền ghi nên mọi lần ghi bị từ chối, giao diện báo "Chưa mở đăng ký trực tuyến" (thất bại AN TOÀN) |
+| Giảm sức chứa | Chỉ bỏ được ghế **trống** có số lớn nhất; không đủ ghế trống thì giao diện chặn và yêu cầu gỡ người trước |
+| Đổi cách chia hạn mức khi đã có người | Chặn ở `EventManager.updateEvent` (ném lỗi, hiện toast) |
+| Đổi máy/trình duyệt | Đọc và huỷ đăng ký theo `mssv_owner`, không theo uid cũ; MSSV bị khoá vào phiên cũ thì dùng "Giải phóng MSSV" |
+
+### 13.5 Công tự động
+
+Đăng ký **tự vào công sự kiện**. `applyRequestsPayload` lưu bản sao `tvts_requests/event_regs` vào
+khoá `ts_event_registrations_v1`; `EventManager.syncRegistrants()` ghi `evt.registeredMssvs`; và
+`calculateEventWorkUnits` đếm theo **hợp** `assignedStudentIds` với `registeredMssvs`, không cộng
+trùng. Cán bộ **"Gỡ"** một người khỏi danh sách đăng ký thì ở lần đồng bộ kế tiếp người đó mất công
+— đó cũng là cách đánh dấu vắng mặt. Khoá `ts_event_registrations_v1` **không bao giờ** đi lên Cloud
+(không có trong `buildPayload` lẫn `buildPublicPayload`): nguồn sự thật là `tvts_requests`.
+
+### 13.6 THỨ TỰ TRIỂN KHAI (chủ sở hữu làm, theo đúng thứ tự)
+
+| # | Việc | Bỏ qua thứ tự thì sao |
+|---|---|---|
+| 1 | **Deploy code** (GitHub Pages). Token `?v=` đã đổi thành `20261126_events` nên máy sinh viên nhận bản mới | Máy cũ không biết `eventBoard` (vô hại, chỉ là không thấy mục sự kiện) |
+| 2 | Mở `admin.html`, đăng nhập Google, tab **Sự Kiện & Tour**: tạo sự kiện, bật "Cho sinh viên đăng ký" nhưng **TẮT "Mở đăng ký"**, lưu | — |
+| 3 | **Trung tâm Đồng bộ → Đẩy Lên Cloud** một lần (ghi `eventPools` riêng tư rồi `eventBoard` công khai, đồng thời xoá `tvts_public/events` cũ) | — |
+| 4 | Firebase Console → Realtime Database → **Rules**: dán nguyên `database.rules.json`, **Publish** | Publish trước bước 2–3 là vô hại (chưa có bảng nên không ai đăng ký được) |
+| 5 | Mở lại sự kiện trong admin, **bật "Mở đăng ký"**, lưu (tự đẩy lại) | — |
+| **Hoàn tác** | Tắt "Mở đăng ký" rồi lưu (có hiệu lực ngay sau khi đẩy); hoặc publish lại Rules cũ — nhánh mới quay về cấm ghi, dữ liệu đã có vẫn còn nguyên | — |
+
+Kiểm chứng sau bước 3 (không cần đăng nhập):
+
+```powershell
+curl.exe -s "https://vtt123-76e07-default-rtdb.firebaseio.com/tvts_public.json" |
+  Select-String -Pattern 'poolOf|oldSeats|newSeats|assignedStudentIds|registeredMssvs|"role"'
+```
+
+Mong đợi: **rỗng**. Còn khớp nghĩa là chưa đẩy lần nào sau khi deploy.
+
+### 13.7 Số lần xuất hiện email chủ sở hữu trong Rules
+
+Đợt này thêm 5 nhánh có điều kiện cán bộ, nên số lần xuất hiện email chủ sở hữu trong
+`database.rules.json` tăng **13 thành 18**. Test `12.22` vẫn yêu cầu **ít nhất 13** và **giống hệt
+nhau**; đổi email vẫn phải dùng `node scripts/set_owner_email.js`.
+
+### 13.8 Đề xuất còn mở: bộ test Rules bằng emulator (CHƯA LÀM)
+
+Bước **E10** của kế hoạch là bộ test Rules chạy trên **Firebase Emulator** — tức kiểm Rules *thật*
+chứ không chỉ kiểm chuỗi như hiện nay. **Chủ dự án đã chọn bỏ qua trong đợt này.** Ghi lại ở đây để
+lần sau khỏi phải nghĩ lại:
+
+- **Cần**: Java (JDK 11 trở lên) trên máy, và hai devDependency: `firebase-tools`,
+  `@firebase/rules-unit-testing`. Thêm cổng emulator `database` vào `firebase.json`.
+- **Chạy**: `npx firebase emulators:exec --only database "node tests/rules_emulator/events.rules.test.js"`.
+  **Không** đưa vào `npm test` lúc đầu (CI chưa có Java) — chạy tay một lần trước khi Publish Rules.
+- **Kịch bản nên có**: đủ ghế; hai client tranh ghế cuối; trùng MSSV; đăng ký hộ MSSV người khác;
+  ghế sai nhóm; ghế ngoài `seats`; quá hạn; `open: false`; huỷ trong hạn và ngoài hạn; huỷ mà thiếu
+  một trong ba khoá (phải bị từ chối); cán bộ gỡ và thêm; PATCH chỉ ghế mà không kèm MSSV (phải bị
+  từ chối); đọc `event_seat_mssv` bằng phiên ẩn danh (phải bị từ chối); đọc
+  `eventPools/{E}/{MSSV}` của **người khác** bằng phiên ẩn danh (phải bị từ chối).
+- **Rủi ro khi không có nó**: bộ test hiện tại chỉ khẳng định *chuỗi điều kiện* có đúng hình dạng;
+  nó không chứng minh Firebase **diễn giải** chuỗi đó như ta nghĩ. Vì vậy bước 2–5 ở §13.6 phải làm
+  đúng thứ tự, và nên tự thử một lượt đăng ký rồi huỷ thật với một MSSV giả trước khi thông báo cho
+  cộng tác viên.

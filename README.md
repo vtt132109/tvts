@@ -112,20 +112,21 @@ tvts/
 │   ├── a11y_modal.js           # Focus trap, phục hồi focus, Esc đóng modal
 │   ├── csv_import.js           # Bộ phân tích CSV danh sách CTV (tách khỏi admin.js)
 │   ├── payroll_events.js       # Quản lý sự kiện & tính bảng chấm công tháng (tách khỏi admin.js)
+│   ├── event_board.js          # Sơ đồ ghế & trạng thái sự kiện (dùng chung hai trang, không biết vai trò)
 │   ├── web_backup.js           # Kho sao lưu web 6 tháng (tách khỏi admin.js)
 │   ├── student.js              # Logic cổng sinh viên (MSSV-first, lưu ca, tra cứu, đổi ca)
 │   └── admin.js                # Logic quản trị (đăng nhập, xếp ca, gán tay, bulk, hồ sơ tháng, xuất file)
 │
 ├── data/ds-ctv.csv             # Danh sách CTV thật — cục bộ, KHÔNG commit (chứa PII)
 │
-├── tests/                      # 22 bộ kiểm thử — 725 test cases
+├── tests/                      # 24 bộ kiểm thử — 942 test cases
 │   ├── run_all_tests.js        # Runner tổng (CI harness)
 │   ├── *.test.js               # scheduler, auth, portal, shift_history, audit, store, common,
 │   │                           # app_check, local_lockout, manual_assignment, backup, payroll_events,
 │   │                           # monthly_registration, cloud_sync, student_strict_validation,
 │   │                           # cloud_persistence, admin_month_navigation, credential_sync_e2e,
 │   │                           # csv_import, student_portal_bugs, regression_guard, deploy_manifest
-│   ├── e2e/                    # Playwright: smoke.spec.js (15 test), server.js, fixtures.js
+│   ├── e2e/                    # Playwright 41 test: smoke.spec.js, ui.spec.js, events.spec.js, server.js, fixtures.js
 │   └── fixtures/               # roster_sample.csv (tổng hợp, không PII), test_students.js
 │
 ├── scripts/
@@ -221,7 +222,7 @@ npm ci ; npx playwright install chromium ; npm run test:e2e   # 15 test trình d
 
 ---
 
-## 🧪 7. Bộ Kiểm Thử (706/706 PASS — 21 bộ)
+## 🧪 7. Bộ Kiểm Thử (942/942 PASS — 24 bộ)
 
 | # | Bộ kiểm thử | Test |
 |---|---|:---:|
@@ -246,6 +247,9 @@ npm ci ; npx playwright install chromium ; npm run test:e2e   # 15 test trình d
 | 19 | Nhập CSV, trùng MSSV & cảnh báo vai trò (CSV Import) | 14 |
 | 20 | Năm tuần 4, lịch tháng trước & a11y modal (Portal Bug Guards) | 11 |
 | 21 | **Hồi quy: chống tái phát bug đã sửa (Regression Guard)** | **76** |
+| 22 | Danh sách file deploy khớp thẻ script & stylesheet (Deploy Manifest) | 10 |
+| 23 | Hợp đồng giao diện & ratchet ngân sách UI (UI Contract) | 16 |
+| 24 | Sơ đồ ghế & bảng sự kiện đăng ký trực tuyến (Event Board) | 33 |
 
 Cộng thêm **15 test trình duyệt** (Playwright, `tests/e2e/smoke.spec.js`): cờ phiên giả không mở được dashboard, duyệt yêu cầu MSSV, đổi 1 người/ca, xoá người khỏi ca, nhập CSV, khoá tháng, sửa ca rảnh theo tuần, mobile không tràn ngang, chọn chế độ xếp lịch, ưu tiên người Mới, lọc đăng ký, tuần `null` từ Cloud, hồ sơ tháng cũ, tag vai trò và cảnh báo thiếu người Mới.
 
@@ -303,9 +307,72 @@ Cộng thêm **15 test trình duyệt** (Playwright, `tests/e2e/smoke.spec.js`):
 ### 8.4 Quy tắc dữ liệu cá nhân
 
 - **Không commit** CSV/XLSX chứa Họ tên, MSSV, SĐT, email, số tài khoản (đã chặn trong `.gitignore`).
-- Nhánh công khai chỉ chứa MSSV, họ tên, vai trò, ca rảnh, lịch; SĐT, email, ngân hàng chỉ nằm ở `tvts_production_data`. Lịch/sự kiện được quét sạch PII ở mọi cấp, và đã bỏ `deviceId` cùng bản trùng `allMonths` khỏi payload công khai.
+- Nhánh công khai chỉ chứa MSSV, họ tên, ca rảnh, lịch (**không** có vai trò — H24); SĐT, email, ngân hàng chỉ nằm ở `tvts_production_data`. Lịch/sự kiện được quét sạch PII ở mọi cấp, và đã bỏ `deviceId` cùng bản trùng `allMonths` khỏi payload công khai.
 - File sao lưu JSON chứa toàn bộ danh sách CTV kèm thông tin liên hệ: giữ trên USB/Drive riêng, không để trong thư mục dự án (`.gitignore` đã chặn `*-sao-luu-*.json`, `backup-*.json`).
 - Việc còn treo (đổi mật khẩu/PIN từng lộ trong lịch sử git, thu hồi email staff cũ, có/không viết lại lịch sử git): xem [SECURITY.md](SECURITY.md) mục 11 "P0 credential rotation".
+
+---
+
+## 🗓️ 9. Đăng Ký Sự Kiện Trực Tuyến (26/11/2026)
+
+Sinh viên tự đăng ký sự kiện ngay trên Cổng Sinh Viên; sự kiện **tự đóng khi đủ người** và đăng ký
+**tự vào bảng công**. Mô hình kỹ thuật, bảng rủi ro và thứ tự triển khai: [SECURITY.md mục 13](SECURITY.md).
+
+### 9.1 Hướng dẫn cho cán bộ
+
+1. **Tạo sự kiện**: tab **🎟️ Sự Kiện & Tour** → **➕ Thêm Sự Kiện**. Điền tên, ngày, buổi, số công,
+   địa điểm như trước.
+2. Mở khối **🗓️ Đăng Ký Trực Tuyến** trong cùng form:
+   - **Cho sinh viên đăng ký sự kiện này** — công tắc chính. Tắt là sự kiện không xuất hiện ở Cổng
+     Sinh Viên.
+   - **Mở đăng ký** — tắt là đóng ngay (sau lần đẩy kế tiếp), sinh viên không ghi được nữa nhưng
+     danh sách đã có vẫn còn nguyên. Đây cũng là **cách hoàn tác nhanh nhất**.
+   - **Ai cũng đăng ký được** — bật: mọi CTV trong danh bạ tranh chung một hạn mức tổng. Tắt: hiện
+     thêm hai ô hạn mức riêng, ô **Tổng số người** trở thành chỉ đọc và tự bằng hai ô cộng lại.
+   - **Mô tả cho sinh viên** (tối đa 500 ký tự), **Giờ bắt đầu / kết thúc**, **Hạn đăng ký**
+     (để trống thì hệ thống lấy đúng giờ bắt đầu sự kiện).
+3. **Lưu** rồi **☁️ Trung tâm Đồng bộ → Đẩy Lên Cloud**. Chưa đẩy thì sinh viên chưa thấy gì.
+4. **Xem ai đã đăng ký**: cột **Đăng Ký** trong bảng sự kiện cho biết `X/Y chỗ` và trạng thái
+   (Đang mở · Đã đủ · Đã đóng · Hết hạn · Chưa bật). Bấm **👥 Danh sách** để mở bảng người đăng ký:
+   - **🔄 Làm mới** — tải danh sách mới nhất từ Cloud (bảng công tháng cũng tự làm việc này khi lần
+     tải cuối đã quá 10 phút).
+   - **Gỡ** — xoá một người khỏi danh sách; chỗ đó **trống lại ngay** và sự kiện tự mở lại. Gỡ cũng
+     là cách **đánh dấu vắng mặt**: ở lần đồng bộ kế tiếp người đó mất công sự kiện.
+   - **➕ Thêm** — đăng ký hộ một CTV; hệ thống tự chọn một chỗ trống phù hợp.
+   - **⬇️ Xuất CSV** — STT, MSSV, Họ và Tên, Nhóm, Thời điểm đăng ký.
+
+**Hai điều bị chặn có chủ ý** (giao diện nói rõ lý do khi gặp):
+
+- Không đổi được **cách chia hạn mức** khi đã có người đăng ký. Hãy gỡ hết người, hoặc tạo sự kiện
+  mới.
+- Không giảm được **tổng số người** xuống dưới số đã đăng ký. Gỡ người trước đã.
+
+### 9.2 Phía sinh viên
+
+Mục **🗓️ Sự Kiện Mở Đăng Ký** chỉ xuất hiện khi có sự kiện đang bật đăng ký.
+
+- Thẻ sự kiện ghi ngày, buổi, giờ, địa điểm, mô tả, **hạn đăng ký viết rõ** ("Hạn đăng ký: 17:00
+  thứ Sáu 05/12/2026") và chip trạng thái **luôn có chữ + icon** (không chỉ dựa vào màu).
+- Số chỗ: trước khi nhập MSSV là **tổng** còn lại; nhập MSSV rồi bấm **Xem Chỗ Của Tôi** thì đổi
+  thành **số chỗ còn lại dành cho bạn**, và thẻ ghi "Đã đủ người" khi hết chỗ của chính bạn.
+- Đăng ký và huỷ đều **hai bước** (bấm lần nữa để xác nhận), không có hộp thoại.
+- **Huỷ hoặc đổi ý được bất cứ lúc nào** tới khi đăng ký đóng — sự kiện đã đủ người **không** chặn
+  huỷ. Sau khi đăng ký đóng thì liên hệ Ban Tuyển Sinh.
+- Số chỗ tự tải lại khi mở trang, sau mỗi thao tác, khi bấm **🔄 Tải Lại**, mỗi 60 giây và khi quay
+  lại tab.
+- Cổng Sinh Viên **không bao giờ** nói tới phân loại cộng tác viên, và không bao giờ hiện con số
+  chỗ của phần còn lại (H24).
+
+### 9.3 Khi có sự cố
+
+| Sinh viên thấy | Nghĩa là | Cán bộ làm gì |
+|---|---|---|
+| "Chưa mở đăng ký trực tuyến." | Rules chưa được Publish, hoặc sự kiện chưa được đẩy lên Cloud | Làm đúng thứ tự ở [SECURITY.md mục 13.6](SECURITY.md) |
+| "Sự kiện vừa đủ người." | Hết chỗ thật (máy chủ chặn) | Tăng tổng số người rồi lưu + đẩy, hoặc gỡ người |
+| "Không còn chỗ phù hợp cho bạn." | Hết chỗ trong phần hạn mức của người đó | Tăng ô hạn mức tương ứng, hoặc thêm hộ |
+| "Đăng ký đã đóng hoặc hết hạn." | Đã tắt "Mở đăng ký", hoặc quá hạn (theo **giờ máy chủ**) | Bật lại / sửa hạn đăng ký rồi lưu + đẩy |
+| "Bạn đã đăng ký sự kiện này rồi." | Mỗi sự kiện một chỗ | — |
+| Thông điệp "Giải phóng MSSV" | MSSV đang gắn với một phiên/thiết bị đăng ký trước | ☁️ Trung tâm Đồng bộ → **Giải phóng MSSV** |
 
 ---
 
