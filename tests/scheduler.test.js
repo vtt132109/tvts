@@ -907,6 +907,138 @@ runTest('Ô gán tay tham chiếu CTV đã bị xoá thì bộ xếp vẫn phả
     'Ô gán tay không còn hợp lệ -> auto phải xếp người cho ô đó');
 });
 
+// ============================================================================
+// TEST GROUP: CÔNG BẰNG LIÊN THÁNG (options.historicalCounts)
+// ============================================================================
+// `historicalCounts[id]` = số ca TRUNG BÌNH MỖI THÁNG của các tháng trước
+// (js/admin.js dựng từ lịch chốt của 3 tháng gần nhất). Nhóm test này khoá lại
+// bốn tính chất: (1) lịch sử dồn ca về phía người gần đây trực ít, (2) CTV mới
+// nhận mức trung bình nhóm thì KHÔNG bị dồn ca, (3) tiền định, (4) tắt công tắc
+// (bản đồ rỗng / không truyền) thì kết quả GIỐNG HỆT bản cũ.
+
+/** Chữ ký đầy đủ của một lịch tháng: ai trực ca nào, tuần nào. */
+function assignmentSignature(result) {
+  return (result.weeks || []).map(week =>
+    SHIFTS.map(shift => {
+      const slot = (week.scheduleTable || {})[shift.id] || {};
+      return [slot.oldMember, slot.newMember, slot.thirdMember]
+        .map(m => (m && m.id) || '-').join(',');
+    }).join('|')
+  ).join('#');
+}
+
+const HISTORY_BASE_OPTIONS = { peoplePerShift: 1, anyRole: true, groupPriority: 'balance' };
+
+runTest('Liên tháng: không truyền / truyền bản đồ rỗng -> lịch GIỐNG HỆT bản cũ', () => {
+  const students = makeRoster(2, 2);
+  const off = runMonthSchedule(students, 2026, 11, HISTORY_BASE_OPTIONS);
+  const empty = runMonthSchedule(students, 2026, 11,
+    { ...HISTORY_BASE_OPTIONS, historicalCounts: {} });
+  const nully = runMonthSchedule(students, 2026, 11,
+    { ...HISTORY_BASE_OPTIONS, historicalCounts: null });
+  // Toàn bộ bản đồ bằng 0 cũng phải tương đương "tắt" (normalizeHistoryBias).
+  const zeros = runMonthSchedule(students, 2026, 11,
+    { ...HISTORY_BASE_OPTIONS, historicalCounts: { o0: 0, o1: 0, n0: 0, n1: 0 } });
+  const expected = assignmentSignature(off);
+  assert.strictEqual(assignmentSignature(empty), expected,
+    'Bản đồ rỗng phải cho đúng lịch của bản không có tính năng này');
+  assert.strictEqual(assignmentSignature(nully), expected, 'historicalCounts = null phải bị bỏ qua');
+  assert.strictEqual(assignmentSignature(zeros), expected, 'Lịch sử toàn 0 phải bị bỏ qua');
+  assert.deepStrictEqual(countsFromSchedule(off), { o0: 10, o1: 10, n0: 10, n1: 10 },
+    '4 CTV rảnh mọi ca, 1 người/ca -> 40 ca chia đều 10/người');
+});
+
+runTest('Liên tháng: ai tháng trước trực nhiều thì tháng này nhận ít ca hơn', () => {
+  const students = makeRoster(2, 2);
+  // o0 trung bình 8 ca/tháng, ba người còn lại chưa có lịch sử.
+  const result = runMonthSchedule(students, 2026, 11,
+    { ...HISTORY_BASE_OPTIONS, historicalCounts: { o0: 8 } });
+  const counts = countsFromSchedule(result);
+  const total = Object.values(counts).reduce((a, b) => a + b, 0);
+  assert.strictEqual(total, 40, 'Vẫn lấp đủ 40 ca: lịch sử chỉ đổi NGƯỜI, không đổi SỐ ca');
+  assert.ok(counts.o0 >= 1, 'Chống đói ca vẫn là luật cao nhất: o0 phải có ít nhất 1 ca');
+  assert.ok(counts.o0 < 10,
+    `o0 gần đây trực nhiều nên phải nhận ít hơn suất chia đều 10 ca: ${JSON.stringify(counts)}`);
+  ['o1', 'n0', 'n1'].forEach(id => {
+    assert.ok(counts[id] > counts.o0,
+      `${id} gần đây trực ít hơn o0 nên phải nhận nhiều ca hơn: ${JSON.stringify(counts)}`);
+  });
+  // Mức lệch nhỏ hơn thì dịch chuyển ít hơn (chi phí lồi, không phải bậc thang).
+  const mild = countsFromSchedule(runMonthSchedule(students, 2026, 11,
+    { ...HISTORY_BASE_OPTIONS, historicalCounts: { o0: 2.5 } }));
+  assert.ok(mild.o0 > counts.o0 && mild.o0 < 10,
+    `Lịch sử 2.5 phải dịch ít hơn lịch sử 8: ${JSON.stringify(mild)}`);
+});
+
+runTest('Liên tháng: CTV mới nhận trung bình nhóm thì KHÔNG bị dồn ca', () => {
+  const students = makeRoster(2, 2);
+  // n1 là CTV mới: js/admin.js gán cho họ TRUNG BÌNH NHÓM (= 4), không phải 0.
+  const fair = countsFromSchedule(runMonthSchedule(students, 2026, 11,
+    { ...HISTORY_BASE_OPTIONS, historicalCounts: { o0: 4, o1: 4, n0: 4, n1: 4 } }));
+  const values = students.map(s => fair[s.id] || 0);
+  assert.strictEqual(Math.max(...values) - Math.min(...values), 0,
+    `Mọi người cùng mức lịch sử -> chia đều tuyệt đối: ${JSON.stringify(fair)}`);
+  assert.strictEqual(fair.n1, 10, 'CTV mới nhận đúng suất chia đều, không nhiều hơn');
+  // Và đây là lý do phải dùng trung bình nhóm: để 0 thì CTV mới bị dồn ca.
+  const flooded = countsFromSchedule(runMonthSchedule(students, 2026, 11,
+    { ...HISTORY_BASE_OPTIONS, historicalCounts: { o0: 4, o1: 4, n0: 4, n1: 0 } }));
+  assert.ok(flooded.n1 > fair.n1,
+    `Để lịch sử = 0 thì CTV mới bị dồn ca (đây là hành vi phải tránh): ${JSON.stringify(flooded)}`);
+});
+
+runTest('Liên tháng: tiền định — cùng đầu vào luôn ra cùng một lịch', () => {
+  const students = makeRoster(3, 3);
+  const history = { o0: 7.5, o1: 2.25, o2: 0.5, n0: 4, n1: 4, n2: 11.75 };
+  // Thứ tự khoá trong object KHÔNG được ảnh hưởng tới kết quả.
+  const shuffled = {};
+  ['n2', 'o1', 'n0', 'o2', 'n1', 'o0'].forEach(id => { shuffled[id] = history[id]; });
+  const a = runMonthSchedule(students, 2026, 11, { ...HISTORY_BASE_OPTIONS, historicalCounts: history });
+  const b = runMonthSchedule(students, 2026, 11, { ...HISTORY_BASE_OPTIONS, historicalCounts: history });
+  const c = runMonthSchedule(students, 2026, 11, { ...HISTORY_BASE_OPTIONS, historicalCounts: shuffled });
+  assert.strictEqual(assignmentSignature(a), assignmentSignature(b), 'Hai lần chạy phải ra y hệt');
+  assert.strictEqual(assignmentSignature(a), assignmentSignature(c),
+    'Đổi thứ tự khoá của bản đồ lịch sử không được đổi lịch');
+  const counts = countsFromSchedule(a);
+  assert.ok((counts.n2 || 0) < (counts.o2 || 0),
+    `n2 (11.75 ca/tháng) phải nhận ít hơn o2 (0.5 ca/tháng): ${JSON.stringify(counts)}`);
+});
+
+runTest('Liên tháng: không phá chống đói ca, ưu tiên nhóm và chế độ new-first', () => {
+  // Lịch sử rất dày cho CẢ nhóm Mới vẫn không được phá luật "mỗi người Mới
+  // đúng 1 ca/tháng rồi nhường phần còn lại cho người Cũ" (bậc 3 > bậc 4).
+  const students = makeRoster(2, 3);
+  const opts = { peoplePerShift: 1, schedulingMode: 'new-first', groupPriority: 'new' };
+  const plain = countsFromSchedule(runMonthSchedule(students, 2026, 11, opts));
+  const heavy = countsFromSchedule(runMonthSchedule(students, 2026, 11,
+    { ...opts, historicalCounts: { n0: 9, n1: 9, n2: 9 } }));
+  ['n0', 'n1', 'n2'].forEach(id => {
+    assert.strictEqual(plain[id], 1, `new-first: ${id} phải có đúng 1 ca`);
+    assert.strictEqual(heavy[id], 1, `new-first + lịch sử dày: ${id} vẫn phải có đúng 1 ca`);
+  });
+  // Người Cũ chưa có lịch sử nhưng bị đẩy lịch sử trần cũng vẫn phải có ca
+  // (chống đói ca ở bậc 2 nằm trên bậc 4).
+  const starved = countsFromSchedule(runMonthSchedule(makeRoster(2, 2), 2026, 11,
+    { ...HISTORY_BASE_OPTIONS, historicalCounts: { o0: 1e9, o1: 1e9, n0: 0, n1: 0 } }));
+  assert.ok((starved.o0 || 0) >= 1 && (starved.o1 || 0) >= 1,
+    `Lịch sử vượt trần vẫn không được để ai mất trắng ca: ${JSON.stringify(starved)}`);
+});
+
+runTest('Liên tháng: normalizeHistoryBias chặn giá trị rác và giữ trần', () => {
+  const { normalizeHistoryBias, MAX_FLOW_HISTORY_BIAS } = window.SchedulerEngine;
+  assert.strictEqual(normalizeHistoryBias(undefined), 0);
+  assert.strictEqual(normalizeHistoryBias(null), 0);
+  assert.strictEqual(normalizeHistoryBias('abc'), 0);
+  assert.strictEqual(normalizeHistoryBias(NaN), 0);
+  assert.strictEqual(normalizeHistoryBias(Infinity), 0);
+  assert.strictEqual(normalizeHistoryBias(-3), 0, 'Giá trị âm bị bỏ: chi phí cung luồng phải ≥ 0');
+  assert.strictEqual(normalizeHistoryBias(4), 4);
+  assert.strictEqual(normalizeHistoryBias(4.00049), 4);
+  assert.strictEqual(normalizeHistoryBias(1 / 3), 0.333, 'Làm tròn 3 chữ số -> tiền định');
+  assert.strictEqual(normalizeHistoryBias(1e9), MAX_FLOW_HISTORY_BIAS, 'Phải chặn trần');
+  assert.ok(MAX_FLOW_HISTORY_BIAS < 1e6,
+    'Trần bậc 4 phải nhỏ hơn trọng số ưu tiên nhóm (bậc 3) để không lật thứ tự bậc');
+});
+
 console.log('\n================================================================');
 console.log(`📊 TỔNG KẾT KIỂM THỬ: ${passedTests}/${totalTests} TESTS ĐẠT CHUẨN (${Math.round((passedTests/totalTests)*100)}%)`);
 console.log('================================================================\n');

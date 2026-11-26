@@ -147,6 +147,8 @@
     "admin-google-auth-status",
     "admin-group-priority",
     "admin-group-priority-group",
+    "admin-history-fairness",
+    "admin-history-fairness-group",
     "admin-input-fullname",
     "admin-input-phone",
     "admin-input-studentid",
