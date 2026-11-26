@@ -2,7 +2,14 @@
   "rules": {
     "tvts_production_data": {
       ".read": "auth != null && auth.token.email != null && auth.token.email_verified === true && auth.token.firebase.sign_in_provider === 'google.com' && (auth.token.email.toLowerCase() === 'vutientai10@gmail.com' || root.child('staff').child(auth.uid).val() === true || root.child('staff_emails').child(auth.token.email.toLowerCase().replace('.', '%2E')).val() === true)",
-      ".write": "auth != null && auth.token.email != null && auth.token.email_verified === true && auth.token.firebase.sign_in_provider === 'google.com' && (auth.token.email.toLowerCase() === 'vutientai10@gmail.com' || root.child('staff').child(auth.uid).val() === true || root.child('staff_emails').child(auth.token.email.toLowerCase().replace('.', '%2E')).val() === true)"
+      ".write": "auth != null && auth.token.email != null && auth.token.email_verified === true && auth.token.firebase.sign_in_provider === 'google.com' && (auth.token.email.toLowerCase() === 'vutientai10@gmail.com' || root.child('staff').child(auth.uid).val() === true || root.child('staff_emails').child(auth.token.email.toLowerCase().replace('.', '%2E')).val() === true)",
+      "eventPools": {
+        "$eventId": {
+          "$mssv": {
+            ".read": "auth != null && (root.child('tvts_requests').child('mssv_owner').child($mssv).val() === auth.uid || (auth.token.email != null && auth.token.email_verified === true && auth.token.firebase.sign_in_provider === 'google.com' && (auth.token.email.toLowerCase() === 'vutientai10@gmail.com' || root.child('staff').child(auth.uid).val() === true || root.child('staff_emails').child(auth.token.email.toLowerCase().replace('.', '%2E')).val() === true)))"
+          }
+        }
+      }
     },
     "tvts_public": {
       ".read": true,
@@ -30,6 +37,32 @@
           ".read": "auth != null && (data.child('uid').val() === auth.uid || (auth.token.email != null && auth.token.email_verified === true && auth.token.firebase.sign_in_provider === 'google.com' && (auth.token.email.toLowerCase() === 'vutientai10@gmail.com' || root.child('staff').child(auth.uid).val() === true || root.child('staff_emails').child(auth.token.email.toLowerCase().replace('.', '%2E')).val() === true)))",
           ".write": "auth != null && ((auth.token.email != null && auth.token.email_verified === true && auth.token.firebase.sign_in_provider === 'google.com' && (auth.token.email.toLowerCase() === 'vutientai10@gmail.com' || root.child('staff').child(auth.uid).val() === true || root.child('staff_emails').child(auth.token.email.toLowerCase().replace('.', '%2E')).val() === true)) || (!data.exists() && newData.child('uid').val() === auth.uid && newData.child('status').val() === 'pending' && root.child('tvts_requests').child('mssv_owner').child(newData.child('studentId').val()).val() === auth.uid) || (data.exists() && data.child('uid').val() === auth.uid && data.child('status').val() === 'pending' && newData.child('uid').val() === auth.uid && newData.child('status').val() === 'cancelled'))",
           ".validate": "newData.hasChildren(['id','studentId','status','uid','createdAt']) && newData.child('id').val() === $swapId && (newData.child('status').val() === 'pending' || newData.child('status').val() === 'approved' || newData.child('status').val() === 'rejected' || newData.child('status').val() === 'cancelled') && newData.child('studentId').isString() && newData.child('studentId').val().length > 0 && newData.child('studentId').val().length <= 32 && (data.exists() || (newData.child('weekNum').isNumber() && newData.child('weekNum').val() >= 1 && newData.child('weekNum').val() <= 4 && newData.child('shiftId').isString() && newData.child('shiftId').val().matches(/^(T2|T3|T4|T5|T6)_(S|C)$/)))"
+        }
+      },
+      "event_seats": {
+        ".read": "auth != null",
+        "$eventId": {
+          "$seat": {
+            ".write": "auth != null && ((auth.token.email != null && auth.token.email_verified === true && auth.token.firebase.sign_in_provider === 'google.com' && (auth.token.email.toLowerCase() === 'vutientai10@gmail.com' || root.child('staff').child(auth.uid).val() === true || root.child('staff_emails').child(auth.token.email.toLowerCase().replace('.', '%2E')).val() === true)) || (!data.exists() && newData.val() === auth.uid && newData.parent().parent().parent().child('event_seat_mssv').child($eventId).child($seat).exists()) || (data.exists() && !newData.exists() && !newData.parent().parent().parent().child('event_seat_mssv').child($eventId).child($seat).exists() && root.child('tvts_requests').child('event_seat_mssv').child($eventId).child($seat).isString() && root.child('tvts_requests').child('mssv_owner').child(root.child('tvts_requests').child('event_seat_mssv').child($eventId).child($seat).val()).val() === auth.uid))",
+            ".validate": "newData.isString() && newData.val().length <= 128 && $seat.matches(/^[apq][0-9]{1,3}$/) && $eventId.matches(/^[A-Za-z0-9_-]{1,64}$/)"
+          }
+        }
+      },
+      "event_seat_mssv": {
+        "$eventId": {
+          "$seat": {
+            ".write": "auth != null && ((auth.token.email != null && auth.token.email_verified === true && auth.token.firebase.sign_in_provider === 'google.com' && (auth.token.email.toLowerCase() === 'vutientai10@gmail.com' || root.child('staff').child(auth.uid).val() === true || root.child('staff_emails').child(auth.token.email.toLowerCase().replace('.', '%2E')).val() === true)) || (!data.exists() && newData.isString() && root.child('tvts_requests').child('mssv_owner').child(newData.val()).val() === auth.uid && root.child('tvts_public').child('eventBoard').child($eventId).child('open').val() === true && now < root.child('tvts_public').child('eventBoard').child($eventId).child('deadline').val() && root.child('tvts_public').child('eventBoard').child($eventId).child('seats').child($seat).val() === true && ($seat.beginsWith('a') || ($seat.beginsWith('p') && root.child('tvts_production_data').child('eventPools').child($eventId).child(newData.val()).val() === 'p') || ($seat.beginsWith('q') && root.child('tvts_production_data').child('eventPools').child($eventId).child(newData.val()).val() === 'q')) && newData.parent().parent().parent().child('event_seats').child($eventId).child($seat).val() === auth.uid && newData.parent().parent().parent().child('event_regs').child($eventId).child(newData.val()).child('seat').val() === $seat) || (data.exists() && !newData.exists() && root.child('tvts_requests').child('mssv_owner').child(data.val()).val() === auth.uid && root.child('tvts_public').child('eventBoard').child($eventId).child('open').val() === true && now < root.child('tvts_public').child('eventBoard').child($eventId).child('deadline').val() && !newData.parent().parent().parent().child('event_regs').child($eventId).child(data.val()).exists()))",
+            ".validate": "newData.isString() && newData.val().matches(/^[A-Za-z0-9_-]{2,32}$/) && $seat.matches(/^[apq][0-9]{1,3}$/)"
+          }
+        }
+      },
+      "event_regs": {
+        "$eventId": {
+          "$mssv": {
+            ".read": "auth != null && (data.child('uid').val() === auth.uid || root.child('tvts_requests').child('mssv_owner').child($mssv).val() === auth.uid || (auth.token.email != null && auth.token.email_verified === true && auth.token.firebase.sign_in_provider === 'google.com' && (auth.token.email.toLowerCase() === 'vutientai10@gmail.com' || root.child('staff').child(auth.uid).val() === true || root.child('staff_emails').child(auth.token.email.toLowerCase().replace('.', '%2E')).val() === true)))",
+            ".write": "auth != null && ((auth.token.email != null && auth.token.email_verified === true && auth.token.firebase.sign_in_provider === 'google.com' && (auth.token.email.toLowerCase() === 'vutientai10@gmail.com' || root.child('staff').child(auth.uid).val() === true || root.child('staff_emails').child(auth.token.email.toLowerCase().replace('.', '%2E')).val() === true)) || (!data.exists() && root.child('tvts_requests').child('mssv_owner').child($mssv).val() === auth.uid && newData.child('uid').val() === auth.uid && newData.child('seat').isString() && newData.parent().parent().parent().child('event_seat_mssv').child($eventId).child(newData.child('seat').val()).val() === $mssv) || (data.exists() && !newData.exists() && root.child('tvts_requests').child('mssv_owner').child($mssv).val() === auth.uid && data.child('seat').isString() && !newData.parent().parent().parent().child('event_seats').child($eventId).child(data.child('seat').val()).exists()))",
+            ".validate": "newData.hasChildren(['seat','uid','at']) && newData.child('seat').isString() && newData.child('seat').val().matches(/^[apq][0-9]{1,3}$/) && newData.child('uid').isString() && newData.child('uid').val().length <= 128 && newData.child('at').isNumber() && newData.child('at').val() <= now && $mssv.matches(/^[A-Za-z0-9_-]{2,32}$/) && (!newData.child('fullName').exists() || (newData.child('fullName').isString() && newData.child('fullName').val().length <= 200))"
+          }
         }
       }
     },

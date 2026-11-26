@@ -1897,6 +1897,84 @@ console.log('\n▶ [GROUP 12] Cấu Hình Trang & Security Rules:');
     && /staff_emails/.test(swapChildRead)
     && /google\.com/.test(swapChildRead),
   '12.23: Chủ sở hữu được đọc đúng yêu cầu của mình; cán bộ đọc được mọi yêu cầu');
+
+  // --------------------------------------------------------------------------
+  // 12.30+ ĐĂNG KÝ SỰ KIỆN BẰNG GHẾ (tasks/event-registration-plan.md §5)
+  //
+  // Rules của Realtime Database KHÔNG đếm được số con, nên sức chứa được thực
+  // thi bằng danh sách ghế ghi MỘT lần: hết ghế trống là hết người ghi được.
+  // Ba nhánh event_seats / event_seat_mssv / event_regs phải đi cùng nhau
+  // trong một PATCH và kiểm chéo lẫn nhau, nếu không thì có ghế "mồ côi".
+  // --------------------------------------------------------------------------
+  const seatsRules = (r.tvts_requests || {}).event_seats || {};
+  const seatRule = ((seatsRules.$eventId || {}).$seat) || {};
+  const seatMssvRule = ((((r.tvts_requests || {}).event_seat_mssv || {}).$eventId || {}).$seat) || {};
+  const regsRule = ((((r.tvts_requests || {}).event_regs || {}).$eventId || {}).$mssv) || {};
+  const seatWrite = seatRule['.write'] || '';
+  const seatMssvWrite = seatMssvRule['.write'] || '';
+  const regsWrite = regsRule['.write'] || '';
+
+  assert(seatsRules['.read'] === 'auth != null',
+    '12.30: event_seats chỉ cho người ĐÃ đăng nhập đọc (đếm chỗ), không phải ".read": true');
+  assert(seatRule['.validate'] && /\$seat\.matches\(\/\^\[apq\]\[0-9\]\{1,3\}\$\//.test(seatRule['.validate'])
+    && /\$eventId\.matches/.test(seatRule['.validate']),
+  '12.31: Khoá ghế và mã sự kiện bị khoá theo mẫu (chống rác và khoá dài vô hạn)');
+  assert(seatWrite.includes('!data.exists() && newData.val() === auth.uid'),
+    '12.32: Ghế chỉ ghi được MỘT lần, và phải mang uid của chính người ghi (tự đóng khi đủ)');
+  assert(seatWrite.includes("child('event_seat_mssv').child($eventId).child($seat).exists()"),
+    '12.33: Ghi ghế mà không kèm MSSV trong cùng PATCH thì bị từ chối');
+  assert(seatWrite.includes("root.child('tvts_requests').child('mssv_owner')"),
+    '12.34: Huỷ ghế chỉ dành cho chủ sở hữu MSSV đang ngồi ghế đó');
+
+  assert(seatMssvWrite.includes("root.child('tvts_requests').child('mssv_owner').child(newData.val()).val() === auth.uid"),
+    '12.35: Không ai đăng ký hộ MSSV của người khác (phải là chủ mssv_owner)');
+  assert(seatMssvWrite.includes("root.child('tvts_public').child('eventBoard').child($eventId).child('open').val() === true"),
+    '12.36: Cán bộ tắt "Mở đăng ký" thì Rules tự chặn ghi, không chỉ chặn ở giao diện');
+  assert(seatMssvWrite.includes("now < root.child('tvts_public').child('eventBoard').child($eventId).child('deadline').val()"),
+    '12.37: Hạn đăng ký kiểm theo GIỜ MÁY CHỦ (now), không theo giờ máy sinh viên');
+  assert(seatMssvWrite.includes("child('seats').child($seat).val() === true"),
+    '12.38: Chỉ ngồi được ghế có thật trong sơ đồ công bố');
+  assert(seatMssvWrite.includes("$seat.beginsWith('a')")
+    && seatMssvWrite.includes("$seat.beginsWith('p')")
+    && seatMssvWrite.includes("root.child('tvts_production_data').child('eventPools')"),
+  '12.39: Hạn mức theo nhóm do máy chủ thực thi qua eventPools (ghế a* dành cho mọi người)');
+  assert(seatMssvWrite.includes("child('event_seats').child($eventId).child($seat).val() === auth.uid")
+    && seatMssvWrite.includes("child('event_regs').child($eventId).child(newData.val()).child('seat').val() === $seat"),
+  '12.40: Ba khoá phải trỏ về nhau trong cùng một PATCH (nguyên tử)');
+  // Nhánh huỷ KHÔNG kiểm ghế trống: đủ người không được chặn huỷ (quyết định D2).
+  const cancelBranch = seatMssvWrite.slice(seatMssvWrite.indexOf('data.exists() && !newData.exists()'));
+  assert(cancelBranch.includes("child('open').val() === true")
+    && cancelBranch.includes('now <')
+    && !cancelBranch.includes("child('seats').child($seat)"),
+  '12.41: Huỷ được bất cứ lúc nào trước khi đăng ký đóng, kể cả khi sự kiện đã đủ người');
+
+  assert(regsRule['.read'] && regsRule['.read'].includes("data.child('uid').val() === auth.uid")
+    && regsRule['.read'].includes("root.child('tvts_requests').child('mssv_owner').child($mssv)"),
+  '12.42: Bản ghi đăng ký chỉ chủ MSSV (hoặc cán bộ) đọc được — đổi máy vẫn xem được');
+  assert(regsWrite.includes('!data.exists()')
+    && regsWrite.includes("root.child('tvts_requests').child('mssv_owner').child($mssv).val() === auth.uid"),
+  '12.43: Mỗi MSSV chỉ đăng ký được MỘT lần cho mỗi sự kiện');
+  assert(regsRule['.validate']
+    && regsRule['.validate'].includes("newData.hasChildren(['seat','uid','at'])")
+    && regsRule['.validate'].includes("newData.child('at').val() <= now")
+    && regsRule['.validate'].includes('length <= 200'),
+  '12.44: Validate bản ghi đăng ký: đủ trường, mốc thời gian không ở tương lai, họ tên ≤ 200');
+  assert(!Object.prototype.hasOwnProperty.call(r.tvts_requests.event_seat_mssv, '.read')
+    && !Object.prototype.hasOwnProperty.call(r.tvts_requests.event_regs, '.read'),
+  '12.45: event_seat_mssv và event_regs KHÔNG mở ".read" cho cả nhánh (chỉ từng bản ghi)');
+
+  // Mã ghế của CHÍNH MÌNH: trang sinh viên cần biết để hiện "còn N chỗ cho bạn".
+  const poolRead = ((((r.tvts_production_data || {}).eventPools || {}).$eventId || {}).$mssv || {})['.read'] || '';
+  assert(poolRead.includes("root.child('tvts_requests').child('mssv_owner').child($mssv).val() === auth.uid")
+    && poolRead.includes('staff_emails'),
+  '12.46: Chủ MSSV đọc được MÃ GHẾ MỜ của chính mình trong eventPools (không đọc của ai khác)');
+  assert(!Object.prototype.hasOwnProperty.call(r.tvts_production_data.eventPools, '.read')
+    && !Object.prototype.hasOwnProperty.call(r.tvts_production_data.eventPools, '.write'),
+  '12.47: eventPools không mở đọc/ghi cả nhánh — phần còn lại của tvts_production_data vẫn chỉ cán bộ');
+
+  // Điều kiện khoá đăng ký ca rảnh khi lịch đã công bố KHÔNG được chạm tới.
+  assert(rulesText.includes("root.child('tvts_public').child('regConfig').child('publishSchedule').val() !== true"),
+    '12.48: Thêm nhánh sự kiện không làm mất điều kiện khoá đăng ký khi đã công bố lịch');
 }
 
 // -----------------------------------------------------------------------------
