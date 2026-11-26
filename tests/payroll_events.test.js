@@ -1555,6 +1555,109 @@ runTest('8.8: Đã có người đăng ký thì ô "Ai cũng đăng ký được
 });
 
 // ============================================================================
+// NHÓM 9: CỘT "ĐĂNG KÝ" & BẢNG NGƯỜI ĐĂNG KÝ (bước E7)
+// ============================================================================
+const adminHtmlSource = fs.readFileSync(path.resolve(__dirname, '../admin.html'), 'utf8');
+
+runTest('9.1: Bảng sự kiện có cột "Đăng Ký" và dòng rỗng đã đổi colspan 7 → 8', () => {
+  assert.ok(adminHtmlSource.includes('<th class="ev-admin-col-reg">Đăng Ký</th>'),
+    'admin.html phải có <th> cột Đăng Ký dùng class (không style inline)');
+  assert.ok(adminSource.includes('colspan="8"'),
+    'Dòng "chưa có sự kiện" phải trải đủ 8 cột');
+  const emptyRow = adminSource.slice(
+    adminSource.indexOf('Chưa có sự kiện ngoại kiểm') - 400,
+    adminSource.indexOf('Chưa có sự kiện ngoại kiểm'));
+  assert.ok(emptyRow.includes('colspan="8"') && !emptyRow.includes('colspan="7"'),
+    'Dòng rỗng của bảng sự kiện phải là colspan="8" (đã thêm cột Đăng Ký)');
+  assert.ok(/renderEventRegistrationCell\(ev\)/.test(adminSource),
+    'Mỗi dòng phải render ô cột Đăng Ký');
+});
+
+runTest('9.2: Modal #modal-event-registrants đạt bộ a11y H4 ngay khi dựng', () => {
+  const idx = adminSource.indexOf("modal.id = 'modal-event-registrants'");
+  assert.ok(idx > 0, 'Phải dựng modal #modal-event-registrants');
+  const window20 = adminSource.slice(idx, idx + 1200);
+  ["setAttribute('role', 'dialog')", "setAttribute('aria-modal', 'true')",
+    "setAttribute('tabindex', '-1')", "setAttribute('aria-labelledby'"].forEach(needle => {
+    assert.ok(window20.includes(needle), `Modal thiếu ${needle} (H4)`);
+  });
+  assert.ok(adminSource.includes('id="ev-registrants-title"'),
+    'aria-labelledby phải trỏ tới tiêu đề có thật');
+});
+
+runTest('9.3: Bảng người đăng ký có đủ cột và nút Gỡ / Thêm / Xuất CSV / Làm mới', () => {
+  ['<th>STT</th>', '<th>MSSV</th>', '<th>Họ và Tên</th>', '<th>Nhóm</th>',
+    '<th>Thời Điểm Đăng Ký</th>'].forEach(col => {
+    assert.ok(adminSource.includes(col), `Thiếu cột ${col}`);
+  });
+  ['adminRemoveEventRegistrant', 'adminAddEventRegistrant',
+    'adminExportEventRegistrants', 'adminRefreshEventRegistrants'].forEach(fn => {
+    assert.ok(adminSource.includes(`window.${fn} =`), `Thiếu hàm window.${fn}`);
+  });
+  assert.ok(/aria-label="Gỡ \$\{escapeHtml\(row\.fullName \|\| row\.mssv\)\}/.test(adminSource),
+    'Nút Gỡ phải có tên truy cập riêng cho từng dòng');
+});
+
+runTest('9.4: Nút "Gỡ" ghi thẳng lên Cloud rồi tải lại (không đẩy bản sao cục bộ)', () => {
+  assert.ok(/csm\.staffRemoveEventReg\(eventId, mssv, seat\)/.test(adminSource),
+    'Gỡ người phải gọi CloudSyncManager.staffRemoveEventReg');
+  assert.ok(/await refreshEventRegistrations\(\{ quiet: true \}\)/.test(adminSource),
+    'Sau khi gỡ phải tải lại danh sách từ Cloud');
+  assert.ok(!/EVENT_REGS[\s\S]{0,400}buildPayload/.test(adminSource),
+    'Bản sao EVENT_REGS không bao giờ được đẩy lên Cloud');
+});
+
+runTest('9.5: Xuất CSV không dùng chữ bị cấm (H14) và đi qua escapeCsvCell', () => {
+  const start = adminSource.indexOf('window.adminExportEventRegistrants = function');
+  const end = adminSource.indexOf('window.adminRefreshEventRegistrations =', start);
+  assert.ok(start > 0 && end > start, 'Không tìm thấy hàm xuất CSV danh sách đăng ký');
+  const block = adminSource.slice(start, end);
+  assert.ok(block.indexOf('escapeCsvCell') !== -1, 'Mọi ô CSV phải đi qua escapeCsvCell');
+  assert.ok(block.indexOf('Người Cũ') === -1 && block.indexOf('Phân Loại') === -1,
+    'CSV không được dùng nhãn "Người Cũ" / "Phân Loại" (H14)');
+  assert.ok(block.indexOf('"STT","MSSV","Họ và Tên","Nhóm","Thời Điểm Đăng Ký"') !== -1,
+    'Hàng tiêu đề CSV phải đúng 5 cột đã chốt');
+  assert.ok(block.indexOf("'\\uFEFF'") !== -1, 'CSV phải có BOM để Excel đọc đúng tiếng Việt');
+});
+
+runTest('9.6: Bảng công tự đồng bộ danh sách đăng ký trước khi tính', () => {
+  const start = adminSource.indexOf('window.adminViewMonthPayroll = function');
+  const block = adminSource.slice(start, start + 1600);
+  assert.ok(/EventManager\.syncRegistrants\(snapshot\.regs\)/.test(block),
+    'Phải đồng bộ registeredMssvs từ bản sao đang có');
+  assert.ok(/10 \* 60 \* 1000/.test(block),
+    'Lần tải cuối quá 10 phút thì phải tải lại trong im lặng');
+  assert.ok(/payrollRegsRefreshing/.test(block),
+    'Phải có cờ chống tải lại lồng nhau');
+});
+
+runTest('9.7: Đếm theo nhóm chỉ có ở trang quản trị, dùng badge sẵn có', () => {
+  assert.ok(/Cũ \$\{oldTaken\}\/\$\{reg\.oldSeats\} · Mới \$\{newTaken\}\/\$\{reg\.newSeats\}/.test(adminSource),
+    'Đầu bảng phải đếm theo nhóm cho cán bộ');
+  assert.ok(/badge-old/.test(adminSource) && /badge-new/.test(adminSource),
+    'Dùng class badge-old / badge-new sẵn có cho nhãn nhóm');
+  // Và tuyệt đối không lọt sang cổng sinh viên.
+  const studentSrc = fs.readFileSync(path.resolve(__dirname, '../js/student.js'), 'utf8');
+  const indexSrc = fs.readFileSync(path.resolve(__dirname, '../index.html'), 'utf8');
+  ['badge-old', 'badge-new', 'oldSeats', 'newSeats', 'poolOf'].forEach(needle => {
+    assert.ok(!studentSrc.includes(needle), `js/student.js không được chứa "${needle}"`);
+    assert.ok(!indexSrc.includes(needle), `index.html không được chứa "${needle}"`);
+  });
+});
+
+runTest('9.8: Thêm người hộ tự chọn chỗ trống đúng nhóm, hết chỗ thì báo rõ', () => {
+  const start = adminSource.indexOf('window.adminAddEventRegistrant = async function');
+  assert.ok(start > 0, 'Không tìm thấy hàm thêm người đăng ký hộ');
+  const block = adminSource.slice(start, start + 2200);
+  assert.ok(/EventManager\.seatGroupOfStudent\(ev, student\)/.test(block),
+    'Phải tra mã nhóm ghế của người được thêm');
+  assert.ok(/board\.freeSeats\(EventManager\.seatPlanOf\(ev\), seatMap, group\)/.test(block),
+    'Phải chọn trong danh sách chỗ TRỐNG của đúng nhóm');
+  assert.ok(block.indexOf('Không còn chỗ phù hợp') !== -1,
+    'Hết chỗ phải nói rõ cách xử lý');
+});
+
+// ============================================================================
 // TỔNG KẾT VÀ BÁO CÁO KẾT QUẢ
 // ============================================================================
 // Cho het cac test async truoc khi in tong ket

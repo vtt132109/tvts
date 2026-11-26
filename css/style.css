@@ -7564,6 +7564,118 @@ input[type="checkbox"]:checked {
   resize: vertical;
 }
 
+.ev-admin-select {
+  padding-right: var(--sp-2);
+}
+
+/* --- Cột "Đăng Ký" trong bảng sự kiện --- */
+.ev-admin-col-reg {
+  width: 150px;
+  text-align: center;
+}
+
+.ev-admin-cell-reg {
+  text-align: center;
+  white-space: nowrap;
+}
+
+.ev-admin-cell-count {
+  font-size: var(--m3-label-s);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--m3-on-surface);
+}
+
+.ev-admin-chip {
+  display: inline-block;
+  margin: var(--sp-1) 0;
+  padding: 2px var(--sp-2);
+  font-size: var(--m3-label-s);
+  font-weight: 700;
+  border-radius: var(--m3-shape-full);
+  border: 1px solid transparent;
+}
+
+.ev-admin-chip-open {
+  color: var(--m3-on-success-container);
+  background: var(--m3-success-container);
+}
+
+.ev-admin-chip-full {
+  color: var(--m3-on-warning-container);
+  background: var(--m3-warning-container);
+}
+
+.ev-admin-chip-off {
+  color: var(--m3-on-surface-variant);
+  background: var(--m3-surface-c-high);
+}
+
+.ev-admin-cell-btn {
+  min-height: var(--touch-sm);
+  font-size: var(--m3-label-s);
+}
+
+/* --- Bảng người đăng ký (modal #modal-event-registrants) --- */
+.ev-admin-panel {
+  display: flex;
+  flex-direction: column;
+  width: 95vw;
+  max-width: 880px;
+  max-height: 88vh;
+  overflow: hidden;
+  background: var(--m3-surface-c-low);
+  border-radius: var(--m3-shape-xl);
+}
+
+.ev-admin-panel-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  flex-wrap: wrap;
+}
+
+.ev-admin-panel-body {
+  flex: 1 1 auto;
+  overflow-y: auto;
+}
+
+.ev-admin-toolbar {
+  display: flex;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  margin-bottom: var(--sp-3);
+}
+
+.ev-admin-toolbar .ev-admin-select {
+  flex: 1 1 200px;
+  width: auto;
+}
+
+.ev-admin-reg-table th,
+.ev-admin-reg-table td {
+  font-size: var(--m3-body-s);
+  vertical-align: middle;
+}
+
+.ev-admin-num {
+  text-align: center;
+}
+
+.ev-admin-mono {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.ev-admin-empty {
+  padding: var(--sp-6) var(--sp-4);
+  text-align: center;
+  font-size: var(--m3-body-s);
+  color: var(--m3-on-surface-variant);
+}
+
 /* === end EVENTS === */
 
 

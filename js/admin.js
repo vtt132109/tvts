@@ -8354,7 +8354,7 @@ async function handleDeleteEvent(id) {
     if (events.length === 0) {
       tbody.innerHTML = `
         <tr>
-          <td colspan="7" style="text-align: center; padding: 2rem 1rem; color: var(--text-muted);">
+          <td colspan="8" style="text-align: center; padding: 2rem 1rem; color: var(--text-muted);">
             <div style="font-size: 2rem; margin-bottom: 0.35rem;">🎟️</div>
             <div style="font-weight: 600; font-size: 0.92rem; margin-bottom: 0.25rem;">Chưa có sự kiện ngoại kiểm nào được tạo</div>
             <div style="font-size: 0.8rem; margin-bottom: 0.85rem;">Thêm sự kiện đi tour để tự động tính công cho cộng tác viên.</div>
@@ -8412,6 +8412,7 @@ async function handleDeleteEvent(id) {
               ${escapeHtml(assignedNames + moreCount)}
             </div>
           </td>
+          ${renderEventRegistrationCell(ev)}
           <td style="text-align: center; white-space: nowrap;">
             <button type="button" class="btn btn-secondary btn-sm" onclick="window.adminEditEvent && window.adminEditEvent('${escapeHtml(ev.id)}')" title="Sửa thông tin sự kiện này" style="font-size: 0.76rem; padding: 0.25rem 0.5rem;">
               ✏️
@@ -8425,6 +8426,377 @@ async function handleDeleteEvent(id) {
     }).join('');
   };
 
+
+  /**
+   * ==========================================================================
+   * 4b. DANH SÁCH ĐĂNG KÝ SỰ KIỆN (cột "Đăng Ký" + bảng người đăng ký)
+   * ==========================================================================
+   * Nguồn sự thật là `tvts_requests/event_regs` trên Cloud. Máy cán bộ chỉ giữ
+   * BẢN SAO ở khoá EVENT_REGS (do CloudSyncManager.applyRequestsPayload ghi khi
+   * bấm "Nhận ca rảnh" hoặc "Làm mới" trong bảng này), nên nút "Gỡ" ghi thẳng
+   * lên Cloud rồi tải lại — không bao giờ đẩy bản sao cục bộ lên đè.
+   */
+  function getEventRegsSnapshot() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEYS.EVENT_REGS);
+      if (!raw) return { regs: {}, seats: {}, fetchedAt: 0 };
+      const parsed = JSON.parse(raw);
+      if (!parsed || typeof parsed !== 'object') return { regs: {}, seats: {}, fetchedAt: 0 };
+      return {
+        regs: (parsed.regs && typeof parsed.regs === 'object') ? parsed.regs : {},
+        seats: (parsed.seats && typeof parsed.seats === 'object') ? parsed.seats : {},
+        fetchedAt: Number(parsed.fetchedAt) || 0
+      };
+    } catch (e) {
+      return { regs: {}, seats: {}, fetchedAt: 0 };
+    }
+  }
+
+  /** Bảng đăng ký của MỘT sự kiện, đã nối với danh bạ CTV. */
+  function getEventRegistrantRows(eventId) {
+    const snapshot = getEventRegsSnapshot();
+    const node = snapshot.regs[eventId];
+    if (!node || typeof node !== 'object') return [];
+
+    let students = state.students || [];
+    if (!students || students.length === 0) {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEYS.STUDENTS);
+        if (raw) students = JSON.parse(raw) || [];
+      } catch (e) { students = []; }
+    }
+    const byMssv = new Map();
+    (students || []).forEach(st => {
+      if (st && st.studentId) byMssv.set(String(st.studentId), st);
+    });
+
+    return Object.keys(node)
+      .filter(mssv => node[mssv] && typeof node[mssv] === 'object')
+      .map(mssv => {
+        const row = node[mssv];
+        const student = byMssv.get(String(mssv)) || null;
+        return {
+          mssv: String(mssv),
+          seat: String(row.seat || ''),
+          at: Number(row.at) || 0,
+          fullName: (student && student.fullName) || String(row.fullName || ''),
+          role: student ? (student.role === 'old' ? 'old' : 'new') : ''
+        };
+      })
+      .sort((a, b) => (a.at - b.at) || (a.mssv < b.mssv ? -1 : 1));
+  }
+
+  function eventRegistrationStatusLabel(ev, takenCount) {
+    const reg = EventManager.registrationOf(ev);
+    const board = window.EventBoard;
+    if (!reg.enabled) return { text: 'Chưa bật', chip: 'ev-admin-chip-off' };
+    if (reg.open !== true) return { text: 'Đã đóng', chip: 'ev-admin-chip-off' };
+    if (reg.deadline > 0 && Date.now() >= reg.deadline) {
+      return { text: 'Hết hạn', chip: 'ev-admin-chip-off' };
+    }
+    const total = board ? board.seatCount(EventManager.seatPlanOf(ev)) : reg.capacity;
+    if (takenCount >= total && total > 0) return { text: 'Đã đủ', chip: 'ev-admin-chip-full' };
+    return { text: 'Đang mở', chip: 'ev-admin-chip-open' };
+  }
+
+  function renderEventRegistrationCell(ev) {
+    const reg = EventManager.registrationOf(ev);
+    const board = window.EventBoard;
+    const total = board ? board.seatCount(EventManager.seatPlanOf(ev)) : (reg.capacity || 0);
+    const taken = getEventRegistrantRows(ev.id).length;
+    const status = eventRegistrationStatusLabel(ev, taken);
+    const idAttr = escapeHtml(ev.id);
+
+    if (!reg.enabled) {
+      return `
+        <td class="ev-admin-cell-reg">
+          <span class="ev-admin-chip ev-admin-chip-off">${escapeHtml(status.text)}</span>
+        </td>
+      `;
+    }
+
+    return `
+      <td class="ev-admin-cell-reg">
+        <div class="ev-admin-cell-count">${taken}/${total} chỗ</div>
+        <span class="ev-admin-chip ${status.chip}">${escapeHtml(status.text)}</span>
+        <button type="button" class="btn btn-secondary btn-sm ev-admin-cell-btn"
+                onclick="window.adminOpenEventRegistrants && window.adminOpenEventRegistrants('${idAttr}')"
+                title="Xem danh sách đăng ký của sự kiện này"
+                aria-label="Xem danh sách đăng ký: ${escapeHtml(ev.title || '')}">
+          👥 Danh sách
+        </button>
+      </td>
+    `;
+  }
+
+  function closeEventRegistrantsModal() {
+    const modal = document.getElementById('modal-event-registrants');
+    if (modal) modal.style.display = 'none';
+  }
+
+  function renderEventRegistrantsModal(eventId) {
+    const ev = EventManager.getEvents().find(e => e.id === eventId);
+    if (!ev) {
+      showToast('Không tìm thấy sự kiện!', 'error');
+      return;
+    }
+
+    let modal = document.getElementById('modal-event-registrants');
+    if (!modal) {
+      modal = document.createElement('div');
+      modal.id = 'modal-event-registrants';
+      modal.className = 'modal-overlay modal-backdrop';
+      modal.setAttribute('role', 'dialog');
+      modal.setAttribute('aria-modal', 'true');
+      modal.setAttribute('tabindex', '-1');
+      modal.setAttribute('aria-labelledby', 'ev-registrants-title');
+      modal.style.display = 'none';
+      document.body.appendChild(modal);
+    }
+
+    const reg = EventManager.registrationOf(ev);
+    const board = window.EventBoard;
+    const seatPlan = EventManager.seatPlanOf(ev);
+    const total = board ? board.seatCount(seatPlan) : (reg.capacity || 0);
+    const rows = getEventRegistrantRows(eventId);
+    const snapshot = getEventRegsSnapshot();
+    const fetchedText = snapshot.fetchedAt > 0
+      ? new Date(snapshot.fetchedAt).toLocaleString('vi-VN')
+      : 'chưa tải lần nào';
+
+    // Đếm theo nhóm — cán bộ ĐƯỢC thấy, sinh viên thì không (H24).
+    let groupSummary = '';
+    if (reg.mode === 'split' && board) {
+      const map = (reg.poolOf && reg.poolOf.old) ? reg.poolOf : { old: 'p', new: 'q' };
+      const oldTaken = rows.filter(r => r.seat && r.seat[0] === map.old).length;
+      const newTaken = rows.filter(r => r.seat && r.seat[0] === map.new).length;
+      groupSummary = `Cũ ${oldTaken}/${reg.oldSeats} · Mới ${newTaken}/${reg.newSeats}`;
+    }
+
+    // Người chưa đăng ký, để cán bộ thêm hộ.
+    let students = state.students || [];
+    if (!students || students.length === 0) {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEYS.STUDENTS);
+        if (raw) students = JSON.parse(raw) || [];
+      } catch (e) { students = []; }
+    }
+    const registeredSet = new Set(rows.map(r => r.mssv));
+    const candidates = (students || [])
+      .filter(st => st && st.studentId && !registeredSet.has(String(st.studentId)))
+      .sort((a, b) => String(a.fullName || '').localeCompare(String(b.fullName || ''), 'vi'));
+
+    const rowsHtml = rows.length > 0
+      ? rows.map((row, idx) => `
+          <tr>
+            <td class="ev-admin-num">${idx + 1}</td>
+            <td class="ev-admin-mono">${escapeHtml(row.mssv)}</td>
+            <td>${escapeHtml(row.fullName || '—')}</td>
+            <td>${row.role ? `<span class="badge ${row.role === 'old' ? 'badge-old' : 'badge-new'}">${row.role === 'old' ? 'Cũ' : 'Mới'}</span>` : '—'}</td>
+            <td class="ev-admin-mono">${row.at > 0 ? escapeHtml(new Date(row.at).toLocaleString('vi-VN')) : '—'}</td>
+            <td class="ev-admin-num">
+              <button type="button" class="btn btn-danger-outline btn-sm ev-admin-cell-btn"
+                      onclick="window.adminRemoveEventRegistrant && window.adminRemoveEventRegistrant('${escapeHtml(eventId)}','${escapeHtml(row.mssv)}','${escapeHtml(row.seat)}')"
+                      aria-label="Gỡ ${escapeHtml(row.fullName || row.mssv)} khỏi danh sách đăng ký">
+                Gỡ
+              </button>
+            </td>
+          </tr>
+        `).join('')
+      : `<tr><td colspan="6" class="ev-admin-empty">Chưa có ai đăng ký. Bấm "Làm mới" để tải danh sách từ Đám mây.</td></tr>`;
+
+    modal.innerHTML = `
+      <div class="modal-box ev-admin-panel">
+        <div class="modal-header ev-admin-panel-head">
+          <div>
+            <h3 class="modal-title" id="ev-registrants-title">👥 Danh sách đăng ký — ${escapeHtml(ev.title || '')}</h3>
+            <p class="ev-admin-hint">${rows.length}/${total} chỗ${groupSummary ? ' · ' + escapeHtml(groupSummary) : ''}
+              · Danh sách cập nhật lúc ${escapeHtml(fetchedText)}</p>
+          </div>
+          <button type="button" class="btn btn-secondary btn-sm"
+                  onclick="window.adminCloseEventRegistrants && window.adminCloseEventRegistrants()"
+                  aria-label="Đóng danh sách đăng ký">Đóng</button>
+        </div>
+
+        <div class="modal-body ev-admin-panel-body">
+          <p class="ev-admin-hint">Gỡ một người cũng là cách đánh dấu vắng mặt: ở lần đồng bộ kế
+            tiếp người đó mất công sự kiện. Sinh viên chỉ thấy tổng số chỗ còn lại.</p>
+
+          <div class="ev-admin-toolbar">
+            <button type="button" class="btn btn-secondary btn-sm ev-admin-cell-btn"
+                    onclick="window.adminRefreshEventRegistrants && window.adminRefreshEventRegistrants('${escapeHtml(eventId)}')">
+              🔄 Làm mới
+            </button>
+            <button type="button" class="btn btn-secondary btn-sm ev-admin-cell-btn"
+                    onclick="window.adminExportEventRegistrants && window.adminExportEventRegistrants('${escapeHtml(eventId)}')">
+              ⬇️ Xuất CSV
+            </button>
+          </div>
+
+          <div class="ev-admin-toolbar">
+            <label class="ev-admin-label" for="ev-registrants-add-select">Thêm người đã đăng ký hộ</label>
+            <select id="ev-registrants-add-select" class="ev-admin-input ev-admin-select">
+              <option value="">— Chọn cộng tác viên —</option>
+              ${candidates.map(st => `<option value="${escapeHtml(st.studentId)}">${escapeHtml(st.fullName || '')} (${escapeHtml(st.studentId)})</option>`).join('')}
+            </select>
+            <button type="button" class="btn btn-primary btn-sm ev-admin-cell-btn"
+                    onclick="window.adminAddEventRegistrant && window.adminAddEventRegistrant('${escapeHtml(eventId)}')">
+              ➕ Thêm
+            </button>
+          </div>
+
+          <div class="data-table-container">
+            <table class="data-table ev-admin-reg-table">
+              <thead>
+                <tr>
+                  <th>STT</th>
+                  <th>MSSV</th>
+                  <th>Họ và Tên</th>
+                  <th>Nhóm</th>
+                  <th>Thời Điểm Đăng Ký</th>
+                  <th>Thao Tác</th>
+                </tr>
+              </thead>
+              <tbody>${rowsHtml}</tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    `;
+    modal.style.display = 'flex';
+  }
+
+  /** Tải lại danh sách đăng ký từ Cloud rồi đồng bộ vào công sự kiện. */
+  async function refreshEventRegistrations(options) {
+    const quiet = Boolean(options && options.quiet === true);
+    const csm = window.CloudSyncManager;
+    if (!csm || typeof csm.pullRequests !== 'function') {
+      if (!quiet) showToast('Chưa nạp được module Đồng bộ Cloud.', 'error');
+      return { success: false };
+    }
+    const res = await csm.pullRequests();
+    if (!res || !res.success) {
+      if (!quiet) showToast(`Không tải được danh sách đăng ký: ${(res && res.error) || ''}`, 'error');
+      return { success: false };
+    }
+    csm.applyRequestsPayload(res.data || {});
+    const snapshot = getEventRegsSnapshot();
+    const sync = EventManager.syncRegistrants(snapshot.regs);
+    state.events = EventManager.getEvents();
+    if (typeof window.renderEventsTable === 'function') window.renderEventsTable();
+    return { success: true, changed: sync.changed, total: sync.total };
+  }
+
+  window.adminOpenEventRegistrants = (eventId) => renderEventRegistrantsModal(eventId);
+  window.adminCloseEventRegistrants = () => closeEventRegistrantsModal();
+
+  window.adminRefreshEventRegistrants = async function(eventId) {
+    const res = await refreshEventRegistrations();
+    if (!res.success) return;
+    showToast(`Đã tải danh sách đăng ký (${res.total} lượt).`, 'success');
+    renderEventRegistrantsModal(eventId);
+  };
+
+  window.adminRemoveEventRegistrant = async function(eventId, mssv, seat) {
+    const csm = window.CloudSyncManager;
+    if (!csm || typeof csm.staffRemoveEventReg !== 'function') {
+      showToast('Chưa nạp được module Đồng bộ Cloud.', 'error');
+      return;
+    }
+    const res = await csm.staffRemoveEventReg(eventId, mssv, seat);
+    if (!res || !res.success) {
+      showToast(`Không gỡ được: ${(res && res.error) || ''}`, 'error');
+      return;
+    }
+    showToast(`Đã gỡ ${mssv} khỏi danh sách đăng ký. Chỗ này đã trống lại.`, 'success');
+    await refreshEventRegistrations({ quiet: true });
+    renderEventRegistrantsModal(eventId);
+  };
+
+  window.adminAddEventRegistrant = async function(eventId) {
+    const select = document.getElementById('ev-registrants-add-select');
+    const mssv = select ? String(select.value || '').trim() : '';
+    if (!mssv) {
+      showToast('Hãy chọn một cộng tác viên để thêm.', 'error');
+      return;
+    }
+    const csm = window.CloudSyncManager;
+    const board = window.EventBoard;
+    const ev = EventManager.getEvents().find(e => e.id === eventId);
+    if (!csm || !board || !ev) {
+      showToast('Chưa nạp được module cần thiết.', 'error');
+      return;
+    }
+
+    let students = state.students || [];
+    if (!students || students.length === 0) {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEYS.STUDENTS);
+        if (raw) students = JSON.parse(raw) || [];
+      } catch (e) { students = []; }
+    }
+    const student = (students || []).find(st => st && String(st.studentId) === mssv) || null;
+    const group = EventManager.seatGroupOfStudent(ev, student);
+    const snapshot = getEventRegsSnapshot();
+    const seatMap = snapshot.seats[eventId] || {};
+    const free = board.freeSeats(EventManager.seatPlanOf(ev), seatMap, group);
+    if (free.length === 0) {
+      showToast('Không còn chỗ phù hợp. Hãy tăng sức chứa hoặc gỡ người khác trước.', 'error');
+      return;
+    }
+
+    const res = await csm.staffAddEventReg(eventId, mssv, free[0],
+      (student && student.fullName) || '');
+    if (!res || !res.success) {
+      showToast(`Không thêm được: ${(res && res.error) || ''}`, 'error');
+      return;
+    }
+    showToast(`Đã thêm ${(student && student.fullName) || mssv} vào danh sách đăng ký.`, 'success');
+    await refreshEventRegistrations({ quiet: true });
+    renderEventRegistrantsModal(eventId);
+  };
+
+  window.adminExportEventRegistrants = function(eventId) {
+    const ev = EventManager.getEvents().find(e => e.id === eventId);
+    if (!ev) {
+      showToast('Không tìm thấy sự kiện!', 'error');
+      return;
+    }
+    const rows = getEventRegistrantRows(eventId);
+    const lines = [
+      `"DANH SÁCH ĐĂNG KÝ - ${String(ev.title || '').replace(/"/g, '""')}"`,
+      `"Ngày diễn ra: ${String(ev.date || '')}"`,
+      '',
+      '"STT","MSSV","Họ và Tên","Nhóm","Thời Điểm Đăng Ký"'
+    ];
+    rows.forEach((row, idx) => {
+      lines.push([
+        escapeCsvCell(idx + 1),
+        escapeCsvCell(row.mssv),
+        escapeCsvCell(row.fullName || ''),
+        escapeCsvCell(row.role === 'old' ? 'Cũ' : (row.role === 'new' ? 'Mới' : '')),
+        escapeCsvCell(row.at > 0 ? new Date(row.at).toLocaleString('vi-VN') : '')
+      ].join(','));
+    });
+
+    const csv = '\uFEFF' + lines.join('\r\n');
+    try {
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(blob);
+      link.download = `dang-ky-su-kien-${String(ev.date || '')}.csv`;
+      link.click();
+      URL.revokeObjectURL(link.href);
+      showToast(`Đã xuất ${rows.length} dòng đăng ký.`, 'success');
+    } catch (e) {
+      showToast('Không xuất được tệp CSV trên trình duyệt này.', 'error');
+    }
+  };
+
+  window.adminRefreshEventRegistrations = (options) => refreshEventRegistrations(options);
+
+  /** Chống tải lại lồng nhau khi bảng công tự dựng lại sau đồng bộ. */
+  let payrollRegsRefreshing = false;
 
   window.adminEditEvent = function(id) {
     const ev = EventManager.getEvents().find(e => e.id === id);
@@ -8451,6 +8823,24 @@ async function handleDeleteEvent(id) {
     const modal = document.getElementById('modal-month-payroll');
     if (!modal) return;
     if (!backupId) captureMonthSnapshot(state.monthSchedule);
+
+    // Đăng ký sự kiện tự vào công (D3), nên bảng công phải đọc danh sách đăng ký
+    // MỚI NHẤT. Đồng bộ ngay từ bản sao đang có (rẻ), rồi nếu lần tải cuối đã
+    // quá 10 phút thì tải lại trong im lặng và dựng lại bảng khi có dữ liệu.
+    if (!backupId) {
+      const snapshot = getEventRegsSnapshot();
+      EventManager.syncRegistrants(snapshot.regs);
+      const stale = Date.now() - snapshot.fetchedAt > 10 * 60 * 1000;
+      if (stale && !payrollRegsRefreshing) {
+        payrollRegsRefreshing = true;
+        refreshEventRegistrations({ quiet: true })
+          .then(res => {
+            payrollRegsRefreshing = false;
+            if (res && res.success && res.changed > 0) window.adminViewMonthPayroll(null);
+          })
+          .catch(() => { payrollRegsRefreshing = false; });
+      }
+    }
 
     let students = state.students || [];
     let monthSchedule = state.monthSchedule;
