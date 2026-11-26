@@ -219,23 +219,18 @@
   <div id="admin-auth-screen" class="admin-auth-screen">
     <div class="auth-card">
       <div class="auth-header">
-        <div class="auth-lock-icon">🛡️</div>
+        <div class="auth-lock-icon"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-shield"/></svg></div>
         <h1 class="auth-title">Xác Thực Quyền Quản Trị</h1>
         <p class="auth-subtitle">Khu vực bảo mật dành riêng cho Ban Điều Hành Tuyển Sinh. Vui lòng xác thực danh tính cán bộ để tiếp tục.</p>
       </div>
       <div class="auth-body">
         <!-- Đăng nhập Google: bảng chọn tài khoản (prompt=select_account).
              Cán bộ phải có UID trong node /staff mới được mở dashboard. -->
-        <button type="button" id="btn-admin-google-login" class="btn btn-block" style="display: flex; align-items: center; justify-content: center; gap: 0.6rem; padding: 0.8rem; font-size: 0.95rem; font-weight: 700; background: #fff; color: #1f2937; border: 1px solid #cbd5e1; border-radius: var(--radius-md); cursor: pointer; box-shadow: var(--shadow-sm);">
-          <svg width="20" height="20" viewBox="0 0 48 48" aria-hidden="true" focusable="false">
-            <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/>
-            <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/>
-            <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/>
-            <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/>
-          </svg>
+        <button type="button" id="btn-admin-google-login" class="btn btn-block btn-primary auth-google-btn">
+          <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-user"/></svg>
           <span>Đăng nhập bằng Google</span>
         </button>
-        <div id="admin-google-auth-status" role="status" aria-live="polite" style="font-size: 0.76rem; color: var(--text-muted, #64748b); text-align: center; margin-top: 0.45rem; min-height: 1.1em;">
+        <div id="admin-google-auth-status" role="status" aria-live="polite" class="auth-status-line">
           Chọn tài khoản Google của cán bộ để tiếp tục.
         </div>
 
@@ -244,31 +239,30 @@
              Chỉ hiện khi chính máy này đã tạo mã khôi phục trước đó.
              Mã được lưu dạng hash + salt, không lưu plaintext.
              ============================================================ -->
-        <div id="auth-recovery-box" style="display: none; margin-top: 0.8rem;">
-          <button type="button" id="btn-show-recovery" class="btn btn-secondary btn-block" style="font-size: 0.86rem; font-weight: 700;">
+        <div id="auth-recovery-box" class="auth-recovery-box" style="display: none;">
+          <button type="button" id="btn-show-recovery" class="btn btn-secondary btn-block btn--text auth-recovery-toggle">
             🔑 Khôi phục bằng mã thiết bị
           </button>
-          <div id="auth-recovery-form" style="display: none; margin-top: 0.6rem;">
-            <label for="input-recovery-code" style="font-size: 0.76rem; font-weight: 600; color: var(--text-muted, #64748b);">
+          <div id="auth-recovery-form" class="auth-recovery-form" style="display: none;">
+            <label for="input-recovery-code" class="auth-field-label">
               Nhập mã khôi phục của máy này (dạng XXXX-XXXX-XXXX)
             </label>
-            <input id="input-recovery-code" class="form-input" type="text" autocomplete="off" spellcheck="false"
-                   placeholder="ABCD-EFGH-JKLM"
-                   style="margin-top: 0.3rem; font-family: ui-monospace, monospace; text-transform: uppercase; letter-spacing: 0.1em; text-align: center;">
-            <button type="button" id="btn-recovery-login" class="btn btn-primary btn-block" style="margin-top: 0.5rem; font-weight: 700;">
+            <input id="input-recovery-code" class="form-input auth-code-input" type="text" autocomplete="off" spellcheck="false"
+                   placeholder="ABCD-EFGH-JKLM">
+            <button type="button" id="btn-recovery-login" class="btn btn-primary btn-block auth-submit">
               Xác nhận mã khôi phục
             </button>
-            <p style="font-size: 0.7rem; color: var(--text-muted, #64748b); margin-top: 0.35rem; line-height: 1.45;">
+            <p class="auth-footnote">
               Mã chỉ dùng được trên <strong>chính máy này</strong>. Nhập sai 5 lần sẽ tạm khoá 60 giây.
               Phiên khôi phục là phiên cục bộ — dữ liệu Cloud sẽ không được đẩy lên.
             </p>
           </div>
         </div>
 
-        <div id="admin-auth-divider" style="display: flex; align-items: center; gap: 0.75rem; margin: 1rem 0 0.25rem; color: var(--text-muted, #64748b); font-size: 0.76rem; font-weight: 600;">
-          <span style="flex: 1; height: 1px; background: var(--border-color, #e2e8f0);"></span>
+        <div id="admin-auth-divider" class="auth-divider">
+          <span class="auth-divider-rule"></span>
           <span>hoặc dùng tài khoản cán bộ</span>
-          <span style="flex: 1; height: 1px; background: var(--border-color, #e2e8f0);"></span>
+          <span class="auth-divider-rule"></span>
         </div>
 
         <div class="auth-tabs" id="admin-auth-tabs">
@@ -285,8 +279,8 @@
         <!-- Thiết lập lần đầu: chỉ hiện khi máy chưa có tài khoản cán bộ nào.
              Không có tài khoản/mật khẩu/PIN mặc định trong mã nguồn. -->
         <div id="admin-first-run" style="display: none;">
-          <div style="background: #eef2ff; border: 1px solid #c7d2fe; color: #312e81; border-radius: var(--radius-md); padding: 0.85rem 1rem; font-size: 0.83rem; line-height: 1.55; margin-bottom: 1rem;">
-            <div style="font-weight: 800; font-size: 0.95rem; margin-bottom: 0.3rem;">🔐 Thiết lập lần đầu</div>
+          <div class="auth-first-run-notice">
+            <div class="auth-first-run-title">🔐 Thiết lập lần đầu</div>
             Máy này chưa có tài khoản cán bộ nào. Hãy tạo tài khoản <strong>Trưởng ban điều hành</strong> đầu tiên.
             Không có mật khẩu hay mã PIN mặc định — bạn tự đặt ngay bên dưới.
           </div>
@@ -308,7 +302,7 @@
               <label class="form-label" for="first-run-password-confirm">Xác Nhận Mật Khẩu <span class="required">*</span></label>
               <input type="password" id="first-run-password-confirm" class="form-input" placeholder="Nhập lại mật khẩu…" required minlength="8" autocomplete="new-password" aria-label="Xác nhận mật khẩu Trưởng ban">
             </div>
-            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.85rem;">
+            <div class="auth-pin-grid">
               <div class="form-group">
                 <label class="form-label" for="first-run-pin">Mã PIN 6 Số <span class="required">*</span></label>
                 <input type="password" id="first-run-pin" class="form-input" placeholder="••••••" required inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="off" aria-label="Mã PIN 6 số">
@@ -318,11 +312,11 @@
                 <input type="password" id="first-run-pin-confirm" class="form-input" placeholder="••••••" required inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="off" aria-label="Xác nhận mã PIN 6 số">
               </div>
             </div>
-            <button type="submit" class="btn btn-primary btn-block" style="padding: 0.75rem; font-size: 0.95rem; font-weight: 700; margin-top: 0.5rem;">
+            <button type="submit" class="btn btn-primary btn-block auth-submit">
               <span>✓ Tạo Tài Khoản &amp; Vào Bảng Điều Hành</span>
             </button>
           </form>
-          <div style="margin-top: 1rem; padding-top: 0.85rem; border-top: 1px dashed var(--border-color, #e2e8f0); font-size: 0.78rem; color: var(--text-muted, #64748b); line-height: 1.55;">
+          <div class="auth-note-block">
             <strong>Đã cấu hình tài khoản ở máy khác?</strong> Hãy đăng nhập bằng Google cán bộ ở trên,
             hoặc bấm “Kéo Dữ Liệu Mới Nhất Từ Cloud” bên dưới. Nếu Google/Cloud không khả dụng,
             hãy khôi phục từ bản sao lưu JSON (.json) trong Trung Tâm Sao Lưu sau khi vào được hệ thống.
@@ -339,7 +333,7 @@
             <label class="form-label" for="auth-input-password">Mật Khẩu Truy Cập <span class="required">*</span></label>
             <input type="password" id="auth-input-password" class="form-input" placeholder="Nhập mật khẩu của bạn…" required autocomplete="current-password" aria-label="Mật khẩu truy cập quản trị">
           </div>
-          <button type="submit" class="btn btn-primary btn-block" style="padding: 0.75rem; font-size: 0.95rem; font-weight: 700; margin-top: 1rem;">
+          <button type="submit" class="btn btn-primary btn-block auth-submit auth-submit--spaced">
             <span>Đăng Nhập Quản Trị</span>
           </button>
         </form>
@@ -348,23 +342,23 @@
         <form id="form-auth-pin" style="display: none;">
           <div class="form-group">
             <label class="form-label" for="auth-input-pin">Nhập Mã PIN 4-6 Số <span class="required">*</span></label>
-            <input type="password" id="auth-input-pin" class="form-input" placeholder="••••" inputmode="numeric" pattern="[0-9]{4,6}" maxlength="6" required autocomplete="off" style="letter-spacing: 0.3em; font-size: 1.3rem; text-align: center;" aria-label="Mã PIN nhanh 4-6 số">
-            <div class="form-hint" style="text-align: center;">Mã PIN bí mật do Trưởng ban tuyển sinh cấp.</div>
+            <input type="password" id="auth-input-pin" class="form-input auth-pin-input" placeholder="••••" inputmode="numeric" pattern="[0-9]{4,6}" maxlength="6" required autocomplete="off" aria-label="Mã PIN nhanh 4-6 số">
+            <div class="form-hint auth-hint-center">Mã PIN bí mật do Trưởng ban tuyển sinh cấp.</div>
           </div>
-          <button type="submit" class="btn btn-primary btn-block" style="padding: 0.75rem; font-size: 0.95rem; font-weight: 700; margin-top: 1rem;">
+          <button type="submit" class="btn btn-primary btn-block auth-submit auth-submit--spaced">
             <span>Xác Nhận Mã PIN</span>
           </button>
         </form>
 
-        <div style="text-align: center; margin-top: 1rem; border-top: 1px dashed var(--border-color, #e2e8f0); padding-top: 0.75rem;">
-          <button type="button" id="btn-auth-quick-cloud-pull" style="background: none; border: none; color: #0284c7; font-size: 0.8rem; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 0.35rem;" onclick="window.adminTriggerAuthCloudPull && window.adminTriggerAuthCloudPull()" title="Kéo tài khoản cán bộ (dạng hash), danh sách CTV và dữ liệu mới nhất từ Đám mây.">
+        <div class="auth-foot-row">
+          <button type="button" id="btn-auth-quick-cloud-pull" class="btn btn-secondary btn--text auth-text-btn" onclick="window.adminTriggerAuthCloudPull && window.adminTriggerAuthCloudPull()" title="Kéo tài khoản cán bộ (dạng hash), danh sách CTV và dữ liệu mới nhất từ Đám mây.">
             <span>☁️</span> <span>Kéo Dữ Liệu Mới Nhất Từ Cloud</span>
           </button>
-          <div id="auth-cloud-sync-status" style="font-size: 0.75rem; color: #64748b; margin-top: 0.25rem; display: none;"></div>
+          <div id="auth-cloud-sync-status" class="auth-status-line" style="display: none;"></div>
         </div>
 
-        <div style="text-align: center; margin-top: 1rem;">
-          <a href="index.html" style="font-size: 0.82rem; color: #64748b; text-decoration: none; font-weight: 600;">
+        <div class="auth-link-row">
+          <a href="index.html" class="auth-text-link">
             ← Quay về Cổng Sinh Viên
           </a>
         </div>

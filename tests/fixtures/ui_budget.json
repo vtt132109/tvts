@@ -3,7 +3,7 @@
   "inlineStyleAttributes": {
     "_regex": "/style=\"/g",
     "max": {
-      "admin.html": 406,
+      "admin.html": 383,
       "index.html": 81,
       "js/admin.js": 272,
       "js/student.js": 36
@@ -13,7 +13,7 @@
     "_file": "css/style.css",
     "_regex": "/!important/g",
     "_scope": "CHỈ đếm ngoài các khối @media print cấp cao nhất, và CHỈ trên phần CSS đã bỏ comment. §3.1 và §3.6 cho phép khối in dùng !important (nó phải thắng cả quy tắc gốc lẫn bản vá chế độ tối), nên nếu gộp chung thì mỗi lần vá bản in lại phải nới ratchet — đúng kiểu tụt lùi mà ratchet sinh ra để chặn. Bỏ comment vì một dòng chú thích viết \"KHÔNG dùng !important\" không phải là một khai báo.",
-    "max": 180,
+    "max": 177,
     "_insidePrintAtBaseline": 64,
     "_log": "2.7h: 181 -> 180 khi xoá quy tắc hiệu ứng bentoModalIn (có dấu quan trọng) đặt trên .modal-box/.modal-content. Quy tắc đó chặn công thức modal M3 dùng dialogIn/sheetUp, mà §3.1 không cho thêm dấu quan trọng mới.",
     "_totalIncludingCommentsAtBaseline": 307
@@ -22,14 +22,14 @@
     "_file": "css/style.css",
     "_regex": "/\\[data-theme=\"dark\"\\]\\s+[^{\\s]/g",
     "_scope": "CHỈ đếm ngoài các khối @media print, và chỉ trên phần CSS đã bỏ comment. Selector [data-theme=\"dark\"] trong khối in không phải bản vá chế độ tối — nó là thứ GỠ chế độ tối khỏi tờ giấy (bước 1.2).",
-    "max": 64,
+    "max": 63,
     "_insidePrintAfterStep12": 27
   },
   "rawHexOutsideTokens": {
     "_file": "css/style.css",
     "_regex": "/#[0-9a-fA-F]{3,8}\\b/g",
     "_scope": "Mọi dòng NGOÀI hai khối token cấp cao nhất :root { ... } và [data-theme=\"dark\"] { ... }, ngoài các khối @media print (màu bản in là màu GIẤY và MỰC, cố ý không đi qua token theme — xem §3.6), và chỉ trên phần CSS đã bỏ comment.",
-    "max": 356,
+    "max": 340,
     "_insidePrintAtBaseline": 15,
     "_totalIncludingPrintAtBaseline": 575
   },

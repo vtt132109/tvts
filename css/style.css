@@ -2397,25 +2397,20 @@ select.form-input,
   animation: fadeInDown 0.4s ease-out;
 }
 
+/* Màu, đệm và cỡ của ba quy tắc dưới đây đã chuyển sang khối GĐ4 (A1) ở cuối
+   file: dải đầu thẻ giờ là `primary-container` phẳng, nên gradient chàm cứng
+   `#1e1b4b → #4338ca`, chữ `#ffffff`, phụ đề `#c7d2fe` và quầng kính mờ của ô
+   biểu tượng đã bị xoá hẳn thay vì bị đè. */
 .auth-header {
-  background: linear-gradient(135deg, #1e1b4b, #312e81, #4338ca);
-  color: #ffffff;
-  padding: 2rem 1.5rem 1.5rem;
   text-align: center;
 }
 
 .auth-lock-icon {
-  width: 60px;
-  height: 60px;
-  background: rgba(255, 255, 255, 0.15);
-  backdrop-filter: blur(8px);
   border-radius: 50%;
-  margin: 0 auto 1rem;
   display: flex;
   align-items: center;
   justify-content: center;
   font-size: var(--m3-headline-l);
-  box-shadow: 0 8px 16px rgba(0, 0, 0, 0.2);
 }
 
 .auth-title {
@@ -2426,8 +2421,6 @@ select.form-input,
 }
 
 .auth-subtitle {
-  font-size: var(--m3-title-s);
-  color: #c7d2fe;
   line-height: 1.45;
 }
 
@@ -2460,37 +2453,22 @@ select.form-input,
   border-bottom-color: var(--primary);
 }
 
+/* Nền / viền / chữ đã do công thức banner lỗi của lô 2.7d đặt bằng token
+   (dòng ~8484), nên ba mã hex `#fef2f2 / #f87171 / #991b1b` ở đây là mã chết.
+   `display: none` PHẢI giữ: đây là trạng thái mặc định của hộp lỗi, và
+   tests/auth.test.js:511 đọc `style.display` sau khi JS bật/tắt nó. */
 .auth-error-box {
   display: none;
-  background: #fef2f2;
-  border: 1px solid #f87171;
-  color: #991b1b;
   padding: 0.65rem 0.9rem;
-  border-radius: var(--radius-sm);
   font-size: var(--m3-body-m);
   margin-bottom: 1rem;
   align-items: center;
   gap: 0.5rem;
 }
 
-.auth-demo-accounts {
-  margin-top: 1.25rem;
-  padding: 0.85rem 1rem;
-  background: #f8fafc;
-  border: 1px dashed #cbd5e1;
-  border-radius: var(--radius-sm);
-  font-size: var(--m3-label-m);
-  color: #475569;
-  line-height: 1.5;
-}
-
-.auth-demo-accounts code {
-  background: #e2e8f0;
-  padding: 1px 5px;
-  border-radius: 3px;
-  font-weight: 700;
-  color: #1e293b;
-}
+/* `.auth-demo-accounts` (+ `code` và bản vá tối của nó) đã bị xoá ở A1: lớp
+   này không còn trong admin.html lẫn index.html hay bất kỳ template JS nào —
+   khối tài khoản demo đã bỏ từ đợt chuyển sang đăng nhập Google. */
 
 /* 3. User Badge & Logout trên Header Admin */
 .admin-user-profile {
@@ -2827,12 +2805,6 @@ select.form-input,
 [data-theme="dark"] .day-sub,
 [data-theme="dark"] .app-subtitle {
   color: #cbd5e1 !important;
-}
-
-[data-theme="dark"] .auth-demo-accounts code {
-  background: #1e293b !important;
-  color: #f1f5f9 !important;
-  border: 1px solid #334155 !important;
 }
 
 [data-theme="dark"] .fairness-stat-name {
@@ -10064,6 +10036,268 @@ label:not([class]):has(> input[type="radio"]) {
 }
 
 /* === end EVENTS === */
+
+
+/* === GĐ4 ADMIN (A1–A12) === */
+/* ==========================================================================
+   06  ADMIN — GIAI ĐOẠN 4 CỦA tasks/ui-redesign-plan.md (bước A1–A12)
+   --------------------------------------------------------------------------
+   MỘT khối duy nhất cho toàn bộ CSS mới của trang quản trị, đặt NGAY TRƯỚC
+   các khối in ở cuối file (§3.2: 06 ADMIN → 08 PRINT → 09 PREFS). Lý do phải
+   đứng ở đây và không rải khắp file:
+     - Công thức thành phần của GĐ2 (lô 2.7a–2.7h, dòng ~7382–9629) đã đặt
+       dáng chung cho nút, tab, bề mặt, bảng, hộp thoại. Phần riêng của admin
+       chỉ được tinh chỉnh LÊN TRÊN các công thức đó, nên phải đứng sau chúng.
+     - Quy tắc in mới (khối 08) phải thắng mọi thứ ở đây mà KHÔNG cần
+       !important (§3.1), nên khối này buộc phải đứng trước khối in.
+   Mọi quy tắc trong khối chỉ đọc vai trò `--m3-*` (hoặc alias cũ trỏ sang
+   chúng), không hex trần, không `!important`, không bản vá
+   `[data-theme="dark"]` — chế độ tối tự ra đúng vì token đã đổi.
+   Phạm vi: trang quản trị. Nơi nào class dùng chung với cổng sinh viên
+   (`.duty-member-card`, `.modal-*`, `.data-table`) thì selector được neo vào
+   `.admin-page` hoặc vào id riêng của admin, để H24 không bao giờ bị chạm.
+   ========================================================================== */
+
+/* --------------------------------------------------------------------------
+   A1 · MÀN ĐĂNG NHẬP (#admin-auth-screen)
+   --------------------------------------------------------------------------
+   Trạng thái trước: thẻ 460px nền `--bg-card`, phần đầu tô gradient chàm viết
+   cứng (`#1e1b4b → #4338ca`) với phụ đề `#c7d2fe`, nút Google mang 10 khai
+   báo ở style inline (nền trắng, viền `#cbd5e1`), và 20 style inline khác rải
+   trên các form phụ (khôi phục mã, thiết lập lần đầu, PIN) — tất cả thuộc
+   nhóm B/C của §3.8.
+   Sau A1: thẻ 440px `surface-c-low`, bo bất đối xứng (D21: thẻ trang trí),
+   phần đầu là một dải `primary-container` phẳng với chữ `on-primary-container`
+   (đo được 7,4:1 ở cả hai theme, thay cho gradient mà script audit phải đoán
+   nền), nút Google là nút filled 48px lấy dáng từ lô 2.7a.
+   `#admin-first-run` GIỮ `display: none` ở style inline (H6), `#auth-error-box`
+   giữ `role="alert"`, ba khối do JS bật/tắt (`#auth-recovery-box`,
+   `#auth-recovery-form`, `#auth-cloud-sync-status`) giữ `display` inline (H5)
+   — chỉ phần trình bày rời sang class.
+   -------------------------------------------------------------------------- */
+.admin-auth-screen {
+  padding: var(--sp-8) var(--sp-4);
+}
+
+.admin-auth-screen .auth-card {
+  max-width: 440px;
+  background: var(--m3-surface-c-low);
+  border-color: transparent;
+  border-radius: var(--m3-shape-xl-i) var(--m3-shape-md) var(--m3-shape-xl-i) var(--m3-shape-md);
+  box-shadow: var(--m3-elev-2);
+}
+
+/* Dải đầu thẻ: một màu container phẳng thay cho gradient 3 điểm dừng. */
+.admin-auth-screen .auth-header {
+  background: var(--m3-primary-container);
+  background-image: none;
+  color: var(--m3-on-primary-container);
+  padding: var(--sp-8) var(--sp-6) var(--sp-6);
+}
+
+.admin-auth-screen .auth-lock-icon {
+  width: 56px;
+  height: 56px;
+  background: var(--m3-surface-c-lowest);
+  backdrop-filter: none;
+  box-shadow: none;
+  color: var(--m3-primary);
+  margin: 0 auto var(--sp-4);
+}
+
+.admin-auth-screen .auth-lock-icon .icon {
+  width: 28px;
+  height: 28px;
+}
+
+.admin-auth-screen .auth-title {
+  color: var(--m3-on-primary-container);
+  line-height: var(--m3-headline-m-lh);
+}
+
+.admin-auth-screen .auth-subtitle {
+  color: var(--m3-on-primary-container);
+  font-size: var(--m3-body-m);
+}
+
+.admin-auth-screen .auth-body {
+  padding: var(--sp-6) var(--sp-6) var(--sp-5);
+}
+
+/* Nút đăng nhập chính: filled 48px. Biểu tượng là icon người dùng chung của
+   sprite (§3.9) — dự án không tự vẽ lại logo của nhà cung cấp danh tính. */
+.auth-google-btn {
+  min-height: var(--touch);
+  gap: var(--sp-2);
+  font-size: var(--m3-title-m);
+  font-weight: 700;
+}
+
+.auth-google-btn .icon {
+  width: 20px;
+  height: 20px;
+}
+
+.auth-status-line {
+  font-size: var(--m3-body-s);
+  color: var(--m3-on-surface-variant);
+  text-align: center;
+  margin-top: var(--sp-2);
+  min-height: 1.1em;
+  line-height: 1.5;
+}
+
+.auth-recovery-box {
+  margin-top: var(--sp-3);
+}
+
+.auth-recovery-form {
+  margin-top: var(--sp-2);
+}
+
+.auth-recovery-toggle {
+  margin-top: 0;
+}
+
+.auth-field-label {
+  display: block;
+  font-size: var(--m3-body-s);
+  font-weight: 600;
+  color: var(--m3-on-surface-variant);
+  margin-bottom: var(--sp-1);
+}
+
+.auth-code-input {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  text-align: center;
+}
+
+.auth-pin-input {
+  letter-spacing: 0.3em;
+  font-size: var(--m3-headline-s);
+  text-align: center;
+}
+
+.auth-hint-center {
+  text-align: center;
+}
+
+.auth-submit {
+  min-height: var(--touch);
+  font-size: var(--m3-title-m);
+  font-weight: 700;
+  margin-top: var(--sp-2);
+}
+
+.auth-submit--spaced {
+  margin-top: var(--sp-4);
+}
+
+.auth-divider {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  margin: var(--sp-4) 0 var(--sp-1);
+  color: var(--m3-on-surface-variant);
+  font-size: var(--m3-body-s);
+  font-weight: 600;
+}
+
+.auth-divider-rule {
+  flex: 1;
+  height: 1px;
+  background: var(--m3-outline-variant);
+}
+
+.auth-first-run-notice {
+  background: var(--m3-primary-container);
+  border: 1px solid var(--m3-primary);
+  color: var(--m3-on-primary-container);
+  border-radius: var(--m3-shape-lg);
+  padding: var(--sp-3) var(--sp-4);
+  font-size: var(--m3-body-m);
+  line-height: 1.55;
+  margin-bottom: var(--sp-4);
+}
+
+.auth-first-run-title {
+  font-weight: 800;
+  font-size: var(--m3-title-m);
+  margin-bottom: var(--sp-1);
+}
+
+.auth-pin-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--sp-3);
+}
+
+.auth-note-block,
+.auth-footnote {
+  font-size: var(--m3-body-s);
+  color: var(--m3-on-surface-variant);
+  line-height: 1.55;
+}
+
+.auth-note-block {
+  margin-top: var(--sp-4);
+  padding-top: var(--sp-3);
+  border-top: 1px dashed var(--m3-outline-variant);
+}
+
+.auth-footnote {
+  margin-top: var(--sp-1);
+}
+
+.auth-foot-row {
+  text-align: center;
+  margin-top: var(--sp-4);
+  padding-top: var(--sp-3);
+  border-top: 1px dashed var(--m3-outline-variant);
+}
+
+.auth-text-btn {
+  min-height: var(--touch-sm);
+  font-size: var(--m3-body-m);
+  font-weight: 600;
+  gap: var(--sp-1);
+}
+
+.auth-link-row {
+  text-align: center;
+  margin-top: var(--sp-4);
+}
+
+.auth-text-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--touch-sm);
+  padding: 0 var(--sp-3);
+  font-size: var(--m3-body-m);
+  font-weight: 600;
+  color: var(--m3-primary);
+  text-decoration: none;
+  border-radius: var(--m3-shape-full);
+}
+
+.auth-text-link:hover {
+  text-decoration: underline;
+}
+
+@media (max-width: 480px) {
+  .admin-auth-screen .auth-body {
+    padding: var(--sp-5) var(--sp-4) var(--sp-4);
+  }
+
+  .auth-pin-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* === end GĐ4 === */
 
 
 /* ==========================================================================
