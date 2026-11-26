@@ -8020,7 +8020,318 @@ button.btn-close {
 /* === 04c PILL TABS (2.7c) === */
 /* Thay tab gạch chân: .nav-tabs .tab-btn, .auth-tab-btn, .backup-tab-btn,
    thẻ tuần .month-week-tab. Chọn theo .active và [aria-selected="true"].
-   Chưa có quy tắc nào: chờ lô 2.7c. */
+   --------------------------------------------------------------------------
+   Nguồn hình: design-preview/m3-expressive/index.html dòng 421-435 (pill tab)
+   và 503-521 (nhóm pill thẻ tuần).
+
+   HỢP ĐỒNG PHẢI GIỮ (§4.1 H8, test 8.1e ở regression_guard.test.js:1170):
+   lô này CHỈ sửa CSS. Không đụng `role="tab"`, `aria-controls`, `aria-selected`
+   hay `tabindex` 0/-1 của `#reg-tab-week-*`; roving tabindex vẫn do
+   js/student.js:1374-1378 điều khiển. Vì JS đặt CẢ `.active` LẪN
+   `aria-selected`, mọi quy tắc chọn ở đây liệt kê cả hai (`.tab-btn` của admin
+   hiện chỉ có `.active`, nên `[aria-selected]` ở đó là dự phòng cho A7).
+
+   Vì sao không dùng `border: 0` mà chỉ đổi `border-color`: viền 1px cũ của
+   `.month-week-tab` và `.month-week-tabs` đang tính vào kích thước; xoá hẳn sẽ
+   làm 5 thẻ tuần hụt 2px mỗi chiều ở khổ 390px, nơi `.sv-week-tabs` (dòng
+   ~6398, khối ≤700px) đã bóp chúng vừa đúng bề rộng. Giữ viền, đổi màu thành
+   `transparent` là đủ.
+
+   Vì sao hầu hết selector gắn thêm lớp cha (`.nav-tabs .tab-btn`,
+   `.auth-tabs .auth-tab-btn`…): để thắng quy tắc cũ cùng tên ở dòng 594-618,
+   2444-2461, 3619-3638 mà KHÔNG cần `!important`.
+   -------------------------------------------------------------------------- */
+
+/* --- 1. Hàng tab: vỏ cuộn ngang, có snap và mép mờ ----------------------- */
+.nav-tabs,
+.auth-tabs,
+.backup-tabs-nav {
+  display: flex;
+  align-items: center;
+  /* BẮT BUỘC, không phải mặc định thừa: ở ≤480px quy tắc cũ
+     `.header-actions > * { justify-content: center }` cũng trúng `.nav-tabs`.
+     Khi nội dung dài hơn vùng cuộn, `center` đẩy phần dư ra CẢ HAI mép và
+     phần tràn bên trái không thể cuộn tới được — mốc merge-1 đang dính lỗi
+     này: ảnh detail-admin-header-mobile.png chỉ còn đọc được "& Xếp Ca".
+     `flex-start` trả tab đầu về đúng mép trái. */
+  justify-content: flex-start;
+  gap: var(--sp-2);
+  /* Là flex item trong .header-actions / .modal-body: phải cho co lại 0, nếu
+     không hàng tab sẽ đẩy cả trang tràn ngang ở 320-390px (H18). */
+  min-width: 0;
+  max-width: 100%;
+  /* Đệm ngang BẰNG độ dài dải mờ bên dưới: ở vị trí cuộn 0 dải mờ chỉ trùm
+     lên phần đệm (không có nội dung), nên pill đầu/cuối hiện rõ nguyên vẹn;
+     chỉ khi người dùng cuộn thì tab mới trôi vào vùng mờ. */
+  padding: var(--sp-1) var(--sp-3);
+  background: transparent;
+  /* Xoá đường gạch chân cũ của .auth-tabs (1,5px) và .backup-tabs-nav (2px). */
+  border: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+  /* `proximity` chứ không `mandatory`: ba hàng này có tab rộng rất lệch nhau
+     (nhãn 8 đến 28 ký tự), `mandatory` sẽ kéo giật về tab gần nhất ngay khi
+     người dùng vừa thả tay. */
+  scroll-snap-type: x proximity;
+  scroll-padding-inline: var(--sp-3);
+}
+
+.nav-tabs::-webkit-scrollbar,
+.auth-tabs::-webkit-scrollbar,
+.backup-tabs-nav::-webkit-scrollbar {
+  display: none;
+}
+
+/* Mép mờ. `mask-image` chỉ là lớp alpha (đen = giữ, trong = ẩn), không mang
+   nghĩa màu nên không đi qua token theme; dùng từ khoá màu thay vì hex trần.
+   Trình duyệt không hiểu `mask-image` sẽ bỏ cả khối @supports và rơi về quy
+   tắc trên: vẫn cuộn được, chỉ không có dải mờ (D19 — chỉ tăng cường). */
+@supports (mask-image: linear-gradient(to right, transparent, black)) {
+  .nav-tabs,
+  .auth-tabs,
+  .backup-tabs-nav {
+    -webkit-mask-image: linear-gradient(to right, transparent 0, black var(--sp-3), black calc(100% - var(--sp-3)), transparent 100%);
+    mask-image: linear-gradient(to right, transparent 0, black var(--sp-3), black calc(100% - var(--sp-3)), transparent 100%);
+  }
+}
+
+/* --- 2. Mỗi tab là một pill -------------------------------------------- */
+.nav-tabs .tab-btn,
+.auth-tabs .auth-tab-btn,
+.backup-tabs-nav .backup-tab-btn {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-2);
+  /* 48px: điểm chạm của KC5 là 44px, mốc merge-1 đang báo ba .tab-btn cao
+     34px. Pill cao 48 đưa cả ba ra khỏi danh sách lỗi. */
+  min-height: var(--touch);
+  padding: 0 var(--sp-5);
+  margin: 0;
+  border: 0;
+  border-radius: var(--m3-shape-full);
+  background: var(--m3-surface-c-high);
+  color: var(--m3-on-surface-variant);
+  font-family: inherit;
+  font-size: var(--m3-label-l);
+  font-weight: 700;
+  line-height: 1.25;
+  white-space: nowrap;
+  text-align: center;
+  cursor: pointer;
+  /* `start`, KHÔNG `center`: snap cũng chạy ở lần dựng khung đầu tiên, nên
+     `center` đẩy hàng tab cuộn sẵn một đoạn và cắt mất nửa pill đang chọn ở
+     khổ 390px (thấy rõ ở ảnh detail-admin-header-mobile). */
+  scroll-snap-align: start;
+  /* Spring CHỈ cho border-radius (D20); màu đi theo ease chuẩn. */
+  transition: background-color var(--m3-ease-standard), color var(--m3-ease-standard), border-radius var(--m3-spring-fast);
+}
+
+/* Hai (hoặc ba) tab xác thực giãn kín hàng khi còn chỗ, nhưng không co nhỏ
+   hơn nhãn — hết chỗ thì hàng cuộn, đúng như ba hàng tab còn lại. */
+.auth-tabs .auth-tab-btn {
+  flex: 1 0 auto;
+}
+
+.nav-tabs .tab-btn:hover,
+.auth-tabs .auth-tab-btn:hover,
+.backup-tabs-nav .backup-tab-btn:hover {
+  background: var(--m3-surface-c-highest);
+  color: var(--m3-on-surface);
+}
+
+/* Nhấn: bo góc morph về `md` rồi nhả ra pill (spring). */
+.nav-tabs .tab-btn:active,
+.auth-tabs .auth-tab-btn:active,
+.backup-tabs-nav .backup-tab-btn:active {
+  border-radius: var(--m3-shape-md);
+}
+
+.nav-tabs .tab-btn.active,
+.nav-tabs .tab-btn[aria-selected="true"],
+.auth-tabs .auth-tab-btn.active,
+.auth-tabs .auth-tab-btn[aria-selected="true"],
+.backup-tabs-nav .backup-tab-btn.active,
+.backup-tabs-nav .backup-tab-btn[aria-selected="true"] {
+  background: var(--m3-primary);
+  color: var(--m3-on-primary);
+}
+
+/* Lớp trạng thái của tab đang chọn: khai báo đầu là fallback cho trình duyệt
+   chưa có color-mix() (D19). */
+.nav-tabs .tab-btn.active:hover,
+.nav-tabs .tab-btn[aria-selected="true"]:hover,
+.auth-tabs .auth-tab-btn.active:hover,
+.auth-tabs .auth-tab-btn[aria-selected="true"]:hover,
+.backup-tabs-nav .backup-tab-btn.active:hover,
+.backup-tabs-nav .backup-tab-btn[aria-selected="true"]:hover {
+  background: var(--m3-primary-hover);
+  background: color-mix(in srgb, var(--m3-on-primary) var(--m3-state-hover), var(--m3-primary));
+  color: var(--m3-on-primary);
+}
+
+/* --- 3. Badge đếm nằm trong tab quản trị -------------------------------- */
+.nav-tabs .tab-btn .tab-badge {
+  flex: 0 0 auto;
+  min-width: 20px;
+  padding: 1px var(--sp-2);
+  border-radius: var(--m3-shape-full);
+  background: var(--m3-primary-container);
+  color: var(--m3-on-primary-container);
+  font-size: var(--m3-label-m);
+  font-weight: 700;
+  line-height: 1.5;
+}
+
+/* Trên nền `primary` thì badge phải đổi sang nền đặc `on-primary`, nếu không
+   `primary-container` nhạt nằm trên `primary` chỉ còn khoảng 1,5:1. */
+.nav-tabs .tab-btn.active .tab-badge,
+.nav-tabs .tab-btn[aria-selected="true"] .tab-badge {
+  background: var(--m3-on-primary);
+  color: var(--m3-primary);
+}
+
+/* --- 4. Nhóm pill expressive cho thẻ tuần (#reg-week-tabs) -------------- */
+.month-week-tabs {
+  gap: var(--sp-1);
+  padding: var(--sp-1);
+  background: var(--m3-surface-c-high);
+  border-color: transparent;
+  border-radius: var(--m3-shape-full);
+  scrollbar-width: none;
+  /* Khối ≤768px (dòng ~4873) đã đặt `x mandatory`; nhắc lại ở đây để mọi khổ
+     đều snap. Ở ≤700px `.sv-week-tabs` đặt `overflow: visible` nên không có
+     vùng cuộn và khai báo này tự vô hiệu — cố ý KHÔNG khai báo `overflow` ở
+     đây để không phá cách xếp 5 chip vừa khít của khổ điện thoại. */
+  scroll-snap-type: x mandatory;
+}
+
+.month-week-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.month-week-tab {
+  flex: 1 1 0;
+  min-width: 88px;
+  /* 68px: hai dòng chữ (tiêu đề + khoảng ngày) cộng badge số ca. Khối ≤700px
+     (`.sv-week-tabs .month-week-tab`, độ ưu tiên 0-2-0) hạ về 46px cho khổ
+     điện thoại và vẫn thắng dòng này. */
+  min-height: 68px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: var(--sp-2) var(--sp-1);
+  border-color: transparent;
+  border-radius: var(--m3-shape-sm);
+  background: transparent;
+  color: var(--m3-on-surface-variant);
+  scroll-snap-align: start;
+  transition: background-color var(--m3-ease-standard), color var(--m3-ease-standard), border-radius var(--m3-spring-fast), flex-grow var(--m3-spring-slow);
+}
+
+/* Hai đầu nhóm ôm theo vỏ pill (D21: bo bất đối xứng chỉ cho bề mặt trang
+   trí — nhóm chọn tuần là một dải trang trí, không phải ô dữ liệu). */
+.month-week-tab:first-child {
+  border-radius: var(--m3-shape-xxl) var(--m3-shape-sm) var(--m3-shape-sm) var(--m3-shape-xxl);
+}
+
+.month-week-tab:last-child {
+  border-radius: var(--m3-shape-sm) var(--m3-shape-xxl) var(--m3-shape-xxl) var(--m3-shape-sm);
+}
+
+/* Vạch phân cách cũ trước thẻ "Cả Tháng" không còn nghĩa trong một nhóm pill
+   tô kín: giữ đúng 1px để không đổi kích thước, bỏ màu. */
+.month-week-tab.tab-view-all,
+.month-week-tab.tab-view-all.active,
+.sv-week-tabs .month-week-tab.tab-view-all {
+  border-left: 1px solid transparent;
+}
+
+.month-week-tab:hover {
+  background: var(--m3-surface-c-highest);
+  border-color: transparent;
+  color: var(--m3-on-surface);
+}
+
+/* Đặt SAU hai quy tắc :first-child/:last-child (cùng độ ưu tiên 0-2-0) để thẻ
+   đang chọn luôn bo `xxl` đều bốn góc. */
+.month-week-tab.active,
+.month-week-tab[aria-selected="true"] {
+  background: var(--m3-primary);
+  border-color: transparent;
+  color: var(--m3-on-primary);
+  border-radius: var(--m3-shape-xxl);
+  flex-grow: 1.35;
+}
+
+.month-week-tab.active:hover,
+.month-week-tab[aria-selected="true"]:hover {
+  background: var(--m3-primary-hover);
+  background: color-mix(in srgb, var(--m3-on-primary) var(--m3-state-hover), var(--m3-primary));
+  color: var(--m3-on-primary);
+}
+
+/* Khoảng ngày: bỏ nền tím rgba cũ, cho chữ theo màu của thẻ (đang chọn thì là
+   `on-primary`) — hết một cặp màu phải tự đo tương phản. */
+.month-week-tab .tab-week-dates,
+.month-week-tab.active .tab-week-dates,
+.month-week-tab[aria-selected="true"] .tab-week-dates {
+  background: transparent;
+  color: inherit;
+}
+
+/* Badge số ca: mốc merge-1 báo cả 5 thẻ #badge-week-count-* lỗi AA 3,58:1
+   (#059669 trên #ecfdf5). Cặp success-container / on-success-container đạt ở
+   cả hai theme. */
+.month-week-tab .tab-week-count {
+  background: var(--m3-success-container);
+  border-color: var(--m3-success);
+  color: var(--m3-on-success-container);
+}
+
+.month-week-tab.active .tab-week-count,
+.month-week-tab[aria-selected="true"] .tab-week-count {
+  background: var(--m3-on-primary);
+  border-color: var(--m3-on-primary);
+  color: var(--m3-primary);
+}
+
+/* --- 5. Khổ hẹp: pill sát hơn cho đỡ phải cuộn -------------------------- */
+@media (max-width: 768px) {
+  .nav-tabs .tab-btn,
+  .auth-tabs .auth-tab-btn,
+  .backup-tabs-nav .backup-tab-btn {
+    padding: 0 var(--sp-4);
+  }
+}
+
+/* --- 6. Tôn trọng prefers-reduced-motion -------------------------------- */
+/* Quy tắc `*` ở dòng ~5028 đã hạ transition-duration cho cả trang; nhắc lại
+   cho riêng lô này để spring (có overshoot) và `flex-grow` không lọt qua.
+   KHÔNG cần `!important`: khối này đứng SAU các quy tắc gốc cùng độ ưu tiên,
+   nên thắng bằng thứ tự nguồn (§3.1 — không thêm !important mới). */
+@media (prefers-reduced-motion: reduce) {
+  .nav-tabs .tab-btn,
+  .auth-tabs .auth-tab-btn,
+  .backup-tabs-nav .backup-tab-btn,
+  .month-week-tab {
+    transition: none;
+  }
+
+  /* Snap làm vị trí cuộn nhảy nấc ngay khi thả tay; bỏ nấc, trả về cuộn trơn. */
+  .nav-tabs,
+  .auth-tabs,
+  .backup-tabs-nav,
+  .month-week-tabs {
+    scroll-snap-type: none;
+  }
+}
 /* === end 04c === */
 
 
