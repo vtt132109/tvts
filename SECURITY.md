@@ -551,7 +551,7 @@ trùng. Cán bộ **"Gỡ"** một người khỏi danh sách đăng ký thì �
 
 | # | Việc | Bỏ qua thứ tự thì sao |
 |---|---|---|
-| 1 | **Deploy code** (GitHub Pages). Token `?v=` đã đổi thành `20261126_m3` nên máy sinh viên nhận bản mới | Máy cũ không biết `eventBoard` (vô hại, chỉ là không thấy mục sự kiện) |
+| 1 | **Deploy code** (GitHub Pages). Token `?v=` đã đổi thành `20261127_m3_full` (gộp xong GĐ3 S1–S7 và GĐ4 A1–A12 của bản Material 3) nên máy sinh viên nhận bản mới | Máy cũ không biết `eventBoard` (vô hại, chỉ là không thấy mục sự kiện); máy cũ cũng giữ CSS cũ nên bản in vẫn lộ màu vai trò |
 | 2 | Mở `admin.html`, đăng nhập Google, tab **Sự Kiện & Tour**: tạo sự kiện, bật "Cho sinh viên đăng ký" nhưng **TẮT "Mở đăng ký"**, lưu | — |
 | 3 | **Trung tâm Đồng bộ → Đẩy Lên Cloud** một lần (ghi `eventPools` riêng tư rồi `eventBoard` công khai, đồng thời xoá `tvts_public/events` cũ) | — |
 | 4 | Firebase Console → Realtime Database → **Rules**: dán nguyên `database.rules.json`, **Publish** | Publish trước bước 2–3 là vô hại (chưa có bảng nên không ai đăng ký được) |
