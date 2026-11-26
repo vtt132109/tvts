@@ -564,7 +564,7 @@ function paintSlotAvailability() {
 
     // Tiêu đề card đăng ký ca rảnh
     if (elements.regTitleMonth) {
-      elements.regTitleMonth.textContent = `📝 Đăng Ký Ca Rảnh Trọn Tháng (${curLabel})`;
+      elements.regTitleMonth.textContent = `Đăng Ký Ca Rảnh Trọn Tháng (${curLabel})`;
     }
     if (elements.regMatrixMonthLabel) {
       elements.regMatrixMonthLabel.textContent = `Ca trực ${curLabel}`;
@@ -1128,10 +1128,8 @@ function paintSlotAvailability() {
       if (elements.studentMatrixArea) {
         elements.studentMatrixArea.classList.add('matrix-locked-state');
       }
-      if (elements.inputStudentId) {
-        elements.inputStudentId.style.borderColor = '';
-        elements.inputStudentId.style.boxShadow = '';
-      }
+      setMssvFieldState(null);
+      updateRegStepState();
       return;
     }
 
@@ -1148,10 +1146,17 @@ function paintSlotAvailability() {
       if (elements.matrixGateNotice) elements.matrixGateNotice.style.display = 'none';
       if (elements.studentMatrixArea) elements.studentMatrixArea.classList.remove('matrix-locked-state');
 
-      // Viền xanh input nhận diện thành công
-      if (elements.inputStudentId) {
-        elements.inputStudentId.style.borderColor = '#10b981';
-        elements.inputStudentId.style.boxShadow = '0 0 0 3px rgba(16, 185, 129, 0.15)';
+      // Viền "đã nhận diện" cho ô nhập (trạng thái đọc từ token, không hex).
+      setMssvFieldState('valid');
+
+      // D13 (WCAG 3.3.7 — Redundant entry): MSSV đã nhập một lần thì hai ô còn
+      // lại của trang tự có sẵn. Chỉ điền khi ô kia đang TRỐNG, để không ghi đè
+      // mã mà sinh viên cố ý gõ khác (tra cứu hộ bạn).
+      if (elements.inputLookupMssv && !elements.inputLookupMssv.value.trim()) {
+        elements.inputLookupMssv.value = matched.studentId;
+      }
+      if (elements.inputSwapSenderMssv && !elements.inputSwapSenderMssv.value.trim()) {
+        elements.inputSwapSenderMssv.value = matched.studentId;
       }
 
       // Nạp dữ liệu ca rảnh của sinh viên
@@ -1159,7 +1164,7 @@ function paintSlotAvailability() {
 
       // Hiển thị Thẻ Định Danh Sinh Viên (Họ và tên, MSSV, Ca trực của tháng)
       if (identityCard) {
-        identityCard.style.display = 'block';
+        identityCard.style.display = 'flex';
         if (cardName) cardName.textContent = matched.fullName || ('Sinh viên ' + matched.studentId);
         if (cardMssv) cardMssv.textContent = matched.studentId;
         if (cardMajor) {
@@ -1186,20 +1191,14 @@ function paintSlotAvailability() {
           elements.matrixGateNotice.style.display = 'flex';
           elements.matrixGateNotice.innerHTML = '<span>⚠️ <strong>Mã số sinh viên không tồn tại:</strong> Vui lòng kiểm tra lại MSSV trong danh sách Ban Tư Vấn Tuyển Sinh HCM-UTE!</span>';
         }
-        if (elements.inputStudentId) {
-          elements.inputStudentId.style.borderColor = '#ef4444';
-          elements.inputStudentId.style.boxShadow = '0 0 0 3px rgba(239, 68, 68, 0.15)';
-        }
+        setMssvFieldState('invalid');
       } else {
         if (invalidNotice) invalidNotice.style.display = 'none';
         if (elements.matrixGateNotice) {
           elements.matrixGateNotice.style.display = 'flex';
           elements.matrixGateNotice.innerHTML = '<span>🔒 Đang nhập MSSV… Bảng chọn ca sẽ mở khóa khi nhập đúng MSSV của bạn.</span>';
         }
-        if (elements.inputStudentId) {
-          elements.inputStudentId.style.borderColor = '';
-          elements.inputStudentId.style.boxShadow = '';
-        }
+        setMssvFieldState(null);
       }
 
       monthlyAvailableShifts = { 1: [], 2: [], 3: [], 4: [] };
@@ -1207,6 +1206,63 @@ function paintSlotAvailability() {
       updateSelectedCount();
       updateSubmitButtonState();
     }
+
+    updateRegStepState();
+  }
+
+  /**
+   * Trạng thái của ô nhập MSSV: 'valid' | 'invalid' | null.
+   *
+   * Trước bước S2 hàm này là bốn dòng gán thẳng `style.borderColor = '#10b981'`
+   * / `'#ef4444'` — hai mã màu đó không có bản chế độ tối, và `aria-invalid`
+   * thì không ai đặt, nên trình đọc màn hình chỉ nghe thấy một ô nhập bình
+   * thường trong khi màn hình đang báo đỏ.
+   */
+  function setMssvFieldState(state) {
+    const input = elements.inputStudentId;
+    if (!input) return;
+    input.classList.toggle('is-valid', state === 'valid');
+    input.classList.toggle('is-invalid', state === 'invalid');
+    if (state === 'invalid') {
+      input.setAttribute('aria-invalid', 'true');
+      input.setAttribute('aria-describedby', 'student-invalid-mssv-notice mssv-input-hint');
+    } else {
+      input.removeAttribute('aria-invalid');
+      input.setAttribute('aria-describedby', 'mssv-input-hint');
+    }
+  }
+
+  /**
+   * Thanh bước "1 Nhập MSSV · 2 Tick ca rảnh · 3 Gửi đăng ký" (B2).
+   *
+   * Thẻ đăng ký mang data-sv-step = 1 | 2 | 3 | done; CSS tô bước đã xong và
+   * bước đang làm theo giá trị đó, còn aria-current="step" cho trình đọc màn
+   * hình biết đang ở bước nào. Trước S2 ba bước luôn trông giống hệt nhau nên
+   * chúng chỉ là chữ trang trí.
+   */
+  function updateRegStepState(forceStep) {
+    const card = document.querySelector('.student-reg-card');
+    if (!card) return;
+
+    let step = forceStep;
+    if (!step) {
+      const total = [1, 2, 3, 4]
+        .reduce((sum, w) => sum + ((monthlyAvailableShifts[w] || []).length), 0);
+      if (!detectedStudent) step = '1';
+      else if (total === 0) step = '2';
+      else step = '3';
+    }
+    card.setAttribute('data-sv-step', step);
+
+    const order = { '1': 1, '2': 2, '3': 3, done: 4 };
+    const current = order[step] || 1;
+    card.querySelectorAll('.sv-header-step').forEach((li, idx) => {
+      const pos = idx + 1;
+      li.classList.toggle('is-done', pos < current);
+      li.classList.toggle('is-now', pos === current);
+      if (pos === current && step !== 'done') li.setAttribute('aria-current', 'step');
+      else li.removeAttribute('aria-current');
+    });
   }
 
   function populateStudentData(student) {
@@ -1245,11 +1301,6 @@ function paintSlotAvailability() {
     if (elements.mssvLiveTag) {
       elements.mssvLiveTag.style.display = 'none';
     }
-
-    if (elements.inputStudentId) {
-      elements.inputStudentId.style.borderColor = '';
-      elements.inputStudentId.style.backgroundColor = '';
-    }
   }
 
   function clearDetectedStudentState(resetInputs = false) {
@@ -1262,11 +1313,7 @@ function paintSlotAvailability() {
     if (elements.mssvLiveTag) {
       elements.mssvLiveTag.style.display = 'none';
     }
-    if (elements.inputStudentId) {
-      elements.inputStudentId.style.borderColor = '';
-      elements.inputStudentId.style.backgroundColor = '';
-      elements.inputStudentId.style.boxShadow = '';
-    }
+    setMssvFieldState(null);
     elements.matrixCheckboxes?.forEach(cb => {
       const parent = cb.closest('.slot-toggle');
       if (parent) parent.classList.remove('pre-checked');
@@ -1613,6 +1660,7 @@ function paintSlotAvailability() {
     }
 
     updateIdentityCardShiftsSummary();
+    updateRegStepState();
   }
 
   function getSelectedShiftsFromDOM() {
@@ -1786,6 +1834,7 @@ function paintSlotAvailability() {
       elements.regSuccessAlert.style.display = 'block';
       elements.regSuccessAlert.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     }
+    updateRegStepState('done');
   }
 
   /**

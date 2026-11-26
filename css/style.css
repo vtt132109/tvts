@@ -10536,6 +10536,309 @@ label:not([class]):has(> input[type="radio"]) {
     width: 100%;
   }
 }
+
+/* --------------------------------------------------------------------------
+   S2 — THẺ ĐĂNG KÝ: Ô MSSV, THANH BƯỚC, THẺ ĐỊNH DANH
+   -------------------------------------------------------------------------- */
+.student-page #section-student-registration {
+  margin-bottom: var(--sp-8);
+}
+
+.student-page .student-reg-card {
+  max-width: 1040px;
+  margin: 0 auto;
+  box-shadow: none;
+}
+
+.student-page .sv-card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: var(--sp-3);
+}
+
+.student-page .sv-card-head-main {
+  min-width: 0;
+  flex: 1 1 280px;
+}
+
+.student-page .sv-card-body {
+  padding: var(--sp-4);
+}
+
+@media (min-width: 769px) {
+  .student-page .sv-card-body {
+    padding: var(--sp-6);
+  }
+}
+
+/* Ô icon của tiêu đề thẻ: bo bất đối xứng theo bản M3 đã duyệt (D21). */
+.student-page .sv-ic-tile {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  flex: none;
+  border-radius: 18px 9px 18px 9px;
+  background: var(--m3-primary-container);
+  color: var(--m3-on-primary-container);
+}
+
+.student-page .sv-ic-tile .icon {
+  width: 20px;
+  height: 20px;
+}
+
+/* Thanh bước (B2). Trạng thái do js/student.js đặt qua data-sv-step +
+   class .is-done / .is-now, nên không phụ thuộc :has() hay thứ tự DOM. */
+.student-page .sv-header-steps {
+  gap: var(--sp-2);
+}
+
+.student-page .sv-header-step {
+  gap: 7px;
+  padding: 6px 14px 6px 6px;
+  border: none;
+  border-radius: var(--m3-shape-full);
+  background: var(--m3-surface-c-high);
+  color: var(--m3-on-surface-variant);
+  font-size: var(--m3-label-m);
+  font-weight: 700;
+}
+
+.student-page .sv-header-step-num {
+  width: 24px;
+  height: 24px;
+  border-radius: var(--m3-shape-full);
+  background: var(--m3-surface-c-lowest);
+  color: var(--m3-on-surface-variant);
+  font-size: var(--m3-label-m);
+  font-weight: 800;
+}
+
+.student-page .sv-header-step.is-done {
+  background: var(--m3-success-container);
+  color: var(--m3-on-success-container);
+}
+
+.student-page .sv-header-step.is-done .sv-header-step-num {
+  background: var(--m3-success);
+  color: var(--m3-on-success);
+}
+
+.student-page .sv-header-step.is-now {
+  background: var(--m3-primary);
+  color: var(--m3-on-primary);
+}
+
+/* Số bước trên nền primary: nền ĐẶC on-primary mới giữ được >= 4,5:1
+   (bài học QA 10 — badge trên nền primary). */
+.student-page .sv-header-step.is-now .sv-header-step-num {
+  background: var(--m3-on-primary);
+  color: var(--m3-primary);
+}
+
+/* Khối nhập MSSV: ô to 72px, chữ 28px tabular — đây là việc đầu tiên và
+   quan trọng nhất của trang. */
+.student-page .sv-mssv-block {
+  max-width: 600px;
+  margin: 0 auto var(--sp-5);
+  text-align: center;
+}
+
+.student-page .sv-mssv-label {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  margin-bottom: var(--sp-2);
+  font-size: var(--m3-title-m);
+  font-weight: 700;
+  color: var(--m3-on-surface);
+}
+
+.student-page .sv-mssv-wrap {
+  position: relative;
+  max-width: 440px;
+  margin-inline: auto;
+}
+
+.student-page .sv-mssv-input {
+  min-height: 72px;
+  padding: var(--sp-3) var(--sp-4);
+  text-align: center;
+  font-size: 1.75rem;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  font-variant-numeric: tabular-nums lining-nums;
+  border: 2px solid var(--m3-outline);
+  border-radius: var(--m3-shape-xl);
+  background: var(--m3-surface-c-lowest);
+  box-shadow: none;
+}
+
+@media (max-width: 420px) {
+  .student-page .sv-mssv-input {
+    font-size: 1.5rem;
+    letter-spacing: 0.08em;
+  }
+}
+
+/* Hai trạng thái của ô nhập. Trước S2 là hex #10b981 / #ef4444 gán thẳng
+   bằng JS, không có bản chế độ tối. */
+.student-page .sv-mssv-input.is-valid {
+  border-color: var(--m3-success);
+}
+
+.student-page .sv-mssv-input.is-invalid,
+.student-page .sv-mssv-input[aria-invalid="true"] {
+  border-color: var(--m3-error);
+}
+
+.student-page .sv-mssv-hint {
+  margin-top: var(--sp-2);
+  font-size: var(--m3-body-m);
+}
+
+.student-page .sv-mssv-tag {
+  align-items: center;
+  gap: 5px;
+  padding: 0 10px;
+  border-radius: var(--m3-shape-full);
+  background: var(--m3-success-container);
+  color: var(--m3-on-success-container);
+  font-size: var(--m3-label-m);
+  font-weight: 700;
+  line-height: 22px;
+}
+
+/* Banner hẹp dùng trong thân thẻ đăng ký (báo sai MSSV). */
+.student-page .sv-banner--narrow {
+  max-width: 600px;
+  margin: 0 auto var(--sp-5);
+}
+
+.student-page .sv-banner--error {
+  background: var(--m3-error-container);
+  color: var(--m3-on-error-container);
+}
+
+.student-page .sv-banner--error .sv-ic-round {
+  background: var(--m3-error);
+  color: var(--m3-on-error);
+}
+
+/* Thẻ định danh: nền primary-container, bo bất đối xứng (D21).
+   js/student.js bật bằng style.display = 'flex' (H5). */
+.student-page .sv-identity {
+  flex-wrap: wrap;
+  gap: var(--sp-3) var(--sp-4);
+  align-items: center;
+  justify-content: space-between;
+  max-width: 680px;
+  margin: 0 auto var(--sp-5);
+  padding: var(--sp-4) var(--sp-5);
+  border-radius: var(--m3-shape-xl-i) var(--m3-shape-md) var(--m3-shape-xl-i) var(--m3-shape-md);
+  background: var(--m3-primary-container);
+  color: var(--m3-on-primary-container);
+  text-align: left;
+}
+
+.student-page .sv-identity-left {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  min-width: 0;
+}
+
+.student-page .sv-identity-text {
+  min-width: 0;
+}
+
+.student-page .sv-avatar {
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  flex: none;
+  border-radius: 26px 10px 26px 10px;
+  background: var(--m3-primary);
+  color: var(--m3-on-primary);
+}
+
+.student-page .sv-avatar .icon {
+  width: 26px;
+  height: 26px;
+}
+
+.student-page .sv-identity-name {
+  font-size: var(--m3-title-l);
+  font-weight: 800;
+  line-height: 1.25;
+}
+
+.student-page .sv-identity-sub {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--sp-2);
+  margin-top: 2px;
+  font-size: var(--m3-body-m);
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+.student-page .sv-identity-right {
+  text-align: left;
+}
+
+.student-page .sv-identity-count {
+  margin-top: 3px;
+  font-size: var(--m3-title-m);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+/* Nhãn mắt nhỏ (eyebrow) của bản M3: gạch ngắn + chữ HOA 12px. */
+.student-page .sv-eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: var(--m3-label-m);
+  font-weight: 800;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: inherit;
+}
+
+.student-page .sv-eyebrow::before {
+  content: "";
+  flex: none;
+  width: 14px;
+  height: 3px;
+  border-radius: 2px;
+  background: currentColor;
+}
+
+/* Hai khối thông báo quanh ma trận: bề rộng đọc được, lề đều. */
+.student-page #matrix-locked-notice,
+.student-page #matrix-gate-notice {
+  max-width: 800px;
+  margin: 0 auto var(--sp-5);
+}
+
+@media (max-width: 768px) {
+  .student-page .sv-header-steps {
+    width: 100%;
+  }
+
+  .student-page .sv-header-step {
+    flex: 1 1 0;
+    min-width: 0;
+    justify-content: center;
+    padding: 6px 10px 6px 6px;
+  }
+}
 /* === end GĐ3 === */
 
 

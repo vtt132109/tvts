@@ -210,93 +210,102 @@
     <!-- ====================================================================
          PHẦN 1: FORM ĐĂNG KÝ CA RẢNH TRỌN THÁNG (STREAMLINED CENTERED CARD)
          ==================================================================== -->
-    <section id="section-student-registration" style="margin-bottom: 2.5rem;">
-      <div class="card student-reg-card" style="max-width: 1040px; margin: 0 auto; box-shadow: var(--shadow-lg);">
-        
+    <section id="section-student-registration">
+      <!-- data-sv-step (1 | 2 | 3 | done) do js/student.js đặt: thanh bước ở
+           header card đọc nó để biết bước nào đã xong, bước nào đang làm.
+           Giá trị khởi tạo là "1" vì ô MSSV còn trống khi trang vừa nạp. -->
+      <div class="card student-reg-card" data-sv-step="1">
+
         <!-- Header Khối Tập Trung -->
         <!-- Bộ đếm #selected-shift-count đã chuyển từ đầu card xuống THANH TÓM TẮT
              dính ngay dưới ma trận (#sv-summary) để sinh viên thấy số ca đang chọn
              ngay sau khi vừa tick. GIỮ NGUYÊN id để updateSelectedCount() của
              js/student.js cập nhật tiếp như cũ. -->
-        <div class="card-header sv-card-header" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
-          <div>
-            <h2 class="card-title" id="reg-month-title">📝 Đăng Ký Ca Rảnh Trọn Tháng</h2>
+        <div class="card-header sv-card-header">
+          <div class="sv-card-head-main">
+            <!-- id="reg-month-title" nằm trên <span> bên trong, không trên <h2>:
+                 js/student.js ghi textContent vào nó, mà textContent sẽ xoá
+                 sạch ô icon nếu id đặt ở thẻ cha. -->
+            <h2 class="card-title">
+              <span class="sv-ic-tile"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-cal-check"/></svg></span>
+              <span id="reg-month-title">Đăng Ký Ca Rảnh Trọn Tháng</span>
+            </h2>
             <p class="card-desc">Nhập MSSV của bạn để chọn ca rảnh Thứ 2 – Thứ 6 phù hợp thời khóa biểu học tập</p>
           </div>
-          <ul class="sv-header-steps">
+          <ul class="sv-header-steps" aria-label="Các bước đăng ký">
             <li class="sv-header-step"><span class="sv-header-step-num">1</span> Nhập MSSV</li>
             <li class="sv-header-step"><span class="sv-header-step-num">2</span> Tick ca rảnh</li>
             <li class="sv-header-step"><span class="sv-header-step-num">3</span> Gửi đăng ký</li>
           </ul>
         </div>
 
-        <div class="card-body sv-card-body" style="padding: 1.5rem;">
-          
+        <div class="card-body sv-card-body">
+
           <form id="student-reg-form" onsubmit="return false;">
             <!-- Khối Nhập Duy Nhất: Mã Số Sinh Viên (MSSV) To Rõ Ở Trung Tâm -->
-            <div class="student-id-input-section sv-mssv-block" style="max-width: 600px; margin: 0 auto 1.25rem; text-align: center;">
-              <label class="form-label" for="input-studentid" style="font-size: 1.05rem; font-weight: 700; margin-bottom: 0.6rem; display: block; color: var(--text-main);">
-                🆔 Mã Số Sinh Viên (MSSV) Của Bạn <span class="required">*</span>
-                <span id="mssv-live-tag" style="margin-left: 0.5rem; display: none;"></span>
+            <div class="student-id-input-section sv-mssv-block">
+              <label class="form-label sv-mssv-label" for="input-studentid">
+                <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-id"/></svg>
+                Mã Số Sinh Viên (MSSV) Của Bạn <span class="required">*</span>
+                <span id="mssv-live-tag" class="sv-mssv-tag" style="display: none;"></span>
               </label>
-              <div style="position: relative;">
-                <input type="text" id="input-studentid" class="form-input sv-mssv-input" 
+              <div class="sv-mssv-wrap">
+                <input type="text" id="input-studentid" class="form-input sv-mssv-input"
                        inputmode="numeric" pattern="[0-9]*" maxlength="12" enterkeyhint="done"
                        autocapitalize="off" autocorrect="off" spellcheck="false"
-                       placeholder="VD: 22133044 — 8 chữ số trên thẻ sinh viên" 
+                       placeholder="VD: 22133044"
                        autocomplete="off" required aria-label="Mã Số Sinh Viên (MSSV), gồm 8 chữ số"
-                       aria-describedby="mssv-input-hint"
-                       style="font-size: 1.15rem; padding: 0.9rem 1.25rem; text-align: center; font-weight: 700; letter-spacing: 0.5px; border-radius: var(--radius-md); box-shadow: var(--shadow-sm); min-height: 48px;">
+                       aria-describedby="mssv-input-hint">
               </div>
-              <div class="form-hint sv-mssv-hint" id="mssv-input-hint" style="margin-top: 0.5rem; font-size: 0.84rem;">
-                💡 Nhập đúng <strong>8 chữ số</strong> MSSV đã đăng ký với Ban Tuyển Sinh (ví dụ <strong>22133044</strong>) để mở khóa bảng chọn ca rảnh.
+              <div class="form-hint sv-mssv-hint" id="mssv-input-hint">
+                Nhập đúng <strong>8 chữ số</strong> MSSV đã đăng ký với Ban Tuyển Sinh (ví dụ <strong>22133044</strong>) để mở khóa bảng chọn ca rảnh.
               </div>
               <input type="hidden" id="input-fullname" name="fullName">
               <input type="hidden" id="input-phone" name="phone">
             </div>
 
             <!-- Thông báo khi nhập sai MSSV (không có trong danh sách CTV) -->
-            <div id="student-invalid-mssv-notice" role="alert" aria-live="assertive" style="display: none; max-width: 600px; margin: 0 auto 1.25rem; background: #fef2f2; border: 1.5px solid #ef4444; border-radius: var(--radius-md); padding: 0.9rem 1.25rem; color: #991b1b; text-align: left; box-shadow: 0 2px 8px rgba(239, 68, 68, 0.08);">
-              <div style="display: flex; align-items: center; gap: 0.75rem;">
-                <span style="font-size: 1.5rem; line-height: 1;">⚠️</span>
-                <div>
-                  <div style="font-weight: 700; font-size: 0.95rem;">Mã số sinh viên không tồn tại trong danh sách!</div>
-                  <div style="font-size: 0.84rem; color: #b91c1c; margin-top: 0.2rem;">MSSV vừa nhập không thuộc danh sách CTV Ban Tư Vấn Tuyển Sinh HCM-UTE. Vui lòng kiểm tra lại chính xác MSSV của bạn hoặc liên hệ Ban Điều Hành.</div>
+            <div id="student-invalid-mssv-notice" class="sv-banner sv-banner--error sv-banner--narrow" role="alert" aria-live="assertive" style="display: none;">
+              <div class="sv-banner-row">
+                <span class="sv-ic-round">
+                  <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-warn"/></svg>
+                </span>
+                <div class="sv-banner-main">
+                  <div class="sv-banner-title">Mã số sinh viên không tồn tại trong danh sách!</div>
+                  <p class="sv-banner-text">MSSV vừa nhập không thuộc danh sách CTV Ban Tư Vấn Tuyển Sinh HCM-UTE. Vui lòng kiểm tra lại chính xác MSSV của bạn hoặc liên hệ Ban Điều Hành.</p>
                 </div>
               </div>
             </div>
 
             <!-- Thẻ Định Danh Sinh Viên & Tóm Tắt Ca Trực Tháng (Giữ Họ và tên, MSSV, Ca trực của tháng) -->
-            <div id="student-identity-card" style="display: none; max-width: 680px; margin: 0 auto 1.25rem; background: var(--bg-card); border: 1.5px solid var(--primary, #3b82f6); border-radius: var(--radius-md); padding: 1rem 1.25rem; box-shadow: var(--shadow-sm); text-align: left;">
-              <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.85rem;">
-                <div style="display: flex; align-items: center; gap: 0.85rem;">
-                  <div style="width: 44px; height: 44px; border-radius: 50%; background: rgba(59, 130, 246, 0.12); color: var(--primary, #3b82f6); display: flex; align-items: center; justify-content: center; font-size: 1.35rem; font-weight: 700; flex-shrink: 0;">
-                    👤
-                  </div>
-                  <div>
-                    <div style="font-size: 1.05rem; font-weight: 700; color: var(--text-main);" id="card-student-name">--</div>
-                    <div style="font-size: 0.84rem; color: var(--text-muted); margin-top: 0.15rem;">
-                      <span>MSSV: <strong id="card-student-mssv" style="color: var(--text-main);">--</strong></span>
-                      <span id="card-student-major" style="margin-left: 0.6rem; color: var(--text-muted);"></span>
-                    </div>
+            <div id="student-identity-card" class="sv-identity" style="display: none;">
+              <div class="sv-identity-left">
+                <span class="sv-avatar">
+                  <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-user"/></svg>
+                </span>
+                <div class="sv-identity-text">
+                  <div class="sv-identity-name" id="card-student-name">--</div>
+                  <div class="sv-identity-sub">
+                    <span>MSSV: <strong id="card-student-mssv">--</strong></span>
+                    <span id="card-student-major"></span>
                   </div>
                 </div>
-                <div style="text-align: right;">
-                  <div style="font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.5px; color: var(--text-muted); font-weight: 600;" id="reg-matrix-month-label">Ca trực</div>
-                  <div id="card-student-shifts-summary" style="font-size: 0.95rem; font-weight: 700; color: var(--primary, #3b82f6); margin-top: 0.2rem;">
-                    0 ca đã chọn (T1: 0 • T2: 0 • T3: 0 • T4: 0)
-                  </div>
+              </div>
+              <div class="sv-identity-right">
+                <div class="sv-eyebrow" id="reg-matrix-month-label">Ca trực</div>
+                <div id="card-student-shifts-summary" class="sv-identity-count">
+                  0 ca đã chọn (T1: 0 • T2: 0 • T3: 0 • T4: 0)
                 </div>
               </div>
             </div>
 
             <!-- Cảnh báo nếu Cổng Đăng Ký đang Đóng bởi Admin -->
-            <div id="matrix-locked-notice" class="matrix-locked-notice" style="display: none; max-width: 800px; margin: 0 auto 1.25rem;">
+            <div id="matrix-locked-notice" class="matrix-locked-notice" style="display: none;">
               <span>🔒 <strong>Cổng đăng ký hiện đang đóng.</strong> Chức năng chọn ca trực đang tạm khóa. Bạn vẫn có thể nhập MSSV ở trên để xem lại các ca bạn đã chọn trước đó.</span>
             </div>
 
             <!-- Vùng Thông Báo Khóa / Mở Khóa Ma Trận (#matrix-gate-notice) -->
-            <div id="matrix-gate-notice" class="matrix-gate-notice" style="max-width: 800px; margin: 0 auto 1.25rem;">
+            <div id="matrix-gate-notice" class="matrix-gate-notice">
               <span>🔒 Vui lòng nhập Mã Số Sinh Viên (MSSV) của bạn ở trên để bắt đầu chọn ca rảnh.</span>
             </div>
 
