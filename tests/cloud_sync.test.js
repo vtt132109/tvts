@@ -3142,9 +3142,19 @@ console.log('\n▶ [GROUP 23] H24 — Nhánh Công Khai Không Lộ Vai Trò:');
   env.localStorage.setItem(K.ALL_MONTHS, JSON.stringify({
     '2026-10': { month: 10, year: 2026, monthSnapshot: { students: [oldMem, newMem] }, weeks: [] }
   }));
+  // Sự kiện ĐANG bật đăng ký, có chia hạn mức: nhờ vậy phép quét đệ quy 23.1
+  // dưới đây chạy qua cả nhánh `eventBoard` (chứ không chỉ qua lịch trực).
   env.localStorage.setItem(K.EVENTS, JSON.stringify([{
     id: 'evt_1', title: 'Tư vấn tại trường', date: '2026-11-10',
-    workUnits: 1, assignedStudentIds: ['99000001', '99000002']
+    timeOfDay: 'morning', location: 'Thủ Đức',
+    workUnits: 1, assignedStudentIds: ['99000001', '99000002'],
+    registeredMssvs: ['99000003'],
+    registration: {
+      enabled: true, open: true, mode: 'split', capacity: 2,
+      oldSeats: 1, newSeats: 1, deadline: 1796000000000,
+      description: 'Mang theo áo Ban', startTime: '07:30', endTime: '11:30',
+      poolOf: { old: 'q', new: 'p' }
+    }
   }]));
   env.localStorage.setItem(K.SWAP_REQUESTS, JSON.stringify([{
     id: 'swap_1', studentId: '99000001', studentRole: 'old',
@@ -3233,6 +3243,16 @@ console.log('\n▶ [GROUP 23] H24 — Nhánh Công Khai Không Lộ Vai Trò:');
   // trên Cloud). Thay thế là `eventBoard` — whitelist, không có người tham gia.
   assert(payload.events === null,
     '23.12: Nhánh events công khai được gửi null để xoá bản cũ còn mang MSSV tham gia');
+  // Chốt rằng phép quét 23.1 ở trên THẬT SỰ có đi qua eventBoard: nếu bảng này
+  // rỗng thì cả nhóm 23 không còn canh nhánh sự kiện nữa mà vẫn xanh.
+  assert(payload.eventBoard && payload.eventBoard.evt_1
+    && Object.keys(payload.eventBoard.evt_1.seats || {}).length === 2,
+  '23.12b: Phép quét đệ quy của nhóm 23 có chạy qua nhánh eventBoard');
+  assert(!('assignedStudentIds' in payload.eventBoard.evt_1)
+    && !('registeredMssvs' in payload.eventBoard.evt_1)
+    && !('poolOf' in payload.eventBoard.evt_1)
+    && !('oldSeats' in payload.eventBoard.evt_1),
+  '23.12c: eventBoard không mang danh sách người tham gia lẫn hạn mức từng nhóm');
   assert(payload.mssvIndex && payload.mssvIndex['99000001'] === true
     && Object.keys(payload.mssvIndex).length === 3,
   '23.13: mssvIndex (Rules dùng để chặn chiếm MSSV lạ) không bị ảnh hưởng');
