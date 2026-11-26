@@ -3,43 +3,43 @@
   "inlineStyleAttributes": {
     "_regex": "/style=\"/g",
     "max": {
-      "admin.html": 406,
+      "admin.html": 300,
       "index.html": 13,
-      "js/admin.js": 272,
+      "js/admin.js": 199,
       "js/student.js": 1
     },
-    "_log": "S5: index.html 45 -> 35 và js/student.js 36 -> 10. Bỏ style inline trình bày ở mục chờ lịch, tra cứu, lịch trực chung, bộ chọn tháng và toàn bộ template thẻ tra cứu cá nhân (nhóm B và C của §3.8). S6: index.html 35 -> 15 và js/student.js 10 -> 1 (hộp thoại đổi ca, lịch sử đổi ca, chân trang). Các style inline NHÓM A (hành vi, JS đọc/ghi display) được giữ nguyên: #student-schedule-pending-notice, #lookup-result, #lookup-shifts-prev, #modal-student-swap, #swap-sender-role-badge, #swap-my-history-section và các khối khác của index.html."
+    "_log": "S5: index.html 45 -> 35 và js/student.js 36 -> 10. Bỏ style inline trình bày ở mục chờ lịch, tra cứu, lịch trực chung, bộ chọn tháng và toàn bộ template thẻ tra cứu cá nhân (nhóm B và C của §3.8). S6: index.html 35 -> 15 và js/student.js 10 -> 1 (hộp thoại đổi ca, lịch sử đổi ca, chân trang). Các style inline NHÓM A (hành vi, JS đọc/ghi display) được giữ nguyên: #student-schedule-pending-notice, #lookup-result, #lookup-shifts-prev, #modal-student-swap, #swap-sender-role-badge, #swap-my-history-section và các khối khác của index.html. A2–A8: admin.html 406 -> 300 và js/admin.js 272 -> 199 (gỡ khối <style> nội trang, style trình bày ở app bar, hero, KPI, lưới tháng, bảng CTV và tab Sự Kiện)."
   },
   "cssImportant": {
     "_file": "css/style.css",
     "_regex": "/!important/g",
     "_scope": "CHỈ đếm ngoài các khối @media print cấp cao nhất, và CHỈ trên phần CSS đã bỏ comment. §3.1 và §3.6 cho phép khối in dùng !important (nó phải thắng cả quy tắc gốc lẫn bản vá chế độ tối), nên nếu gộp chung thì mỗi lần vá bản in lại phải nới ratchet — đúng kiểu tụt lùi mà ratchet sinh ra để chặn. Bỏ comment vì một dòng chú thích viết \"KHÔNG dùng !important\" không phải là một khai báo.",
-    "max": 143,
+    "max": 136,
     "_insidePrintAtBaseline": 64,
-    "_log": "2.7h: 181 -> 180 khi xoá quy tắc hiệu ứng bentoModalIn (có dấu quan trọng) đặt trên .modal-box/.modal-content. Quy tắc đó chặn công thức modal M3 dùng dialogIn/sheetUp, mà §3.1 không cho thêm dấu quan trọng mới.",
+    "_log": "2.7h: 181 -> 180 khi xoá quy tắc hiệu ứng bentoModalIn (có dấu quan trọng) đặt trên .modal-box/.modal-content. Quy tắc đó chặn công thức modal M3 dùng dialogIn/sheetUp, mà §3.1 không cho thêm dấu quan trọng mới. Gộp GĐ3+GĐ3b+GĐ4: 180 -> 136 (đo thật).",
     "_totalIncludingCommentsAtBaseline": 307
   },
   "darkThemePatches": {
     "_file": "css/style.css",
     "_regex": "/\\[data-theme=\"dark\"\\]\\s+[^{\\s]/g",
     "_scope": "CHỈ đếm ngoài các khối @media print, và chỉ trên phần CSS đã bỏ comment. Selector [data-theme=\"dark\"] trong khối in không phải bản vá chế độ tối — nó là thứ GỠ chế độ tối khỏi tờ giấy (bước 1.2).",
-    "max": 44,
+    "max": 42,
     "_insidePrintAfterStep12": 27,
-    "_log": "S5: 64 -> 50. Xoá 4 nhóm quy tắc CHỈ dùng ở cổng sinh viên, viết lại bằng token trong khối GĐ3b: lịch sử ca trực \"#12\" (9 bản vá), bộ chọn tháng (2), pill trạng thái đổi ca (3). Gộp GĐ3+GĐ3b: đo lại còn 44 (hai nhánh xoá hai nhóm bản vá khác nhau)."
+    "_log": "S5: 64 -> 50. Xoá 4 nhóm quy tắc CHỈ dùng ở cổng sinh viên, viết lại bằng token trong khối GĐ3b: lịch sử ca trực \"#12\" (9 bản vá), bộ chọn tháng (2), pill trạng thái đổi ca (3). Gộp GĐ3+GĐ3b: đo lại còn 44 (hai nhánh xoá hai nhóm bản vá khác nhau). Gộp thêm GĐ4 A1–A8: đo lại còn 42."
   },
   "rawHexOutsideTokens": {
     "_file": "css/style.css",
     "_regex": "/#[0-9a-fA-F]{3,8}\\b/g",
     "_scope": "Mọi dòng NGOÀI hai khối token cấp cao nhất :root { ... } và [data-theme=\"dark\"] { ... }, ngoài các khối @media print (màu bản in là màu GIẤY và MỰC, cố ý không đi qua token theme — xem §3.6), và chỉ trên phần CSS đã bỏ comment.",
-    "max": 275,
-    "_log": "S5: 356 -> 300. Bốn nhóm quy tắc sinh viên bị xoá đều viết hex cứng: lịch sử ca trực (14), bộ chọn tháng (7), pill đổi ca (18), đầu thẻ tra cứu cá nhân (gradient chàm + chữ trắng, 17). Gộp GĐ3+GĐ3b: đo lại còn 275.",
+    "max": 243,
+    "_log": "S5: 356 -> 300. Bốn nhóm quy tắc sinh viên bị xoá đều viết hex cứng: lịch sử ca trực (14), bộ chọn tháng (7), pill đổi ca (18), đầu thẻ tra cứu cá nhân (gradient chàm + chữ trắng, 17). Gộp GĐ3+GĐ3b: đo lại còn 275. Gộp thêm GĐ4 A1–A8: đo lại còn 243.",
     "_insidePrintAtBaseline": 15,
     "_totalIncludingPrintAtBaseline": 575
   },
   "jsModalsMissingA11y": {
     "_scope": "Mỗi chỗ gán className chứa modal-overlay / modal-backdrop trong js/*.js mà trong 20 dòng kế tiếp KHÔNG có đủ bộ H4: setAttribute('role','dialog'), setAttribute('aria-modal','true'), setAttribute('tabindex','-1'), setAttribute('aria-labelledby'...).",
     "_expect": "Về 0 sau bước A11.",
-    "max": 3
+    "max": 1
   },
   "fontUrl": "https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap",
   "cacheToken": {

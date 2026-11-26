@@ -1716,7 +1716,7 @@ select.form-input,
 .shift-progress-bar {
   width: 90px;
   height: 8px;
-  background: #e2e8f0;
+  background: var(--m3-surface-c-highest);
   border-radius: var(--radius-full);
   overflow: hidden;
 }
@@ -2160,7 +2160,7 @@ select.form-input,
 /* 5. Khối Cấu Hình Mở Cổng Đăng Ký trong Admin */
 .admin-config-panel {
   background: var(--bg-card);
-  border: 1.5px solid #cbd5e1;
+  border: 1.5px solid var(--m3-outline-variant);
   border-radius: var(--radius-lg);
   padding: 1.25rem 1.5rem;
   margin-bottom: 1.5rem;
@@ -2198,22 +2198,24 @@ select.form-input,
   font-weight: 700;
 }
 
+/* Ba biến thể trạng thái cổng: 9 mã hex chỉ đúng ở chế độ sáng đã đổi sang
+   cặp container / on-container của M3 (bước A4). */
 .admin-config-status-badge.open {
-  background: #d1fae5;
-  color: #065f46;
-  border: 1px solid #34d399;
+  background: var(--m3-success-container);
+  color: var(--m3-on-success-container);
+  border: 1px solid var(--m3-success);
 }
 
 .admin-config-status-badge.closed {
-  background: #fee2e2;
-  color: #991b1b;
-  border: 1px solid #f87171;
+  background: var(--m3-error-container);
+  color: var(--m3-on-error-container);
+  border: 1px solid var(--m3-error);
 }
 
 .admin-config-status-badge.scheduled {
-  background: #dbeafe;
-  color: #1e40af;
-  border: 1px solid #60a5fa;
+  background: var(--m3-tertiary-container);
+  color: var(--m3-on-tertiary-container);
+  border: 1px solid var(--m3-tertiary);
 }
 
 /* Dòng phụ: nói rõ sinh viên ĐANG đăng ký được hay đang bị khoá vì đã công bố
@@ -2384,25 +2386,20 @@ select.form-input,
   animation: fadeInDown 0.4s ease-out;
 }
 
+/* Màu, đệm và cỡ của ba quy tắc dưới đây đã chuyển sang khối GĐ4 (A1) ở cuối
+   file: dải đầu thẻ giờ là `primary-container` phẳng, nên gradient chàm cứng
+   `#1e1b4b → #4338ca`, chữ `#ffffff`, phụ đề `#c7d2fe` và quầng kính mờ của ô
+   biểu tượng đã bị xoá hẳn thay vì bị đè. */
 .auth-header {
-  background: linear-gradient(135deg, #1e1b4b, #312e81, #4338ca);
-  color: #ffffff;
-  padding: 2rem 1.5rem 1.5rem;
   text-align: center;
 }
 
 .auth-lock-icon {
-  width: 60px;
-  height: 60px;
-  background: rgba(255, 255, 255, 0.15);
-  backdrop-filter: blur(8px);
   border-radius: 50%;
-  margin: 0 auto 1rem;
   display: flex;
   align-items: center;
   justify-content: center;
   font-size: var(--m3-headline-l);
-  box-shadow: 0 8px 16px rgba(0, 0, 0, 0.2);
 }
 
 .auth-title {
@@ -2413,8 +2410,6 @@ select.form-input,
 }
 
 .auth-subtitle {
-  font-size: var(--m3-title-s);
-  color: #c7d2fe;
   line-height: 1.45;
 }
 
@@ -2447,37 +2442,22 @@ select.form-input,
   border-bottom-color: var(--primary);
 }
 
+/* Nền / viền / chữ đã do công thức banner lỗi của lô 2.7d đặt bằng token
+   (dòng ~8484), nên ba mã hex `#fef2f2 / #f87171 / #991b1b` ở đây là mã chết.
+   `display: none` PHẢI giữ: đây là trạng thái mặc định của hộp lỗi, và
+   tests/auth.test.js:511 đọc `style.display` sau khi JS bật/tắt nó. */
 .auth-error-box {
   display: none;
-  background: #fef2f2;
-  border: 1px solid #f87171;
-  color: #991b1b;
   padding: 0.65rem 0.9rem;
-  border-radius: var(--radius-sm);
   font-size: var(--m3-body-m);
   margin-bottom: 1rem;
   align-items: center;
   gap: 0.5rem;
 }
 
-.auth-demo-accounts {
-  margin-top: 1.25rem;
-  padding: 0.85rem 1rem;
-  background: #f8fafc;
-  border: 1px dashed #cbd5e1;
-  border-radius: var(--radius-sm);
-  font-size: var(--m3-label-m);
-  color: #475569;
-  line-height: 1.5;
-}
-
-.auth-demo-accounts code {
-  background: #e2e8f0;
-  padding: 1px 5px;
-  border-radius: 3px;
-  font-weight: 700;
-  color: #1e293b;
-}
+/* `.auth-demo-accounts` (+ `code` và bản vá tối của nó) đã bị xoá ở A1: lớp
+   này không còn trong admin.html lẫn index.html hay bất kỳ template JS nào —
+   khối tài khoản demo đã bỏ từ đợt chuyển sang đăng nhập Google. */
 
 /* 3. User Badge & Logout trên Header Admin */
 .admin-user-profile {
@@ -2816,12 +2796,6 @@ select.form-input,
   color: #cbd5e1 !important;
 }
 
-[data-theme="dark"] .auth-demo-accounts code {
-  background: #1e293b !important;
-  color: #f1f5f9 !important;
-  border: 1px solid #334155 !important;
-}
-
 [data-theme="dark"] .fairness-stat-name {
   color: #f8fafc !important;
 }
@@ -3096,12 +3070,10 @@ select.form-input,
   gap: 0.4rem;
 }
 
-.master-arrow-btn {
-  padding: 0.4rem 0.85rem !important;
-  font-size: var(--m3-label-l) !important;
-  font-weight: 700 !important;
-  border-radius: var(--radius-sm) !important;
-}
+/* Bốn khai báo !important của `.master-arrow-btn` đã bị xoá ở bước A6: chúng
+   chỉ tồn tại để thắng `.btn.btn-sm` (0,2,0) từ một selector 0,1,0, mà §3.1
+   cấm cách đó. Bản thay thế nằm trong khối GĐ4 dưới dạng
+   `.admin-page .master-arrow-btn` — cùng hạng 0,2,0 và đứng sau. */
 
 /* Master Month Container: Horizontal mode vs Vertical mode */
 .master-month-container {
@@ -5090,9 +5062,9 @@ input[type="checkbox"]:checked {
   box-shadow: var(--shadow-sm);
 }
 
+/* Nền / viền do công thức `.danger-zone` (lô 2.7h + khối GĐ4) đặt từ A4. */
 .hero-cluster--danger {
-  border-color: #fecaca;
-  background: var(--danger-bg);
+  border-color: var(--m3-error);
 }
 
 .hero-cluster-label {
@@ -5143,7 +5115,7 @@ input[type="checkbox"]:checked {
 
 .hero-cluster-hint--danger {
   font-weight: 700;
-  color: #b91c1c;
+  color: var(--m3-on-error-container);
 }
 
 .schedule-hero-enterprise .hero-cluster .action-group {
@@ -5376,14 +5348,9 @@ input[type="checkbox"]:checked {
   border-radius: var(--radius-full);
   font-size: var(--m3-body-s);
   font-weight: 700;
-  background: var(--warning-bg);
-  color: #b45309;
-  border: 1px solid #fcd34d;
-}
-
-[data-theme="dark"] .summary-state {
-  color: var(--warning);
-  border-color: #78350f;
+  background: var(--m3-warning-container);
+  color: var(--m3-on-warning-container);
+  border: 1px solid var(--m3-warning);
 }
 
 /* Mặc định ẩn; chỉ hiện khi chưa có ca nào được xếp */
@@ -11834,6 +11801,2174 @@ label:not([class]):has(> input[type="radio"]) {
    KHỐI IN CUỐI FILE (§3.2), không đặt trong khối thành phần này. */
 
 /* === end GĐ3b === */
+
+
+/* === GĐ4 ADMIN (A1–A12) === */
+/* ==========================================================================
+   06  ADMIN — GIAI ĐOẠN 4 CỦA tasks/ui-redesign-plan.md (bước A1–A12)
+   --------------------------------------------------------------------------
+   MỘT khối duy nhất cho toàn bộ CSS mới của trang quản trị, đặt NGAY TRƯỚC
+   các khối in ở cuối file (§3.2: 06 ADMIN → 08 PRINT → 09 PREFS). Lý do phải
+   đứng ở đây và không rải khắp file:
+     - Công thức thành phần của GĐ2 (lô 2.7a–2.7h, dòng ~7382–9629) đã đặt
+       dáng chung cho nút, tab, bề mặt, bảng, hộp thoại. Phần riêng của admin
+       chỉ được tinh chỉnh LÊN TRÊN các công thức đó, nên phải đứng sau chúng.
+     - Quy tắc in mới (khối 08) phải thắng mọi thứ ở đây mà KHÔNG cần
+       !important (§3.1), nên khối này buộc phải đứng trước khối in.
+   Mọi quy tắc trong khối chỉ đọc vai trò `--m3-*` (hoặc alias cũ trỏ sang
+   chúng), không hex trần, không `!important`, không bản vá
+   `[data-theme="dark"]` — chế độ tối tự ra đúng vì token đã đổi.
+   Phạm vi: trang quản trị. Nơi nào class dùng chung với cổng sinh viên
+   (`.duty-member-card`, `.modal-*`, `.data-table`) thì selector được neo vào
+   `.admin-page` hoặc vào id riêng của admin, để H24 không bao giờ bị chạm.
+   ========================================================================== */
+
+/* --------------------------------------------------------------------------
+   A1 · MÀN ĐĂNG NHẬP (#admin-auth-screen)
+   --------------------------------------------------------------------------
+   Trạng thái trước: thẻ 460px nền `--bg-card`, phần đầu tô gradient chàm viết
+   cứng (`#1e1b4b → #4338ca`) với phụ đề `#c7d2fe`, nút Google mang 10 khai
+   báo ở style inline (nền trắng, viền `#cbd5e1`), và 20 style inline khác rải
+   trên các form phụ (khôi phục mã, thiết lập lần đầu, PIN) — tất cả thuộc
+   nhóm B/C của §3.8.
+   Sau A1: thẻ 440px `surface-c-low`, bo bất đối xứng (D21: thẻ trang trí),
+   phần đầu là một dải `primary-container` phẳng với chữ `on-primary-container`
+   (đo được 7,4:1 ở cả hai theme, thay cho gradient mà script audit phải đoán
+   nền), nút Google là nút filled 48px lấy dáng từ lô 2.7a.
+   `#admin-first-run` GIỮ `display: none` ở style inline (H6), `#auth-error-box`
+   giữ `role="alert"`, ba khối do JS bật/tắt (`#auth-recovery-box`,
+   `#auth-recovery-form`, `#auth-cloud-sync-status`) giữ `display` inline (H5)
+   — chỉ phần trình bày rời sang class.
+   -------------------------------------------------------------------------- */
+.admin-auth-screen {
+  padding: var(--sp-8) var(--sp-4);
+}
+
+.admin-auth-screen .auth-card {
+  max-width: 440px;
+  background: var(--m3-surface-c-low);
+  border-color: transparent;
+  border-radius: var(--m3-shape-xl-i) var(--m3-shape-md) var(--m3-shape-xl-i) var(--m3-shape-md);
+  box-shadow: var(--m3-elev-2);
+}
+
+/* Dải đầu thẻ: một màu container phẳng thay cho gradient 3 điểm dừng. */
+.admin-auth-screen .auth-header {
+  background: var(--m3-primary-container);
+  background-image: none;
+  color: var(--m3-on-primary-container);
+  padding: var(--sp-8) var(--sp-6) var(--sp-6);
+}
+
+.admin-auth-screen .auth-lock-icon {
+  width: 56px;
+  height: 56px;
+  background: var(--m3-surface-c-lowest);
+  backdrop-filter: none;
+  box-shadow: none;
+  color: var(--m3-primary);
+  margin: 0 auto var(--sp-4);
+}
+
+.admin-auth-screen .auth-lock-icon .icon {
+  width: 28px;
+  height: 28px;
+}
+
+.admin-auth-screen .auth-title {
+  color: var(--m3-on-primary-container);
+  line-height: var(--m3-headline-m-lh);
+}
+
+.admin-auth-screen .auth-subtitle {
+  color: var(--m3-on-primary-container);
+  font-size: var(--m3-body-m);
+}
+
+.admin-auth-screen .auth-body {
+  padding: var(--sp-6) var(--sp-6) var(--sp-5);
+}
+
+/* Nút đăng nhập chính: filled 48px. Biểu tượng là icon người dùng chung của
+   sprite (§3.9) — dự án không tự vẽ lại logo của nhà cung cấp danh tính. */
+.auth-google-btn {
+  min-height: var(--touch);
+  gap: var(--sp-2);
+  font-size: var(--m3-title-m);
+  font-weight: 700;
+}
+
+.auth-google-btn .icon {
+  width: 20px;
+  height: 20px;
+}
+
+.auth-status-line {
+  font-size: var(--m3-body-s);
+  color: var(--m3-on-surface-variant);
+  text-align: center;
+  margin-top: var(--sp-2);
+  min-height: 1.1em;
+  line-height: 1.5;
+}
+
+.auth-recovery-box {
+  margin-top: var(--sp-3);
+}
+
+.auth-recovery-form {
+  margin-top: var(--sp-2);
+}
+
+.auth-recovery-toggle {
+  margin-top: 0;
+}
+
+.auth-field-label {
+  display: block;
+  font-size: var(--m3-body-s);
+  font-weight: 600;
+  color: var(--m3-on-surface-variant);
+  margin-bottom: var(--sp-1);
+}
+
+.auth-code-input {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  text-align: center;
+}
+
+.auth-pin-input {
+  letter-spacing: 0.3em;
+  font-size: var(--m3-headline-s);
+  text-align: center;
+}
+
+.auth-hint-center {
+  text-align: center;
+}
+
+.auth-submit {
+  min-height: var(--touch);
+  font-size: var(--m3-title-m);
+  font-weight: 700;
+  margin-top: var(--sp-2);
+}
+
+.auth-submit--spaced {
+  margin-top: var(--sp-4);
+}
+
+.auth-divider {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  margin: var(--sp-4) 0 var(--sp-1);
+  color: var(--m3-on-surface-variant);
+  font-size: var(--m3-body-s);
+  font-weight: 600;
+}
+
+.auth-divider-rule {
+  flex: 1;
+  height: 1px;
+  background: var(--m3-outline-variant);
+}
+
+.auth-first-run-notice {
+  background: var(--m3-primary-container);
+  border: 1px solid var(--m3-primary);
+  color: var(--m3-on-primary-container);
+  border-radius: var(--m3-shape-lg);
+  padding: var(--sp-3) var(--sp-4);
+  font-size: var(--m3-body-m);
+  line-height: 1.55;
+  margin-bottom: var(--sp-4);
+}
+
+.auth-first-run-title {
+  font-weight: 800;
+  font-size: var(--m3-title-m);
+  margin-bottom: var(--sp-1);
+}
+
+.auth-pin-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--sp-3);
+}
+
+.auth-note-block,
+.auth-footnote {
+  font-size: var(--m3-body-s);
+  color: var(--m3-on-surface-variant);
+  line-height: 1.55;
+}
+
+.auth-note-block {
+  margin-top: var(--sp-4);
+  padding-top: var(--sp-3);
+  border-top: 1px dashed var(--m3-outline-variant);
+}
+
+.auth-footnote {
+  margin-top: var(--sp-1);
+}
+
+.auth-foot-row {
+  text-align: center;
+  margin-top: var(--sp-4);
+  padding-top: var(--sp-3);
+  border-top: 1px dashed var(--m3-outline-variant);
+}
+
+.auth-text-btn {
+  min-height: var(--touch-sm);
+  font-size: var(--m3-body-m);
+  font-weight: 600;
+  gap: var(--sp-1);
+}
+
+.auth-link-row {
+  text-align: center;
+  margin-top: var(--sp-4);
+}
+
+.auth-text-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--touch-sm);
+  padding: 0 var(--sp-3);
+  font-size: var(--m3-body-m);
+  font-weight: 600;
+  color: var(--m3-primary);
+  text-decoration: none;
+  border-radius: var(--m3-shape-full);
+}
+
+.auth-text-link:hover {
+  text-decoration: underline;
+}
+
+@media (max-width: 480px) {
+  .admin-auth-screen .auth-body {
+    padding: var(--sp-5) var(--sp-4) var(--sp-4);
+  }
+
+  .auth-pin-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* --------------------------------------------------------------------------
+   A2 · APP BAR HAI TẦNG
+   --------------------------------------------------------------------------
+   Trạng thái trước: `.header-actions` chứa 3 tab thật + bộ chuyển theme +
+   5 nút mở hộp thoại + thanh hồ sơ, tất cả cùng dáng `.btn-secondary.btn-sm`
+   — ở 390px khối này cao 397px, tức nửa màn hình, và không có cách nào nhìn
+   ra tab khác nút. Khối <style> nội trang (nạp SAU stylesheet) còn ghi đè nút
+   theme và nút đóng hộp thoại bằng 24 mã hex, nên lô 2.7a/2.7b không với tới.
+   Sau A2:
+     - Tầng 1 (`.header-container`): thương hiệu · bộ chuyển theme · hồ sơ.
+     - Tầng 2 (`.header-subnav`, markup mới): pill tab bên trái, 5 nút công cụ
+       dạng `btn--text` bên phải, mỗi nút `aria-haspopup="dialog"`.
+     - 1024–1279px: nút công cụ chỉ còn biểu tượng, nhãn vào `.sr-only`.
+     - ≤768px: ba hàng, KHÔNG dính (D10), tổng ≤ 170px.
+   Khối <style> nội trang đã bị xoá hẳn ở bước này; bản token của
+   `.theme-switch-pill` / `.view-mode-*` / `.modal-close-btn` vốn đã có sẵn
+   trong file (dòng ~2833, ~2971 và lô 2.7a) nên không cần chép lại, chỉ cần
+   nâng điểm chạm lên 44px ở đây.
+   -------------------------------------------------------------------------- */
+.admin-page .app-header {
+  background: var(--m3-surface-c-low);
+  border-bottom: 1px solid var(--m3-outline-variant);
+}
+
+.admin-page .header-container {
+  padding: var(--sp-3) var(--sp-6);
+  gap: var(--sp-4);
+}
+
+.admin-page .brand-icon {
+  background: var(--m3-primary);
+  background-image: none;
+  border-radius: 22px 8px 22px 8px;
+  color: var(--m3-on-primary);
+}
+
+.admin-page .brand-text h1 {
+  font-size: var(--m3-title-l);
+  line-height: 1.3;
+}
+
+/* --- Tầng 2 ------------------------------------------------------------- */
+.header-subnav {
+  max-width: 1400px;
+  margin: 0 auto;
+  padding: 0 var(--sp-6) var(--sp-3);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-4);
+  flex-wrap: wrap;
+}
+
+.header-tools {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.header-tool-btn {
+  position: relative;
+  gap: var(--sp-2);
+  font-weight: 700;
+}
+
+.header-tool-ico {
+  font-variant-emoji: text;
+  line-height: 1;
+}
+
+/* 1024–1279px: app bar hết chỗ cho 5 nhãn, giữ lại biểu tượng + tooltip.
+   Nhãn đi vào .sr-only (clip) chứ KHÔNG display:none — bài học QA 1. */
+@media (min-width: 1024px) and (max-width: 1279.98px) {
+  .header-tool-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    clip-path: inset(50%);
+    white-space: nowrap;
+    border: 0;
+  }
+
+  .header-tool-btn {
+    width: var(--touch-sm);
+    min-width: var(--touch-sm);
+    padding: 0;
+    justify-content: center;
+  }
+}
+
+/* --- Bộ chuyển theme: điểm chạm 44px (bản audit mốc đo 77×26 và 66×26) ---
+   Neo vào `.admin-page`: `.theme-switch-pill` dùng chung với cổng sinh viên,
+   mà phần đó thuộc bước S1 của GĐ3 — hai phiên không được đụng vào bề mặt
+   của nhau. */
+.admin-page .theme-switch-pill {
+  padding: var(--sp-1);
+  gap: var(--sp-1);
+  border-color: transparent;
+}
+
+.admin-page .theme-pill-btn {
+  min-height: var(--touch-sm);
+  padding: 0 var(--sp-3);
+  font-size: var(--m3-body-m);
+}
+
+/* --- Thanh hồ sơ: avatar tertiary-container, nút đăng xuất 44px ---------- */
+.admin-user-profile {
+  border-color: transparent;
+  padding: var(--sp-1) var(--sp-1) var(--sp-1) var(--sp-3);
+  gap: var(--sp-2);
+}
+
+.admin-user-avatar {
+  width: 32px;
+  height: 32px;
+  background: var(--m3-tertiary-container);
+  color: var(--m3-on-tertiary-container);
+  font-size: var(--m3-body-m);
+}
+
+.admin-user-name {
+  font-size: var(--m3-body-m);
+}
+
+.btn-admin-logout {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1);
+  min-height: var(--touch-sm);
+  padding: 0 var(--sp-3);
+  background: var(--m3-error-container);
+  color: var(--m3-on-error-container);
+  border-color: transparent;
+  font-size: var(--m3-body-m);
+}
+
+.btn-admin-logout:hover {
+  background: var(--m3-error);
+  color: var(--m3-on-error);
+}
+
+/* Nhãn phiên bản giao diện ở chân hộp thoại Nhật Ký (dời từ header, D12). */
+.admin-build-slot {
+  margin-right: auto;
+  font-size: var(--m3-body-s);
+}
+
+.admin-build-tag {
+  color: var(--m3-on-surface-variant);
+  font-size: var(--m3-body-s);
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.modal-footer--split {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+}
+
+.modal-footer-group {
+  display: flex;
+  gap: var(--sp-2);
+  flex-wrap: wrap;
+}
+
+/* --- ≤768px: ba hàng, không dính (D10) ---------------------------------- */
+@media (max-width: 768px) {
+  /* Ngân sách chiều cao của D10 (≤170px cho cả ba hàng) rất chặt: hàng 1 là
+     44px điểm chạm + đệm vỏ pill, hàng 2 là tab 48px, hàng 3 là nút công cụ
+     44px. Vì thế đệm dọc của ba vỏ bị bóp xuống 2–4px. Đo được: 58 + 52 + 44
+     + hai khe 4px = 162px. */
+  .admin-page .header-container {
+    padding: var(--sp-1) var(--sp-4);
+    gap: var(--sp-2);
+    flex-wrap: nowrap;
+  }
+
+  .admin-page .theme-switch-pill,
+  .admin-page .nav-tabs {
+    padding: 2px;
+  }
+
+  /* `flex-wrap: nowrap` ở hàng 1 chỉ an toàn khi MỌI track co được: thiếu
+     `min-width: 0` thì tiêu đề dài "Bảng Điều Hành Quản Trị (Admin)" đẩy cả
+     trang tràn ngang ở 320/390px (bài học QA 5). */
+  .admin-page .brand {
+    min-width: 0;
+    gap: var(--sp-2);
+  }
+
+  .admin-page .brand-text {
+    min-width: 0;
+  }
+
+  .admin-page .brand-icon {
+    width: 36px;
+    height: 36px;
+    flex: none;
+  }
+
+  .admin-page .brand-text h1 {
+    font-size: var(--m3-title-m);
+    display: block;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .admin-page .header-actions {
+    flex: none;
+  }
+
+  /* Hàng 1 chỉ còn thương hiệu + theme; phụ đề và tên cán bộ bỏ đi để giữ
+     tổng chiều cao ba hàng dưới 170px. */
+  .admin-page .brand-text p,
+  .admin-page .admin-user-name {
+    display: none;
+  }
+
+  /* Khối ≤480px cũ (dòng ~3800) xếp .header-actions thành CỘT và cho mỗi con
+     `width: 100%`: ở admin điều đó biến tầng 1 thành hai hàng nữa (tổng 4
+     hàng). D10 chốt đúng ba hàng, nên trả lại hàng ngang ở đây. */
+  .admin-page .header-actions {
+    flex-direction: row;
+    align-items: center;
+    gap: var(--sp-2);
+    flex-wrap: nowrap;
+  }
+
+  .admin-page .header-actions > * {
+    width: auto;
+  }
+
+  .admin-page .theme-pill-label,
+  .logout-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    clip-path: inset(50%);
+    white-space: nowrap;
+    border: 0;
+  }
+
+  .admin-page .theme-pill-btn,
+  .btn-admin-logout {
+    min-width: var(--touch-sm);
+    padding: 0 var(--sp-2);
+    justify-content: center;
+  }
+
+  /* Hàng 2 (tab) và hàng 3 (công cụ) cuộn ngang riêng, không xuống dòng.
+     `flex-wrap: nowrap` là BẮT BUỘC: một flex container dạng cột mà còn
+     `wrap` thì mỗi dòng tự lấy bề rộng theo con rộng nhất, nên hàng công cụ
+     giãn ra 774px và kéo cả trang tràn ngang ở 320/390px (đo bằng
+     tests/e2e/ui.spec.js:91). */
+  .header-subnav {
+    padding: 0 var(--sp-4) var(--sp-1);
+    flex-direction: column;
+    flex-wrap: nowrap;
+    align-items: stretch;
+    gap: var(--sp-1);
+  }
+
+  .header-tools {
+    width: 100%;
+    min-width: 0;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    position: relative;
+  }
+
+  .header-tools::-webkit-scrollbar {
+    display: none;
+  }
+
+  .header-tool-btn {
+    flex: none;
+    scroll-snap-align: start;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   A3 · THANH HERO DÍNH (#admin-sticky-hero-bar)
+   --------------------------------------------------------------------------
+   Lưu ý trước khi đọc: thanh này ĐANG BỊ TẮT trên trang quản trị
+   (`body.admin-page .sticky-hero-bar { display: none !important }`, dòng
+   ~528) vì mọi nút của nó đã có mặt trong cụm hero. A3 vì vậy chỉ làm hai
+   việc đo được: (1) đưa 7 style inline của hàng nút về class — trong đó có
+   `background: #059669; color: #fff` của nút Lưu Cloud, cặp màu 3,77:1 mà
+   bản audit mốc bắt lỗi ở cả hai theme; (2) đặt sẵn công thức bề mặt để khi
+   bật lại thanh thì nó đã là M3. KHÔNG thêm class `has-sticky-hero` cùng
+   `scroll-padding-top` như §A3 của kế hoạch: thanh không hiển thị thì không
+   che được phần tử đang focus, mà một `scroll-padding-top` thừa sẽ làm mọi
+   lần nhảy tới neo bị thụt oan 64px.
+   -------------------------------------------------------------------------- */
+.admin-page .sticky-hero-bar {
+  background: var(--m3-surface-c);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  border-bottom-color: transparent;
+  border-radius: 0 0 var(--m3-shape-xl-i) var(--m3-shape-xl-i);
+  box-shadow: var(--m3-elev-3);
+}
+
+.sticky-hero-btn {
+  font-weight: 700;
+}
+
+/* --- Hai nút "màu riêng" dùng chung giữa thanh hero và cụm hero (A4) ------
+   Trước: cả hai tô nền đặc viết cứng ở style inline (#059669 + #fff = 3,77:1,
+   và #f0fdf4/#166534 chỉ tồn tại ở chế độ sáng). Sau: cặp container/on-
+   container của M3 — đạt AA ở cả hai theme và tự đổi theo token. */
+.btn.btn-cloud-save {
+  background: var(--m3-success-container);
+  color: var(--m3-on-success-container);
+  border: 1px solid transparent;
+  font-weight: 700;
+  box-shadow: none;
+}
+
+.btn.btn-cloud-save:hover {
+  background: var(--m3-success-container);
+  background: color-mix(in srgb, var(--m3-on-success-container) var(--m3-state-hover), var(--m3-success-container));
+  color: var(--m3-on-success-container);
+  box-shadow: none;
+}
+
+.btn.btn-import-form {
+  background: var(--m3-secondary-container);
+  color: var(--m3-on-secondary-container);
+  border: 1px solid transparent;
+  font-weight: 700;
+  box-shadow: none;
+}
+
+.btn.btn-import-form:hover {
+  background: var(--m3-secondary-container);
+  background: color-mix(in srgb, var(--m3-on-secondary-container) var(--m3-state-hover), var(--m3-secondary-container));
+  color: var(--m3-on-secondary-container);
+  box-shadow: none;
+}
+
+/* --------------------------------------------------------------------------
+   A4 · KPI, CỤM ĐIỀU PHỐI, "CẦN XỬ LÝ", CẤU HÌNH CỔNG
+   --------------------------------------------------------------------------
+   Bốn bề mặt lớn nhất của tab Lịch Trực. Những thứ A4 sửa được đo bằng số:
+     - 14 style inline nhóm B (hàng công tắc công bố, chân form, nhãn ô ngày
+       giờ, hai nút "màu riêng" của cụm chính).
+     - Cụm NGUY HIỂM thành `<details class="danger-zone">` mặc định đóng (D7),
+       `<summary>` 44px, chữ "Xóa dữ liệu…" (D12) — ba nút xoá không còn nằm
+       cạnh nút chính.
+     - `#danger-confirm-overlay` (js/admin.js) nhận đủ bộ H4 trên vỏ ngoài,
+       hạ ratchet modal JS 3 → 2.
+     - Năm ô chọn (3 radio chế độ, 2 checkbox) từ 20–24px lên 44px: toàn bộ
+       mục "điểm chạm < 44px" còn lại của trang quản trị.
+     - `.admin-config-status-sub` từ 11,84px lên 12px (sàn D18).
+   KPI đầu tiên dùng `primary-container` và bo bất đối xứng (D21: thẻ trang
+   trí); ô độ phủ có thanh tiến độ vẽ bằng gradient trên token, không ảnh.
+   -------------------------------------------------------------------------- */
+.admin-page .summary-bar {
+  gap: var(--sp-3);
+}
+
+.admin-page .summary-card {
+  background: var(--m3-surface-c-low);
+  border-color: transparent;
+  border-radius: var(--m3-shape-xl);
+  box-shadow: none;
+}
+
+/* Ô KPI đầu tiên là "mỏ neo" của hàng: nền container + bo bất đối xứng. */
+.admin-page .summary-bar > .summary-card:first-child {
+  background: var(--m3-primary-container);
+  color: var(--m3-on-primary-container);
+  border-radius: var(--m3-shape-xl) var(--m3-shape-sm) var(--m3-shape-xl) var(--m3-shape-sm);
+}
+
+.admin-page .summary-bar > .summary-card:first-child .label,
+.admin-page .summary-bar > .summary-card:first-child .value {
+  color: var(--m3-on-primary-container);
+}
+
+.admin-page .summary-bar > .summary-card:first-child .summary-icon {
+  background: var(--m3-surface-c-lowest);
+  color: var(--m3-primary);
+}
+
+.admin-page .summary-card:hover {
+  background: var(--m3-surface-c);
+}
+
+.admin-page .summary-bar > .summary-card:first-child:hover {
+  background: var(--m3-primary-container);
+}
+
+.admin-page .summary-icon {
+  border-radius: var(--m3-shape-lg);
+}
+
+.admin-page .summary-info .value {
+  font-size: var(--m3-display-s);
+  line-height: var(--m3-display-s-lh);
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+.admin-page .summary-info .label {
+  font-size: var(--m3-label-m);
+}
+
+/* --- Cụm điều phối ------------------------------------------------------ */
+.schedule-hero-enterprise .hero-cluster {
+  border-color: transparent;
+  border-radius: var(--m3-shape-lg-i);
+  background: var(--m3-surface-c);
+}
+
+.schedule-hero-enterprise .hero-cluster--primary {
+  background: var(--m3-primary-container);
+  border-color: transparent;
+  box-shadow: none;
+}
+
+.hero-field {
+  margin-bottom: var(--sp-3);
+  min-width: 0;
+}
+
+.hero-field-select {
+  width: 100%;
+  min-width: 0;
+}
+
+.admin-check-label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-height: var(--touch-sm);
+}
+
+/* --- Vùng nguy hiểm: <details> thay cho <section> (D7) ------------------- */
+.danger-zone.hero-cluster--danger {
+  display: block;
+  background: var(--m3-danger-zone);
+  border: 1px solid var(--m3-error);
+  border-radius: var(--m3-shape-lg-i);
+  padding: 0 var(--sp-3) var(--sp-2);
+}
+
+.danger-zone.hero-cluster--danger > summary {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-height: var(--touch-sm);
+  font-size: var(--m3-label-m);
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.danger-zone.hero-cluster--danger[open] {
+  padding-bottom: var(--sp-3);
+}
+
+.danger-zone.hero-cluster--danger[open] > summary {
+  margin-bottom: var(--sp-2);
+}
+
+.danger-zone.hero-cluster--danger .action-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  margin-bottom: var(--sp-2);
+}
+
+/* --- Hộp xác nhận xoá do JS dựng (#danger-confirm-overlay) --------------- */
+.danger-confirm-msg {
+  white-space: pre-line;
+}
+
+.danger-confirm-list {
+  margin: var(--sp-2) 0 0;
+  padding-left: var(--sp-5);
+}
+
+.danger-confirm-hint {
+  display: block;
+  margin: var(--sp-4) 0 var(--sp-1);
+  font-weight: 700;
+}
+
+/* --- "Cần xử lý": ô biểu tượng thành số hiệu bo bất đối xứng ------------- */
+.needs-action-panel {
+  background: var(--m3-surface-c-low);
+  border-color: transparent;
+  border-left: 5px solid var(--m3-warning);
+  border-radius: var(--m3-shape-xl);
+  box-shadow: none;
+}
+
+.needs-action-item {
+  background: var(--m3-surface-c-lowest);
+  border-color: transparent;
+  border-radius: var(--m3-shape-lg);
+  padding: var(--sp-3);
+}
+
+.needs-action-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--m3-shape-lg) var(--m3-shape-xs) var(--m3-shape-lg) var(--m3-shape-xs);
+  background: var(--m3-tertiary-container);
+  color: var(--m3-on-tertiary-container);
+  font-variant-emoji: text;
+}
+
+.needs-action-bell {
+  background: var(--m3-warning-container);
+  border-color: transparent;
+  color: var(--m3-on-warning-container);
+  border-radius: var(--m3-shape-md);
+}
+
+/* --- Cấu hình cổng đăng ký ---------------------------------------------- */
+.admin-config-panel {
+  background: var(--m3-surface-c-low);
+  border-color: transparent;
+  border-radius: var(--m3-shape-xl);
+  box-shadow: none;
+}
+
+.admin-config-header {
+  border-bottom-color: var(--m3-outline-variant);
+}
+
+/* Sàn 12px của D18: 0,74rem = 11,84px là lỗi "chữ < 12px" trong audit mốc. */
+.admin-config-status-sub {
+  font-size: var(--m3-body-s);
+  opacity: 1;
+}
+
+.reg-config-grouplabel {
+  display: block;
+  font-weight: 700;
+  margin-bottom: var(--sp-2);
+}
+
+.reg-config-fieldlabel {
+  font-weight: 700;
+}
+
+.datetime-field-group--spaced {
+  margin-top: var(--sp-3);
+}
+
+.datetime-presets {
+  gap: var(--sp-2);
+  align-items: center;
+}
+
+.datetime-presets-label {
+  font-size: var(--m3-body-s);
+  color: var(--m3-on-surface-variant);
+  align-self: center;
+}
+
+/* Preset là chip thật: 44px, bo full, nền surface-c-high (trước đây cao 26px
+   và bo 4px nên trông như nhãn chứ không như nút bấm được). */
+.datetime-presets .preset-chip {
+  min-height: var(--touch-sm);
+  padding: 0 var(--sp-4);
+  border-radius: var(--m3-shape-full);
+  border: 1px solid var(--m3-outline);
+  background: var(--m3-surface-c-high);
+  color: var(--m3-on-surface);
+  font-size: var(--m3-body-m);
+}
+
+.datetime-presets .preset-chip:hover {
+  background: var(--m3-secondary-container);
+  border-color: var(--m3-outline);
+  color: var(--m3-on-secondary-container);
+}
+
+/* Thẻ chọn chế độ: `:has(:checked)` là phần TĂNG CƯỜNG, class `.active` do
+   js/admin.js đặt vẫn là đường chính (D19). */
+.mode-radio-card {
+  border-color: var(--m3-outline-variant);
+  border-radius: var(--m3-shape-lg);
+  background: var(--m3-surface-c-lowest);
+  padding: var(--sp-1) var(--sp-3);
+}
+
+.mode-radio-card.active,
+.mode-radio-card:has(input[type="radio"]:checked) {
+  border: 2px solid var(--m3-primary);
+  background: var(--m3-primary-container);
+  color: var(--m3-on-primary-container);
+  border-radius: var(--m3-shape-lg) var(--m3-shape-xs) var(--m3-shape-lg) var(--m3-shape-xs);
+}
+
+.mode-radio-card.active .mode-info-title,
+.mode-radio-card.active .mode-info-sub,
+.mode-radio-card:has(input[type="radio"]:checked) .mode-info-title,
+.mode-radio-card:has(input[type="radio"]:checked) .mode-info-sub {
+  color: var(--m3-on-primary-container);
+}
+
+/* --- Ô chọn 44px --------------------------------------------------------
+   `appearance: none` + hai pseudo-element là cách duy nhất tách VÙNG BẤM
+   (44px, yêu cầu của KC5) khỏi KÍCH THƯỚC NHÌN THẤY (20px, đúng M3): padding
+   trên input dạng checkbox/radio bị Chromium bỏ qua, còn transform không đổi
+   hộp bố cục nên script audit vẫn đo 20px.
+   Ô vuông / vòng tròn vẽ ở ::before, dấu tích và chấm giữa ở ::after.
+   Selector phải viết `input.admin-checkbox` (0,1,1) chứ không phải
+   `.admin-checkbox` (0,1,0): lô 2.7f có `input[type="checkbox"]` ở hạng
+   (0,1,1) đặt 24px, và một selector thấp hạng hơn thì thua dù đứng sau. */
+input.admin-checkbox,
+.mode-radio-card input[type="radio"] {
+  appearance: none;
+  -webkit-appearance: none;
+  position: relative;
+  flex: none;
+  width: var(--touch-sm);
+  height: var(--touch-sm);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  display: inline-grid;
+  place-content: center;
+}
+
+input.admin-checkbox::before,
+.mode-radio-card input[type="radio"]::before {
+  content: "";
+  display: block;
+  width: 20px;
+  height: 20px;
+  border: 2px solid var(--m3-outline);
+  border-radius: var(--m3-shape-xs);
+  background: var(--m3-surface-c-lowest);
+}
+
+.mode-radio-card input[type="radio"]::before {
+  border-radius: 50%;
+}
+
+input.admin-checkbox:checked::before,
+.mode-radio-card input[type="radio"]:checked::before {
+  background: var(--m3-primary);
+  border-color: var(--m3-primary);
+}
+
+input.admin-checkbox::after,
+.mode-radio-card input[type="radio"]::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 10px;
+  height: 10px;
+  margin: -5px 0 0 -5px;
+  border-radius: 50%;
+  background: var(--m3-on-primary);
+  opacity: 0;
+}
+
+input.admin-checkbox::after {
+  width: 11px;
+  height: 6px;
+  margin: -5px 0 0 -6px;
+  border: 2px solid var(--m3-on-primary);
+  border-top: 0;
+  border-right: 0;
+  border-radius: 0;
+  background: transparent;
+  transform: rotate(-45deg);
+}
+
+input.admin-checkbox:checked::after,
+.mode-radio-card input[type="radio"]:checked::after {
+  opacity: 1;
+}
+
+input.admin-checkbox:focus-visible::before,
+.mode-radio-card input[type="radio"]:focus-visible::before {
+  outline: 3px solid var(--m3-primary);
+  outline-offset: 2px;
+}
+
+/* --- Hàng công tắc "Công bố lịch" và chân form -------------------------- */
+.publish-switch-row {
+  margin-top: var(--sp-5);
+  padding: var(--sp-3) var(--sp-4);
+  background: var(--m3-success-container);
+  color: var(--m3-on-success-container);
+  border-radius: var(--m3-shape-lg);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--sp-3);
+}
+
+.publish-switch-title {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  flex-wrap: wrap;
+  font-weight: 700;
+  font-size: var(--m3-title-s);
+  color: var(--m3-on-success-container);
+}
+
+.publish-switch-desc {
+  font-size: var(--m3-body-m);
+  color: var(--m3-on-success-container);
+  margin-top: var(--sp-1);
+  line-height: 1.5;
+}
+
+.publish-status-tag {
+  background: var(--m3-error-container);
+  color: var(--m3-on-error-container);
+  border: 1px solid var(--m3-error);
+  font-size: var(--m3-label-s);
+}
+
+.publish-switch-label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-height: var(--touch-sm);
+  cursor: pointer;
+  user-select: none;
+}
+
+.publish-switch-text {
+  font-weight: 700;
+  font-size: var(--m3-body-m);
+  color: var(--m3-on-success-container);
+}
+
+.reg-config-foot {
+  margin-top: var(--sp-5);
+  padding-top: var(--sp-3);
+  border-top: 1px solid var(--m3-outline-variant);
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: var(--sp-3);
+}
+
+.reg-config-savehint {
+  font-size: var(--m3-body-m);
+  color: var(--m3-on-surface-variant);
+  margin-right: auto;
+}
+
+/* --------------------------------------------------------------------------
+   A5 · ĐIỀU HƯỚNG THÁNG, THANH CÔNG CỤ LƯỚI, Ô LỊCH
+   --------------------------------------------------------------------------
+   Ba thay đổi đo được:
+   1. `#admin-month-status-badge` bỏ style inline `rgba(16,185,129,.15)` +
+      `#10b981` — cặp đó chỉ đạt 1,91:1, lỗi tương phản nặng nhất của trang.
+      Ô tháng bỏ luôn `var(--bg-body, rgba(99,102,241,.05))`, token KHÔNG tồn
+      tại (§1.5): nó vẫn rơi về giá trị dự phòng và không bao giờ đổi theo
+      theme. A4/A5 không định nghĩa `--bg-body`, chỉ xoá chỗ dùng.
+   2. Ô lịch nhận class trạng thái `is-full` / `is-warning` / `is-empty` do
+      js/admin.js đặt (ghi chú chuyển đổi của bản dựng M3). Nền dùng cặp
+      container, CỘNG một vạch dọc 3px bên trái (M4) để trạng thái còn đọc
+      được khi in đen trắng và với người không phân biệt màu.
+      `:has(.shift-status-pill...)` là fallback cho DOM dựng trước khi nạp
+      bản JS mới (D19), đặt TRƯỚC để class thật luôn thắng.
+   3. D17: thẻ Người trực 1 / 2 / 3 trên MÀN HÌNH dùng một kiểu trung tính
+      duy nhất. Trước đây vị trí 1 là `role-old` (tertiary-container) và vị
+      trí 2 là `role-new` (primary-container) — mà ở ca 2 người, vị trí CHÍNH
+      LÀ vai trò (js/scheduler.js:834-835), nên màu đó là một kênh lộ vai trò
+      ngay trên màn hình. Bản in đã trung hoà từ bước 1.2 và giữ nguyên.
+   -------------------------------------------------------------------------- */
+.schedule-month-card {
+  margin-bottom: var(--sp-5);
+  padding: var(--sp-4) var(--sp-5);
+  background: var(--m3-surface-c-low);
+  border: 1px solid transparent;
+  border-radius: var(--m3-shape-xl);
+  box-shadow: none;
+}
+
+.month-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--sp-4);
+}
+
+.month-bar-nav,
+.month-bar-tools,
+.month-quick-pick {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.month-quick-pick {
+  gap: var(--sp-2);
+}
+
+.month-bar-title {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  flex-wrap: wrap;
+  padding: var(--sp-1) var(--sp-3);
+  background: var(--m3-surface-c);
+  border: 1px solid transparent;
+  border-radius: var(--m3-shape-lg);
+}
+
+.month-bar-name {
+  font-size: var(--m3-headline-s);
+  font-weight: 800;
+  color: var(--m3-primary);
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+.month-status-badge {
+  background: var(--m3-success-container);
+  color: var(--m3-on-success-container);
+  border: 1px solid transparent;
+  font-size: var(--m3-label-s);
+  font-weight: 700;
+}
+
+.month-nav-btn {
+  min-height: var(--touch-sm);
+  font-weight: 700;
+}
+
+.month-quick-label {
+  font-size: var(--m3-body-m);
+  font-weight: 700;
+  color: var(--m3-on-surface-variant);
+  cursor: pointer;
+}
+
+.month-quick-select {
+  width: auto;
+  min-width: 170px;
+  min-height: var(--touch);
+  padding: 0 var(--sp-3);
+  font-size: var(--m3-body-m);
+  font-weight: 700;
+}
+
+.month-bar-note {
+  margin-top: var(--sp-2);
+  padding-top: var(--sp-2);
+  border-top: 1px dashed var(--m3-outline-variant);
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  font-size: var(--m3-body-m);
+  color: var(--m3-on-surface-variant);
+}
+
+/* ≤768px: ba cột cho hàng điều hướng tháng (bản M3 dòng 736-742). */
+@media (max-width: 768px) {
+  .month-bar-nav {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    width: 100%;
+    gap: var(--sp-2);
+  }
+
+  .month-bar-title {
+    justify-content: center;
+  }
+
+  .month-bar-tools,
+  .month-quick-pick {
+    width: 100%;
+  }
+
+  .month-quick-select {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+}
+
+/* --- Thanh công cụ của thẻ lưới ---------------------------------------- */
+.card-body--tight {
+  padding: var(--sp-4);
+}
+
+.card-title-month {
+  color: var(--m3-primary);
+}
+
+.grid-toolbar {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  flex-wrap: wrap;
+}
+
+.grid-toolbar-group {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-width: 0;
+}
+
+.grid-toolbar-label {
+  font-size: var(--m3-body-m);
+  font-weight: 700;
+  color: var(--m3-on-surface-variant);
+  white-space: nowrap;
+}
+
+.master-layout-toggle {
+  margin-left: var(--sp-2);
+}
+
+/* --- Lưới và ô lịch ----------------------------------------------------- */
+.admin-page .timetable-grid {
+  background: var(--m3-outline-variant);
+  border-color: transparent;
+  border-radius: var(--m3-shape-lg-i);
+  overflow: hidden;
+}
+
+.admin-page .grid-header {
+  background: var(--m3-surface-c-high);
+}
+
+.admin-page .period-cell {
+  background: var(--m3-tertiary-container);
+  color: var(--m3-on-tertiary-container);
+  border-right-color: transparent;
+}
+
+.admin-page .period-cell .period-name,
+.admin-page .period-cell .period-time {
+  color: var(--m3-on-tertiary-container);
+}
+
+/* Fallback cho DOM cũ (chưa có class is-*), đặt TRƯỚC để class thật thắng. */
+.admin-page .shift-duty-slot:has(.shift-status-pill.warning) {
+  background: var(--m3-warning-container);
+}
+
+.admin-page .shift-duty-slot:has(.shift-status-pill.empty) {
+  background: var(--m3-error-container);
+}
+
+.admin-page .shift-duty-slot {
+  background: var(--m3-surface-c-lowest);
+  border-left: 3px solid transparent;
+  gap: var(--sp-2);
+  padding: var(--sp-2);
+}
+
+.admin-page .shift-duty-slot.is-full {
+  background: var(--m3-surface-c);
+  border-left-color: var(--m3-success);
+}
+
+.admin-page .shift-duty-slot.is-warning {
+  background: var(--m3-warning-container);
+  border-left-color: var(--m3-warning);
+}
+
+.admin-page .shift-duty-slot.is-empty {
+  background: var(--m3-error-container);
+  border-left-color: var(--m3-error);
+}
+
+.admin-page .shift-duty-slot:hover {
+  background: var(--m3-surface-c-high);
+}
+
+.admin-page .shift-duty-slot.is-warning:hover {
+  background: var(--m3-warning-container);
+}
+
+.admin-page .shift-duty-slot.is-empty:hover {
+  background: var(--m3-error-container);
+}
+
+.admin-page .shift-slot-header {
+  border-bottom-color: var(--m3-outline-variant);
+  color: var(--m3-on-surface-variant);
+  gap: var(--sp-2);
+}
+
+/* --- D17: thẻ thành viên trung tính trên màn hình ----------------------- */
+.admin-page .duty-member-card.role-old,
+.admin-page .duty-member-card.role-new,
+.admin-page .duty-member-card.role-third {
+  background: var(--m3-surface-c-lowest);
+  border: 1px solid var(--m3-outline-variant);
+  border-radius: var(--m3-shape-md);
+  color: var(--m3-on-surface);
+}
+
+.admin-page .duty-member-card.role-old .member-name,
+.admin-page .duty-member-card.role-new .member-name,
+.admin-page .duty-member-card.role-third .member-name {
+  color: var(--m3-on-surface);
+}
+
+.admin-page .duty-member-card.role-old .member-mssv,
+.admin-page .duty-member-card.role-new .member-mssv,
+.admin-page .duty-member-card.role-third .member-mssv {
+  color: var(--m3-on-surface-variant);
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+/* Nhãn vị trí: 12px, không còn mang màu vai trò. */
+.admin-page .duty-member-card.role-old .member-role-tag,
+.admin-page .duty-member-card.role-new .member-role-tag,
+.admin-page .duty-member-card.role-third .member-role-tag {
+  color: var(--m3-on-surface-variant);
+  font-size: var(--m3-label-s);
+}
+
+/* Ô trống: nút viền nét đứt trung tính (trước đây nền đỏ, nằm lọt trong một
+   ô cũng nền đỏ nên không đọc nổi). */
+.admin-page .duty-member-card.empty-member {
+  width: 100%;
+  min-height: var(--touch-sm);
+  background: transparent;
+  border: 1px dashed var(--m3-outline);
+  border-radius: var(--m3-shape-md);
+  color: var(--m3-on-surface-variant);
+  font-size: var(--m3-body-m);
+  font-style: normal;
+  font-family: inherit;
+  cursor: pointer;
+  text-align: center;
+}
+
+.admin-page .duty-member-card.empty-member:hover {
+  background: var(--m3-surface-c-high);
+  background: color-mix(in srgb, var(--m3-primary) var(--m3-state-hover), transparent);
+  color: var(--m3-on-surface);
+}
+
+/* D8: ô trống "+ Thêm người thứ 3" bị ẩn — mỗi ô lịch chỉ còn tối đa hai lối
+   tác vụ khi chưa tương tác. Nút "➕ Thêm người" ở chân ô vẫn mở đúng chỗ
+   trống đó, và thẻ vẫn nằm trong innerHTML nên H25 vẫn đếm đủ 160. */
+.admin-page .duty-member-card.empty-member--third {
+  display: none;
+}
+
+.add-member-link {
+  width: 100%;
+  min-height: var(--touch-sm);
+  margin-top: var(--sp-1);
+  font-size: var(--m3-body-m);
+  font-weight: 700;
+}
+
+/* Nút đổi người: nút icon tròn 44px, không còn mờ 60% khi chưa hover. */
+.admin-page .duty-change-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: var(--touch-sm);
+  height: var(--touch-sm);
+  padding: 0;
+  border-radius: var(--m3-shape-full);
+  background: transparent;
+  color: var(--m3-on-surface-variant);
+  opacity: 1;
+  font-size: var(--m3-body-l);
+}
+
+.admin-page .duty-change-btn:hover {
+  background: var(--m3-surface-c-high);
+  background: color-mix(in srgb, var(--m3-primary) var(--m3-state-hover), transparent);
+  color: var(--m3-on-surface);
+}
+
+/* --------------------------------------------------------------------------
+   A6 · TOÀN CẢNH THÁNG VÀ THỐNG KÊ CÔNG BẰNG
+   --------------------------------------------------------------------------
+   - Mỗi tuần là một thẻ `surface-c-low` bo 28, pill trạng thái của tuần đọc
+     từ token thay cho hai cặp rgba/hex truyền tay trong template JS.
+   - Dòng công bằng: nền `surface-c`, bo bất đối xứng XEN KẼ (D21 — đây là bề
+     mặt trang trí, lặp 58 dòng nên nhịp so le giúp mắt bám hàng), thanh tiến
+     độ `primary`, dòng `--alert` dùng `warning-container` thay nền đỏ: "chưa
+     xếp ca" là việc CẦN LÀM, không phải lỗi, mà đỏ đã dành cho "ca trống".
+   - B3 — NHÃN VAI TRÒ KHÁC HÌNH DẠNG, CHỈ Ở TRANG QUẢN TRỊ: `Cũ` mang chấm
+     VUÔNG ĐẶC, `Mới` mang VÒNG RỖNG. Bản M3 chỉ phân biệt hai nhãn bằng màu
+     container, nên người không phân biệt màu đọc hai nhãn như nhau. Hình dạng
+     vẽ bằng `::before` trên chính nhãn, nên không thêm phần tử nào vào DOM và
+     không đụng `data-student-role` mà smoke.spec.js:441-454 đếm.
+     Neo `.admin-page`: H24 cấm mọi dấu vết vai trò ở cổng sinh viên.
+   - `.master-arrow-btn` mất 4 `!important` (xem ghi chú ở dòng ~3086).
+   -------------------------------------------------------------------------- */
+.admin-page .master-week-section {
+  background: var(--m3-surface-c-low);
+  border-color: transparent;
+  border-radius: var(--m3-shape-xl);
+  box-shadow: none;
+}
+
+.admin-page .master-week-header {
+  border-bottom-color: var(--m3-outline-variant);
+  gap: var(--sp-3);
+  flex-wrap: wrap;
+}
+
+.master-week-badge {
+  font-size: var(--m3-label-s);
+  border: 1px solid transparent;
+}
+
+.master-week-badge.is-full {
+  background: var(--m3-success-container);
+  color: var(--m3-on-success-container);
+}
+
+.master-week-badge.is-warning {
+  background: var(--m3-warning-container);
+  color: var(--m3-on-warning-container);
+}
+
+.master-week-open {
+  min-height: var(--touch-sm);
+  font-size: var(--m3-body-m);
+  font-weight: 700;
+}
+
+.admin-page .master-arrow-btn {
+  min-height: var(--touch-sm);
+  padding: 0 var(--sp-4);
+  font-size: var(--m3-body-m);
+  font-weight: 700;
+  border-radius: var(--m3-shape-full);
+}
+
+.admin-page .master-scroll-hint {
+  font-size: var(--m3-body-s);
+  color: var(--m3-on-surface-variant);
+}
+
+.admin-page .master-chip-btn {
+  min-height: var(--touch-sm);
+  padding: 0 var(--sp-4);
+  border-radius: var(--m3-shape-full);
+}
+
+/* --- Thống kê công bằng ------------------------------------------------- */
+.fairness-empty {
+  padding: var(--sp-2) 0;
+  font-size: var(--m3-body-m);
+  color: var(--m3-on-surface-variant);
+}
+
+.admin-page .fairness-item {
+  background: var(--m3-surface-c);
+  border-color: transparent;
+  border-radius: var(--m3-shape-lg) var(--m3-shape-xs) var(--m3-shape-lg) var(--m3-shape-xs);
+  padding: var(--sp-2) var(--sp-3);
+  min-height: var(--touch-sm);
+}
+
+/* Nhịp so le: dòng chẵn lật hướng bo góc. */
+.admin-page .fairness-item:nth-child(even) {
+  border-radius: var(--m3-shape-xs) var(--m3-shape-lg) var(--m3-shape-xs) var(--m3-shape-lg);
+}
+
+.admin-page .fairness-item--alert {
+  background: var(--m3-warning-container);
+  border-color: var(--m3-warning);
+  color: var(--m3-on-warning-container);
+}
+
+.admin-page .fairness-item--alert .fairness-name,
+.admin-page .fairness-item--alert .fairness-id,
+.admin-page .fairness-item--alert .fairness-item-meta,
+.admin-page .fairness-item--alert .fairness-item-meta strong,
+.admin-page .fairness-item--alert .fairness-assigned,
+.admin-page .fairness-item--alert .fairness-unassigned {
+  color: var(--m3-on-warning-container);
+}
+
+.admin-page .fairness-item--alert .fairness-unassigned::before {
+  background: var(--m3-on-warning-container);
+}
+
+.admin-page .fairness-id,
+.admin-page .fairness-assigned {
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+.admin-page .shift-progress-fill {
+  background: var(--m3-primary);
+}
+
+/* --- B3: nhãn vai trò phân biệt bằng HÌNH DẠNG, không chỉ bằng màu ------- */
+.admin-page .badge-old,
+.admin-page .badge-new {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1);
+  border-color: transparent;
+}
+
+.admin-page .badge-old {
+  background: var(--m3-tertiary-container);
+  color: var(--m3-on-tertiary-container);
+}
+
+.admin-page .badge-new {
+  background: var(--m3-primary-container);
+  color: var(--m3-on-primary-container);
+}
+
+.admin-page .badge-old::before,
+.admin-page .badge-new::before {
+  content: "";
+  flex: none;
+  width: 8px;
+  height: 8px;
+  box-sizing: border-box;
+}
+
+/* Cũ = chấm vuông ĐẶC. */
+.admin-page .badge-old::before {
+  background: var(--m3-on-tertiary-container);
+}
+
+/* Mới = vòng RỖNG. */
+.admin-page .badge-new::before {
+  border: 2px solid var(--m3-on-primary-container);
+  border-radius: 50%;
+}
+
+@media (forced-colors: active) {
+  .admin-page .badge-old::before,
+  .admin-page .badge-new::before {
+    forced-color-adjust: none;
+    background: CanvasText;
+  }
+
+  .admin-page .badge-new::before {
+    background: transparent;
+    border-color: CanvasText;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   A7 · TAB QUẢN LÝ CTV
+   --------------------------------------------------------------------------
+   Vấn đề lớn nhất của bề mặt này là ở điện thoại: bảng 7 cột trong một khung
+   `overflow-x: auto` nên MSSV bị cắt và cột Thao Tác nằm hẳn ngoài màn hình
+   (`detail-admin-student-table-mobile.png`). A7 đổi bảng thành THẺ ở
+   ≤1023,98px: `thead` vào `.sr-only`, mỗi `<tr>` là một thẻ, mỗi ô tự mang
+   lại tên cột qua `td[data-label]::before`. Không thêm `!important` nào —
+   bản dựng M3 (dòng 897) có một cái, kế hoạch nói rõ là không chép.
+   Thứ bậc nút ở thanh công cụ: đúng MỘT nút filled (+ Thêm Sinh Viên Mới),
+   nhóm nhập dữ liệu là tonal, nút "Xóa Toàn Bộ SV" vào `<details>` (D7).
+   Hàng đang chọn mang `.is-selected` do JS đặt, `tr:has(:checked)` chỉ là
+   phần tăng cường (D19).
+   -------------------------------------------------------------------------- */
+.student-toolbar-actions {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sp-2);
+  flex-wrap: wrap;
+}
+
+.student-danger-zone {
+  padding: 0 var(--sp-3) var(--sp-2);
+}
+
+.student-danger-zone > summary {
+  font-size: var(--m3-body-m);
+  min-height: var(--touch-sm);
+}
+
+.student-danger-zone[open] {
+  padding-bottom: var(--sp-3);
+}
+
+/* --- Dải tóm tắt đăng ký ------------------------------------------------ */
+.student-reg-summary {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  flex-wrap: wrap;
+  padding: var(--sp-3) var(--sp-4);
+  margin-bottom: var(--sp-4);
+  /* Nền surface-c, KHÔNG phải tertiary-container: dải này bọc cả một nhóm
+     nút lọc, mà pill chưa chọn của lô 2.7b là surface-c-high — đặt lên nền
+     xanh ngọc thì vừa chìm vừa tụt tương phản. Màu nhấn chỉ còn ở ô icon. */
+  background: var(--m3-surface-c);
+  color: var(--m3-on-surface);
+  border: 1px solid transparent;
+  border-radius: var(--m3-shape-xl) var(--m3-shape-sm) var(--m3-shape-xl) var(--m3-shape-sm);
+}
+
+.student-reg-icon {
+  flex: 0 0 40px;
+  width: 40px;
+  height: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--m3-shape-md);
+  background: var(--m3-tertiary-container);
+  font-size: var(--m3-title-l);
+}
+
+.student-reg-eyebrow {
+  font-size: var(--m3-label-s);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+  color: var(--m3-on-surface-variant);
+}
+
+.student-reg-value {
+  font-size: var(--m3-headline-s);
+  font-weight: 800;
+  line-height: 1.25;
+  color: var(--m3-on-surface);
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+.student-reg-total {
+  font-size: var(--m3-body-l);
+  font-weight: 600;
+}
+
+.student-reg-shifts {
+  margin-left: auto;
+  text-align: right;
+  font-size: var(--m3-body-m);
+  font-weight: 600;
+  color: var(--m3-on-surface-variant);
+}
+
+.student-reg-filters {
+  width: 100%;
+  flex-wrap: wrap;
+  gap: var(--sp-1);
+}
+
+/* --- Ô tìm kiếm dạng viên thuốc ---------------------------------------- */
+.admin-page .search-input-wrap .form-input {
+  min-height: var(--touch);
+  padding-left: var(--sp-10);
+  border-radius: var(--m3-shape-full);
+}
+
+.admin-page .search-input-wrap .search-icon {
+  left: var(--sp-4);
+  color: var(--m3-on-surface-variant);
+}
+
+/* --- Thanh thao tác hàng loạt ------------------------------------------- */
+.admin-page .bulk-actions-bar {
+  background: var(--m3-surface-c-high);
+  border: 1px solid var(--m3-primary);
+  border-radius: var(--m3-shape-lg-i);
+  box-shadow: var(--m3-elev-2);
+}
+
+.bulk-actions-count {
+  font-weight: 600;
+}
+
+.bulk-actions-count strong {
+  color: var(--m3-primary);
+  font-size: var(--m3-title-l);
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+.bulk-actions-buttons {
+  display: flex;
+  gap: var(--sp-2);
+  flex-wrap: wrap;
+}
+
+/* --- Bảng CTV: ô, hàng đang chọn ---------------------------------------- */
+.admin-page #table-students .col-select,
+.admin-page #table-students .cell-select {
+  width: 44px;
+  text-align: center;
+}
+
+.admin-page #table-students .col-stt,
+.admin-page #table-students .cell-stt {
+  width: 56px;
+  color: var(--m3-on-surface-variant);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+.admin-page #table-students .cell-name {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  flex-wrap: wrap;
+  font-weight: 700;
+  color: var(--m3-on-surface);
+}
+
+.admin-page #table-students .cell-sub {
+  margin-top: var(--sp-1);
+  font-size: var(--m3-body-s);
+  color: var(--m3-on-surface-variant);
+}
+
+.admin-page #table-students .cell-mssv {
+  font-weight: 700;
+  color: var(--m3-primary);
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+.admin-page #table-students .cell-count {
+  color: var(--m3-primary);
+  font-size: var(--m3-title-m);
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+.admin-page #table-students .cell-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
+  flex-wrap: wrap;
+}
+
+.admin-page #table-students tbody tr.is-selected,
+.admin-page #table-students tbody tr:has(.cb-student-row:checked) {
+  background: var(--m3-primary-container);
+}
+
+.admin-page #table-students tbody tr.is-selected td {
+  color: var(--m3-on-primary-container);
+}
+
+.empty-state-note {
+  margin-top: var(--sp-3);
+  font-size: var(--m3-body-m);
+  color: var(--m3-on-surface-variant);
+}
+
+/* --- ≤1023,98px: bảng CTV thành THẺ ------------------------------------- */
+@media (max-width: 1023.98px) {
+  .admin-page #tab-student-mgmt .data-table-container {
+    overflow-x: visible;
+    background: transparent;
+    border: 0;
+  }
+
+  .admin-page #table-students,
+  .admin-page #table-students tbody {
+    display: block;
+    width: 100%;
+    min-width: 0;
+  }
+
+  /* Tiêu đề cột không mất đi, chỉ rời khỏi tầm nhìn (bài học QA 1): mỗi ô
+     dưới đây in lại tên cột của nó bằng ::before. */
+  .admin-page #table-students thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    clip-path: inset(50%);
+    white-space: nowrap;
+    border: 0;
+  }
+
+  .admin-page #table-students tbody tr {
+    display: grid;
+    grid-template-columns: 44px minmax(0, 1fr);
+    align-items: start;
+    gap: var(--sp-1) var(--sp-2);
+    margin-bottom: var(--sp-3);
+    padding: var(--sp-3);
+    background: var(--m3-surface-c);
+    border: 1px solid transparent;
+    border-radius: var(--m3-shape-lg-i);
+  }
+
+  .admin-page #table-students tbody tr.is-selected {
+    border-color: var(--m3-primary);
+  }
+
+  .admin-page #table-students tbody td {
+    display: block;
+    width: auto;
+    padding: 0;
+    border: 0;
+    grid-column: 2;
+    min-width: 0;
+  }
+
+  /* Ô tích giữ cột riêng bên trái và trải suốt hai dòng đầu của thẻ. */
+  .admin-page #table-students tbody td.cell-select {
+    grid-column: 1;
+    grid-row: 1 / span 2;
+    align-self: center;
+  }
+
+  .admin-page #table-students tbody td.cell-stt {
+    grid-column: 2;
+    font-size: var(--m3-body-s);
+  }
+
+  .admin-page #table-students tbody td[data-label]:not(.cell-select):not(.cell-stt)::before {
+    content: attr(data-label);
+    display: block;
+    margin-bottom: 2px;
+    font-size: var(--m3-label-s);
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--m3-on-surface-variant);
+  }
+
+  .admin-page #table-students tbody td:not(:last-child) {
+    margin-bottom: var(--sp-2);
+  }
+
+  .admin-page #table-students .cell-actions .btn {
+    flex: 1 1 auto;
+    justify-content: center;
+  }
+
+  .admin-page #table-students .cell-actions .btn-icon {
+    flex: none;
+  }
+
+  /* Nút xoá chỉ-icon: công thức .btn-icon của lô 2.7a đặt chữ về
+     on-surface-variant, nên phải trả lại sắc đỏ cảnh báo ở đây. */
+  .admin-page #table-students .cell-actions .btn-danger-outline.btn-icon {
+    color: var(--m3-error);
+    border-color: var(--m3-error);
+  }
+
+  /* Dòng trạng thái rỗng (một <td colspan="7">) vẫn phải chiếm cả thẻ. */
+  .admin-page #table-students tbody tr:has(.empty-state) {
+    display: block;
+  }
+
+  .admin-page #table-students tbody tr:has(.empty-state) td {
+    grid-column: auto;
+  }
+
+  .admin-page .student-reg-shifts {
+    margin-left: 0;
+    text-align: left;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   A8 · TAB SỰ KIỆN & TOUR
+   --------------------------------------------------------------------------
+   - Bảng 8 cột ở 390px còn tệ hơn bảng CTV, nên dùng lại đúng công thức thẻ
+     của A7: `thead` vào `.sr-only`, mỗi `<tr>` là một thẻ, `td[data-label]`
+     tự in lại tên cột.
+   - Trạng thái rỗng dùng `.empty-state` chung thay cho bốn khối chữ rời có
+     style inline và một nút tô gradient hồng viết cứng.
+   - `#modal-event-form` (do js/admin.js dựng): nhận đủ bộ H4 trên vỏ ngoài
+     và `aria-labelledby="modal-event-form-title"`; ratchet modal JS 2 → 1.
+     Toàn bộ 30 style inline của biểu mẫu (nền gradient teal, viền #cbd5e1
+     lặp 6 lần, nền trắng cứng của danh sách CTV) chuyển sang class để ô nhập
+     nhận đúng công thức form của lô 2.7f và đọc được ở chế độ tối.
+   - Fieldset `ev-admin-*` và cột "Đăng Ký" giữ nguyên markup, chỉ nhận thêm
+     `data-label` để hoạt động ở dạng thẻ.
+   -------------------------------------------------------------------------- */
+.event-tab-card {
+  margin-bottom: var(--sp-5);
+}
+
+.event-tab-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--sp-4);
+}
+
+.admin-page #table-events .ev-col-stt,
+.admin-page #table-events .ev-cell-stt {
+  width: 56px;
+  text-align: center;
+  font-weight: 600;
+  color: var(--m3-on-surface-variant);
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+.admin-page #table-events .ev-col-date {
+  width: 130px;
+}
+
+.admin-page #table-events .ev-col-session,
+.admin-page #table-events .ev-cell-session {
+  width: 150px;
+  text-align: center;
+}
+
+.admin-page #table-events .ev-col-people {
+  width: 190px;
+}
+
+.admin-page #table-events .ev-col-actions,
+.admin-page #table-events .ev-cell-actions {
+  width: 110px;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.admin-page #table-events .ev-cell-title {
+  font-weight: 700;
+  font-size: var(--m3-title-s);
+  color: var(--m3-on-surface);
+}
+
+.admin-page #table-events .ev-cell-date,
+.admin-page #table-events .ev-cell-count-line {
+  font-weight: 600;
+  font-size: var(--m3-body-m);
+  color: var(--m3-on-surface);
+}
+
+.admin-page #table-events .ev-cell-date {
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+.admin-page #table-events .ev-cell-text {
+  font-size: var(--m3-body-m);
+  color: var(--m3-on-surface);
+}
+
+.admin-page #table-events .ev-cell-sub {
+  font-size: var(--m3-body-s);
+  color: var(--m3-on-surface-variant);
+}
+
+.ev-session-badge {
+  background: var(--m3-secondary-container);
+  color: var(--m3-on-secondary-container);
+  border: 1px solid transparent;
+  font-size: var(--m3-label-s);
+  font-weight: 700;
+}
+
+.admin-page #table-events .ev-cell-actions .btn-icon {
+  margin: 0 2px;
+}
+
+.admin-page #table-events .ev-cell-actions .btn-danger-outline.btn-icon {
+  color: var(--m3-error);
+  border-color: var(--m3-error);
+}
+
+/* --- ≤1023,98px: bảng sự kiện thành THẺ -------------------------------- */
+@media (max-width: 1023.98px) {
+  .admin-page #tab-event-mgmt .data-table-container {
+    overflow-x: visible;
+    background: transparent;
+    border: 0;
+  }
+
+  .admin-page #table-events,
+  .admin-page #table-events tbody {
+    display: block;
+    width: 100%;
+    min-width: 0;
+  }
+
+  .admin-page #table-events thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    clip-path: inset(50%);
+    white-space: nowrap;
+    border: 0;
+  }
+
+  .admin-page #table-events tbody tr {
+    display: block;
+    margin-bottom: var(--sp-3);
+    padding: var(--sp-3);
+    background: var(--m3-surface-c);
+    border: 1px solid transparent;
+    border-radius: var(--m3-shape-lg-i);
+  }
+
+  .admin-page #table-events tbody td {
+    display: block;
+    width: auto;
+    padding: 0;
+    border: 0;
+    text-align: left;
+    min-width: 0;
+  }
+
+  .admin-page #table-events tbody td:not(:last-child) {
+    margin-bottom: var(--sp-2);
+  }
+
+  .admin-page #table-events tbody td[data-label]:not(.ev-cell-stt)::before {
+    content: attr(data-label);
+    display: block;
+    margin-bottom: 2px;
+    font-size: var(--m3-label-s);
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--m3-on-surface-variant);
+  }
+
+  .admin-page #table-events tbody td.ev-cell-stt {
+    font-size: var(--m3-body-s);
+    text-align: left;
+  }
+
+  .admin-page #table-events tbody td.ev-cell-actions {
+    display: flex;
+    gap: var(--sp-2);
+    flex-wrap: wrap;
+  }
+
+  .admin-page #table-events tbody td.ev-cell-actions::before {
+    flex: 1 1 100%;
+  }
+
+  .admin-page #table-events tbody tr.ev-empty-row {
+    background: transparent;
+    padding: 0;
+  }
+}
+
+/* --- Hộp thoại thêm / sửa sự kiện (#modal-event-form) ------------------- */
+.ev-form-panel {
+  max-width: 650px;
+  display: flex;
+  flex-direction: column;
+  max-height: 85vh;
+  overflow: hidden;
+}
+
+.ev-form-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: var(--sp-3);
+}
+
+.ev-form-title {
+  margin: 0;
+}
+
+.ev-form-subtitle {
+  margin: var(--sp-1) 0 0;
+  font-size: var(--m3-body-m);
+  color: var(--m3-on-surface-variant);
+  line-height: 1.5;
+}
+
+.ev-form {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  overflow: hidden;
+  margin: 0;
+  min-height: 0;
+}
+
+.ev-form-body {
+  overflow-y: auto;
+  flex: 1;
+  min-height: 0;
+}
+
+.ev-form-group {
+  margin-bottom: var(--sp-3);
+}
+
+.ev-form-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--sp-3);
+  margin-bottom: var(--sp-3);
+}
+
+.ev-pick-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  margin-bottom: var(--sp-2);
+}
+
+.ev-pick-label {
+  margin: 0;
+}
+
+.ev-pick-actions {
+  display: flex;
+  gap: var(--sp-2);
+}
+
+.ev-pick-list {
+  max-height: 200px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  padding: var(--sp-2);
+  border: 1px solid var(--m3-outline-variant);
+  border-radius: var(--m3-shape-lg);
+  background: var(--m3-surface-c-lowest);
+  /* Khung cuộn phải `position: relative`, nếu không nhãn .sr-only bên trong
+     thoát ra ngoài và làm cả trang cuộn ngang (bài học QA 4). */
+  position: relative;
+}
+
+.ev-pick-row {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-height: var(--touch-sm);
+  padding: var(--sp-1) var(--sp-2);
+  background: var(--m3-surface-c);
+  border: 1px solid transparent;
+  border-radius: var(--m3-shape-sm);
+  cursor: pointer;
+  font-size: var(--m3-body-m);
+}
+
+.ev-pick-row:hover {
+  background: var(--m3-surface-c-high);
+}
+
+.ev-pick-name {
+  font-weight: 600;
+  color: var(--m3-on-surface);
+}
+
+.ev-pick-mssv {
+  color: var(--m3-on-surface-variant);
+  font-size: var(--m3-body-s);
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+.ev-pick-empty {
+  color: var(--m3-on-surface-variant);
+  font-size: var(--m3-body-m);
+}
+
+.ev-form-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--sp-2);
+}
+
+@media (max-width: 599.98px) {
+  .ev-form-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* === end GĐ4 === */
 
 
 /* ==========================================================================

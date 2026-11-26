@@ -22,109 +22,10 @@
   <link rel="stylesheet" href="css/style.css?v=20261126_m3">
   <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🏛️</text></svg>">
 
-  <!-- Inline Critical Theme & Button Styles -->
-  <style>
-    .theme-switch-pill {
-      display: inline-flex;
-      align-items: center;
-      background: #e2e8f0;
-      border: 1px solid #cbd5e1;
-      border-radius: 9999px;
-      padding: 3px;
-      gap: 3px;
-      user-select: none;
-      box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.06);
-    }
-    .theme-pill-btn {
-      display: inline-flex;
-      align-items: center;
-      gap: 0.35rem;
-      padding: 0.32rem 0.75rem;
-      border-radius: 9999px;
-      font-size: 0.8rem;
-      font-weight: 700;
-      color: #64748b;
-      border: none;
-      background: transparent;
-      cursor: pointer;
-      transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
-      line-height: 1.2;
-    }
-    .theme-pill-btn:hover { color: #0f172a; }
-    .theme-pill-btn.active {
-      background: #ffffff;
-      color: #4f46e5;
-      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.12), 0 1px 2px rgba(0, 0, 0, 0.08);
-    }
-    [data-theme="dark"] .theme-switch-pill {
-      background: #172138;
-      border-color: #27354f;
-      box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.5);
-    }
-    [data-theme="dark"] .theme-pill-btn { color: #94a3b8; }
-    [data-theme="dark"] .theme-pill-btn:hover { color: #f8fafc; }
-    [data-theme="dark"] .theme-pill-btn.active {
-      background: #0f172a;
-      color: #818cf8;
-      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4);
-    }
-    .view-mode-toggle {
-      display: inline-flex;
-      background: #f1f5f9;
-      border: 1.5px solid #e2e8f0;
-      border-radius: 12px;
-      padding: 3px;
-      gap: 3px;
-    }
-    .view-mode-btn {
-      padding: 0.42rem 0.85rem;
-      font-size: 0.82rem;
-      font-weight: 700;
-      border-radius: 8px;
-      border: none;
-      background: transparent;
-      color: #64748b;
-      cursor: pointer;
-      display: inline-flex;
-      align-items: center;
-      gap: 0.4rem;
-    }
-    .view-mode-btn.active {
-      background: #4f46e5;
-      color: #ffffff;
-      box-shadow: 0 2px 8px rgba(79, 70, 229, 0.25);
-    }
-    [data-theme="dark"] .view-mode-toggle {
-      background: #172138;
-      border-color: #263554;
-    }
-    .modal-close-btn {
-      background: rgba(0, 0, 0, 0.05);
-      border: 1px solid #e2e8f0;
-      width: 34px;
-      height: 34px;
-      border-radius: 50%;
-      font-size: 1.25rem;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      cursor: pointer;
-      color: #64748b;
-      transition: all 0.2s ease;
-      line-height: 1;
-    }
-    .modal-close-btn:hover {
-      background: #fee2e2;
-      color: #ef4444;
-      border-color: #fca5a5;
-      transform: rotate(90deg);
-    }
-    [data-theme="dark"] .modal-close-btn {
-      background: rgba(255, 255, 255, 0.06);
-      border-color: #334155;
-      color: #94a3b8;
-    }
-  </style>
+  <!-- Khối <style> nội trang (nút theme, .view-mode-*, .modal-close-btn) đã
+       chuyển hẳn vào css/style.css ở bước A2: nó nạp SAU stylesheet nên 24 mã
+       hex trong đó thắng mọi công thức M3 của lô 2.7, khiến nút theme vẫn
+       chàm/xám cũ và nút đóng hộp thoại vẫn 34px (< 44px). -->
 
   <!-- Pre-render Theme Activator (Zero flash) -->
   <script>
@@ -219,23 +120,18 @@
   <div id="admin-auth-screen" class="admin-auth-screen">
     <div class="auth-card">
       <div class="auth-header">
-        <div class="auth-lock-icon">🛡️</div>
+        <div class="auth-lock-icon"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-shield"/></svg></div>
         <h1 class="auth-title">Xác Thực Quyền Quản Trị</h1>
         <p class="auth-subtitle">Khu vực bảo mật dành riêng cho Ban Điều Hành Tuyển Sinh. Vui lòng xác thực danh tính cán bộ để tiếp tục.</p>
       </div>
       <div class="auth-body">
         <!-- Đăng nhập Google: bảng chọn tài khoản (prompt=select_account).
              Cán bộ phải có UID trong node /staff mới được mở dashboard. -->
-        <button type="button" id="btn-admin-google-login" class="btn btn-block" style="display: flex; align-items: center; justify-content: center; gap: 0.6rem; padding: 0.8rem; font-size: 0.95rem; font-weight: 700; background: #fff; color: #1f2937; border: 1px solid #cbd5e1; border-radius: var(--radius-md); cursor: pointer; box-shadow: var(--shadow-sm);">
-          <svg width="20" height="20" viewBox="0 0 48 48" aria-hidden="true" focusable="false">
-            <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/>
-            <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/>
-            <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/>
-            <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/>
-          </svg>
+        <button type="button" id="btn-admin-google-login" class="btn btn-block btn-primary auth-google-btn">
+          <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-user"/></svg>
           <span>Đăng nhập bằng Google</span>
         </button>
-        <div id="admin-google-auth-status" role="status" aria-live="polite" style="font-size: 0.76rem; color: var(--text-muted, #64748b); text-align: center; margin-top: 0.45rem; min-height: 1.1em;">
+        <div id="admin-google-auth-status" role="status" aria-live="polite" class="auth-status-line">
           Chọn tài khoản Google của cán bộ để tiếp tục.
         </div>
 
@@ -244,31 +140,30 @@
              Chỉ hiện khi chính máy này đã tạo mã khôi phục trước đó.
              Mã được lưu dạng hash + salt, không lưu plaintext.
              ============================================================ -->
-        <div id="auth-recovery-box" style="display: none; margin-top: 0.8rem;">
-          <button type="button" id="btn-show-recovery" class="btn btn-secondary btn-block" style="font-size: 0.86rem; font-weight: 700;">
+        <div id="auth-recovery-box" class="auth-recovery-box" style="display: none;">
+          <button type="button" id="btn-show-recovery" class="btn btn-secondary btn-block btn--text auth-recovery-toggle">
             🔑 Khôi phục bằng mã thiết bị
           </button>
-          <div id="auth-recovery-form" style="display: none; margin-top: 0.6rem;">
-            <label for="input-recovery-code" style="font-size: 0.76rem; font-weight: 600; color: var(--text-muted, #64748b);">
+          <div id="auth-recovery-form" class="auth-recovery-form" style="display: none;">
+            <label for="input-recovery-code" class="auth-field-label">
               Nhập mã khôi phục của máy này (dạng XXXX-XXXX-XXXX)
             </label>
-            <input id="input-recovery-code" class="form-input" type="text" autocomplete="off" spellcheck="false"
-                   placeholder="ABCD-EFGH-JKLM"
-                   style="margin-top: 0.3rem; font-family: ui-monospace, monospace; text-transform: uppercase; letter-spacing: 0.1em; text-align: center;">
-            <button type="button" id="btn-recovery-login" class="btn btn-primary btn-block" style="margin-top: 0.5rem; font-weight: 700;">
+            <input id="input-recovery-code" class="form-input auth-code-input" type="text" autocomplete="off" spellcheck="false"
+                   placeholder="ABCD-EFGH-JKLM">
+            <button type="button" id="btn-recovery-login" class="btn btn-primary btn-block auth-submit">
               Xác nhận mã khôi phục
             </button>
-            <p style="font-size: 0.7rem; color: var(--text-muted, #64748b); margin-top: 0.35rem; line-height: 1.45;">
+            <p class="auth-footnote">
               Mã chỉ dùng được trên <strong>chính máy này</strong>. Nhập sai 5 lần sẽ tạm khoá 60 giây.
               Phiên khôi phục là phiên cục bộ — dữ liệu Cloud sẽ không được đẩy lên.
             </p>
           </div>
         </div>
 
-        <div id="admin-auth-divider" style="display: flex; align-items: center; gap: 0.75rem; margin: 1rem 0 0.25rem; color: var(--text-muted, #64748b); font-size: 0.76rem; font-weight: 600;">
-          <span style="flex: 1; height: 1px; background: var(--border-color, #e2e8f0);"></span>
+        <div id="admin-auth-divider" class="auth-divider">
+          <span class="auth-divider-rule"></span>
           <span>hoặc dùng tài khoản cán bộ</span>
-          <span style="flex: 1; height: 1px; background: var(--border-color, #e2e8f0);"></span>
+          <span class="auth-divider-rule"></span>
         </div>
 
         <div class="auth-tabs" id="admin-auth-tabs">
@@ -285,8 +180,8 @@
         <!-- Thiết lập lần đầu: chỉ hiện khi máy chưa có tài khoản cán bộ nào.
              Không có tài khoản/mật khẩu/PIN mặc định trong mã nguồn. -->
         <div id="admin-first-run" style="display: none;">
-          <div style="background: #eef2ff; border: 1px solid #c7d2fe; color: #312e81; border-radius: var(--radius-md); padding: 0.85rem 1rem; font-size: 0.83rem; line-height: 1.55; margin-bottom: 1rem;">
-            <div style="font-weight: 800; font-size: 0.95rem; margin-bottom: 0.3rem;">🔐 Thiết lập lần đầu</div>
+          <div class="auth-first-run-notice">
+            <div class="auth-first-run-title">🔐 Thiết lập lần đầu</div>
             Máy này chưa có tài khoản cán bộ nào. Hãy tạo tài khoản <strong>Trưởng ban điều hành</strong> đầu tiên.
             Không có mật khẩu hay mã PIN mặc định — bạn tự đặt ngay bên dưới.
           </div>
@@ -308,7 +203,7 @@
               <label class="form-label" for="first-run-password-confirm">Xác Nhận Mật Khẩu <span class="required">*</span></label>
               <input type="password" id="first-run-password-confirm" class="form-input" placeholder="Nhập lại mật khẩu…" required minlength="8" autocomplete="new-password" aria-label="Xác nhận mật khẩu Trưởng ban">
             </div>
-            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.85rem;">
+            <div class="auth-pin-grid">
               <div class="form-group">
                 <label class="form-label" for="first-run-pin">Mã PIN 6 Số <span class="required">*</span></label>
                 <input type="password" id="first-run-pin" class="form-input" placeholder="••••••" required inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="off" aria-label="Mã PIN 6 số">
@@ -318,11 +213,11 @@
                 <input type="password" id="first-run-pin-confirm" class="form-input" placeholder="••••••" required inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="off" aria-label="Xác nhận mã PIN 6 số">
               </div>
             </div>
-            <button type="submit" class="btn btn-primary btn-block" style="padding: 0.75rem; font-size: 0.95rem; font-weight: 700; margin-top: 0.5rem;">
+            <button type="submit" class="btn btn-primary btn-block auth-submit">
               <span>✓ Tạo Tài Khoản &amp; Vào Bảng Điều Hành</span>
             </button>
           </form>
-          <div style="margin-top: 1rem; padding-top: 0.85rem; border-top: 1px dashed var(--border-color, #e2e8f0); font-size: 0.78rem; color: var(--text-muted, #64748b); line-height: 1.55;">
+          <div class="auth-note-block">
             <strong>Đã cấu hình tài khoản ở máy khác?</strong> Hãy đăng nhập bằng Google cán bộ ở trên,
             hoặc bấm “Kéo Dữ Liệu Mới Nhất Từ Cloud” bên dưới. Nếu Google/Cloud không khả dụng,
             hãy khôi phục từ bản sao lưu JSON (.json) trong Trung Tâm Sao Lưu sau khi vào được hệ thống.
@@ -339,7 +234,7 @@
             <label class="form-label" for="auth-input-password">Mật Khẩu Truy Cập <span class="required">*</span></label>
             <input type="password" id="auth-input-password" class="form-input" placeholder="Nhập mật khẩu của bạn…" required autocomplete="current-password" aria-label="Mật khẩu truy cập quản trị">
           </div>
-          <button type="submit" class="btn btn-primary btn-block" style="padding: 0.75rem; font-size: 0.95rem; font-weight: 700; margin-top: 1rem;">
+          <button type="submit" class="btn btn-primary btn-block auth-submit auth-submit--spaced">
             <span>Đăng Nhập Quản Trị</span>
           </button>
         </form>
@@ -348,23 +243,23 @@
         <form id="form-auth-pin" style="display: none;">
           <div class="form-group">
             <label class="form-label" for="auth-input-pin">Nhập Mã PIN 4-6 Số <span class="required">*</span></label>
-            <input type="password" id="auth-input-pin" class="form-input" placeholder="••••" inputmode="numeric" pattern="[0-9]{4,6}" maxlength="6" required autocomplete="off" style="letter-spacing: 0.3em; font-size: 1.3rem; text-align: center;" aria-label="Mã PIN nhanh 4-6 số">
-            <div class="form-hint" style="text-align: center;">Mã PIN bí mật do Trưởng ban tuyển sinh cấp.</div>
+            <input type="password" id="auth-input-pin" class="form-input auth-pin-input" placeholder="••••" inputmode="numeric" pattern="[0-9]{4,6}" maxlength="6" required autocomplete="off" aria-label="Mã PIN nhanh 4-6 số">
+            <div class="form-hint auth-hint-center">Mã PIN bí mật do Trưởng ban tuyển sinh cấp.</div>
           </div>
-          <button type="submit" class="btn btn-primary btn-block" style="padding: 0.75rem; font-size: 0.95rem; font-weight: 700; margin-top: 1rem;">
+          <button type="submit" class="btn btn-primary btn-block auth-submit auth-submit--spaced">
             <span>Xác Nhận Mã PIN</span>
           </button>
         </form>
 
-        <div style="text-align: center; margin-top: 1rem; border-top: 1px dashed var(--border-color, #e2e8f0); padding-top: 0.75rem;">
-          <button type="button" id="btn-auth-quick-cloud-pull" style="background: none; border: none; color: #0284c7; font-size: 0.8rem; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 0.35rem;" onclick="window.adminTriggerAuthCloudPull && window.adminTriggerAuthCloudPull()" title="Kéo tài khoản cán bộ (dạng hash), danh sách CTV và dữ liệu mới nhất từ Đám mây.">
+        <div class="auth-foot-row">
+          <button type="button" id="btn-auth-quick-cloud-pull" class="btn btn-secondary btn--text auth-text-btn" onclick="window.adminTriggerAuthCloudPull && window.adminTriggerAuthCloudPull()" title="Kéo tài khoản cán bộ (dạng hash), danh sách CTV và dữ liệu mới nhất từ Đám mây.">
             <span>☁️</span> <span>Kéo Dữ Liệu Mới Nhất Từ Cloud</span>
           </button>
-          <div id="auth-cloud-sync-status" style="font-size: 0.75rem; color: #64748b; margin-top: 0.25rem; display: none;"></div>
+          <div id="auth-cloud-sync-status" class="auth-status-line" style="display: none;"></div>
         </div>
 
-        <div style="text-align: center; margin-top: 1rem;">
-          <a href="index.html" style="font-size: 0.82rem; color: #64748b; text-decoration: none; font-weight: 600;">
+        <div class="auth-link-row">
+          <a href="index.html" class="auth-text-link">
             ← Quay về Cổng Sinh Viên
           </a>
         </div>
@@ -390,65 +285,80 @@
         </div>
 
         <div class="header-actions">
-          <!-- Tab chuyển đổi -->
-          <nav class="nav-tabs" aria-label="Tab quản trị">
-            <button class="tab-btn active" data-tab="tab-schedule-mgmt" id="btn-tab-schedule">
-              <span>📅 Lịch Trực & Xếp Ca</span>
-            </button>
-            <button class="tab-btn" data-tab="tab-student-mgmt" id="btn-tab-students">
-              <span>👥 Quản Lý Sinh Viên</span>
-              <span class="tab-badge" id="badge-admin-student-count">0</span>
-            </button>
-            <button class="tab-btn" data-tab="tab-event-mgmt" id="btn-tab-events">
-              <span>🎟️ Sự Kiện & Tour</span>
-              <span class="tab-badge" id="badge-events-count">0</span>
-            </button>
-          </nav>
-
           <!-- Bộ Chuyển Giao Diện Sáng / Tối Dạng Pill (Task 19) -->
           <div class="theme-switch-pill" id="theme-switch-control" role="group" aria-label="Giao diện hiển thị">
             <button type="button" class="theme-pill-btn" data-theme-val="light" id="btn-theme-light" title="Chuyển sang giao diện Sáng">
-              <span>☀️</span> <span>Sáng</span>
+              <span aria-hidden="true">☀️</span> <span class="theme-pill-label">Sáng</span>
             </button>
             <button type="button" class="theme-pill-btn" data-theme-val="dark" id="btn-theme-dark" title="Chuyển sang giao diện Tối (Dark Mode)">
-              <span>🌙</span> <span>Tối</span>
+              <span aria-hidden="true">🌙</span> <span class="theme-pill-label">Tối</span>
             </button>
           </div>
-
-          <!-- Nút Quản lý quyền truy cập -->
-          <button type="button" class="btn btn-secondary btn-sm" id="btn-open-user-mgmt" title="Cấp quyền truy cập cho cán bộ & đổi mật khẩu" style="font-weight: 700;">
-            <span>🔑 Cấp Quyền & Đổi MK</span>
-          </button>
-
-          <!-- Nút Quản lý Đổi Ca (Task 26) -->
-          <button type="button" class="btn btn-secondary btn-sm" id="btn-open-swap-mgmt" onclick="window.adminOpenSwapModal && window.adminOpenSwapModal()" title="Quản lý và phê duyệt đề xuất đổi ca" style="font-weight: 700; position: relative;">
-            <span>🔄 Đổi Ca</span>
-            <span class="swap-badge-count" id="badge-swap-count" style="display: none;">0</span>
-          </button>
-
-          <!-- Nút Trung Tâm Sao Lưu & Dữ Liệu (Task 27) -->
-          <button type="button" class="btn btn-secondary btn-sm" id="btn-open-backup-center" onclick="window.adminOpenBackupModal && window.adminOpenBackupModal()" title="Sao lưu và Phục hồi cơ sở dữ liệu (.json)" style="font-weight: 700;">
-            <span>💾 Sao Lưu & Dữ Liệu</span>
-          </button>
-
-          <!-- Nút Nhật Ký Thao Tác (#10) -->
-          <button type="button" class="btn btn-secondary btn-sm" id="btn-open-audit-log" onclick="window.adminOpenAuditModal && window.adminOpenAuditModal()" title="Xem nhật ký thao tác quản trị (lưu trên máy này)" style="font-weight: 700;">
-            <span>🧾 Nhật Ký</span>
-          </button>
-
-          <!-- Nút Trung Tâm Đồng Bộ Đám Mây (Cloud Sync) -->
-          <button type="button" class="btn btn-secondary btn-sm" id="btn-open-cloud-sync" onclick="window.adminOpenCloudSyncModal && window.adminOpenCloudSyncModal()" title="Đồng bộ đám mây đa thiết bị (Firebase Cloud Sync)" style="font-weight: 700; border-color: #38bdf8;">
-            <span id="badge-cloud-header-icon">☁️</span> <span>Đồng Bộ Cloud</span>
-          </button>
 
           <!-- Thông tin người dùng đăng nhập & Nút Đăng xuất -->
           <div class="admin-user-profile" id="admin-user-profile">
             <div class="admin-user-avatar" id="admin-user-avatar">A</div>
             <div class="admin-user-name" id="admin-user-name">Trưởng Ban</div>
             <button type="button" class="btn-admin-logout" id="btn-admin-logout" title="Đăng xuất khỏi phiên làm việc">
-              🚪 Đăng Xuất
+              <span aria-hidden="true">🚪</span> <span class="logout-label">Đăng Xuất</span>
             </button>
           </div>
+        </div>
+      </div>
+
+      <!-- ================================================================
+           TẦNG 2 CỦA APP BAR (bước A2): tab thật bên trái, 5 nút MỞ HỘP
+           THOẠI bên phải. Trước đây cả 8 nút nằm chung .header-actions nên
+           trông giống hệt nhau — không ai biết cái nào đổi trang, cái nào mở
+           hộp thoại. Năm nút công cụ mang aria-haspopup="dialog".
+           ================================================================ -->
+      <div class="header-subnav">
+        <!-- Tab chuyển đổi -->
+        <nav class="nav-tabs" aria-label="Tab quản trị">
+          <button class="tab-btn active" data-tab="tab-schedule-mgmt" id="btn-tab-schedule">
+            <span>📅 Lịch Trực & Xếp Ca</span>
+          </button>
+          <button class="tab-btn" data-tab="tab-student-mgmt" id="btn-tab-students">
+            <span>👥 Quản Lý Sinh Viên</span>
+            <span class="tab-badge" id="badge-admin-student-count">0</span>
+          </button>
+          <button class="tab-btn" data-tab="tab-event-mgmt" id="btn-tab-events">
+            <span>🎟️ Sự Kiện & Tour</span>
+            <span class="tab-badge" id="badge-events-count">0</span>
+          </button>
+        </nav>
+
+        <div class="header-tools" role="group" aria-label="Công cụ quản trị">
+          <!-- Nút Quản lý quyền truy cập -->
+          <button type="button" class="btn btn-secondary btn-sm btn--text header-tool-btn" id="btn-open-user-mgmt" aria-haspopup="dialog" title="Cấp quyền truy cập cho cán bộ & đổi mật khẩu">
+            <span class="header-tool-ico" aria-hidden="true">🔑</span>
+            <span class="header-tool-label">Cấp Quyền &amp; Đổi MK</span>
+          </button>
+
+          <!-- Nút Quản lý Đổi Ca (Task 26) -->
+          <button type="button" class="btn btn-secondary btn-sm btn--text header-tool-btn" id="btn-open-swap-mgmt" aria-haspopup="dialog" onclick="window.adminOpenSwapModal && window.adminOpenSwapModal()" title="Quản lý và phê duyệt đề xuất đổi ca">
+            <span class="header-tool-ico" aria-hidden="true">🔄</span>
+            <span class="header-tool-label">Đổi Ca</span>
+            <span class="swap-badge-count" id="badge-swap-count" style="display: none;">0</span>
+          </button>
+
+          <!-- Nút Trung Tâm Sao Lưu & Dữ Liệu (Task 27) -->
+          <button type="button" class="btn btn-secondary btn-sm btn--text header-tool-btn" id="btn-open-backup-center" aria-haspopup="dialog" onclick="window.adminOpenBackupModal && window.adminOpenBackupModal()" title="Sao lưu và Phục hồi cơ sở dữ liệu (.json)">
+            <span class="header-tool-ico" aria-hidden="true">💾</span>
+            <span class="header-tool-label">Sao Lưu &amp; Dữ Liệu</span>
+          </button>
+
+          <!-- Nút Nhật Ký Thao Tác (#10) -->
+          <button type="button" class="btn btn-secondary btn-sm btn--text header-tool-btn" id="btn-open-audit-log" aria-haspopup="dialog" onclick="window.adminOpenAuditModal && window.adminOpenAuditModal()" title="Xem nhật ký thao tác quản trị (lưu trên máy này)">
+            <span class="header-tool-ico" aria-hidden="true">🧾</span>
+            <span class="header-tool-label">Nhật Ký</span>
+          </button>
+
+          <!-- Nút Trung Tâm Đồng Bộ Đám Mây (Cloud Sync) -->
+          <button type="button" class="btn btn-secondary btn-sm btn--text header-tool-btn" id="btn-open-cloud-sync" aria-haspopup="dialog" onclick="window.adminOpenCloudSyncModal && window.adminOpenCloudSyncModal()" title="Đồng bộ đám mây đa thiết bị (Firebase Cloud Sync)">
+            <span class="header-tool-ico" id="badge-cloud-header-icon">☁️</span>
+            <span class="header-tool-label">Đồng Bộ Cloud</span>
+          </button>
         </div>
       </div>
     </header>
@@ -471,26 +381,26 @@
     </div>
 
     <div class="sticky-hero-actions">
-      <button type="button" class="btn btn-success btn-sm" id="btn-sticky-save-cloud" onclick="window.adminForceSyncCloud && window.adminForceSyncCloud()" style="font-weight: 800; background: #059669; color: #fff; border-color: #059669; box-shadow: 0 2px 8px rgba(5,150,105,0.35);" title="Lưu toàn bộ thay đổi hiện tại và đẩy lên Cloud ngay (cần đăng nhập Google cán bộ)">
+      <button type="button" class="btn btn-success btn-sm btn--tonal btn-cloud-save" id="btn-sticky-save-cloud" onclick="window.adminForceSyncCloud && window.adminForceSyncCloud()" title="Lưu toàn bộ thay đổi hiện tại và đẩy lên Cloud ngay (cần đăng nhập Google cán bộ)">
         <span id="btn-sticky-save-cloud-label">☁️ Lưu &amp; Đẩy Cloud</span>
       </button>
-      <button type="button" class="btn btn-primary btn-sm" id="btn-sticky-auto-schedule" style="font-weight: 700; box-shadow: 0 2px 8px var(--primary-glow);">
+      <button type="button" class="btn btn-primary btn-sm" id="btn-sticky-auto-schedule">
         <span>⚡ Xếp Ca Nhanh</span>
       </button>
-      <button type="button" class="btn btn-secondary btn-sm" id="btn-sticky-swap-mgmt" onclick="window.adminOpenSwapModal && window.adminOpenSwapModal()" style="font-weight: 700;" title="Quản lý đề xuất đổi ca">
+      <button type="button" class="btn btn-secondary btn-sm sticky-hero-btn" id="btn-sticky-swap-mgmt" aria-haspopup="dialog" onclick="window.adminOpenSwapModal && window.adminOpenSwapModal()" title="Quản lý đề xuất đổi ca">
         <span>🔄 Đổi Ca</span>
         <span class="swap-badge-count" id="badge-sticky-swap-count" style="display: none;">0</span>
       </button>
-      <button type="button" class="btn btn-secondary btn-sm" id="btn-sticky-backup-center" onclick="window.adminOpenBackupModal && window.adminOpenBackupModal()" style="font-weight: 700;" title="Trung tâm sao lưu dữ liệu">
+      <button type="button" class="btn btn-secondary btn-sm sticky-hero-btn" id="btn-sticky-backup-center" aria-haspopup="dialog" onclick="window.adminOpenBackupModal && window.adminOpenBackupModal()" title="Trung tâm sao lưu dữ liệu">
         <span>💾 Sao Lưu</span>
       </button>
-      <button type="button" class="btn btn-secondary btn-sm" id="btn-sticky-import-form" onclick="window.adminOpenFormImport && window.adminOpenFormImport()" style="font-weight: 700; background: #f0fdf4; color: #166534; border-color: #bbf7d0;" title="Nhập file CSV phản hồi Google Form cho tháng đang mở">
+      <button type="button" class="btn btn-secondary btn-sm btn--tonal btn-import-form sticky-hero-btn" id="btn-sticky-import-form" aria-haspopup="dialog" onclick="window.adminOpenFormImport && window.adminOpenFormImport()" title="Nhập file CSV phản hồi Google Form cho tháng đang mở">
         <span>📥 Nhập Google Form</span>
       </button>
-      <button type="button" class="btn btn-secondary btn-sm" id="btn-sticky-quick-copy" style="font-weight: 700;" title="Sao chép nhanh sang Google Sheets">
+      <button type="button" class="btn btn-secondary btn-sm sticky-hero-btn" id="btn-sticky-quick-copy" title="Sao chép nhanh sang Google Sheets">
         <span>📋 Copy Google Sheets</span>
       </button>
-      <button type="button" class="btn btn-secondary btn-sm" id="btn-sticky-open-excel" style="font-weight: 700;" title="Mở bảng tính Excel UTE">
+      <button type="button" class="btn btn-secondary btn-sm sticky-hero-btn" id="btn-sticky-open-excel" aria-haspopup="dialog" title="Mở bảng tính Excel UTE">
         <span>📊 Xuất Excel</span>
       </button>
     </div>
@@ -572,9 +482,9 @@
             <h3 class="hero-cluster-label" id="hero-cluster-primary-label">
               <span class="hero-cluster-dot" aria-hidden="true"></span>Hành động chính
             </h3>
-            <div class="form-group" style="margin-bottom: 0.75rem; min-width: 0;">
+            <div class="form-group hero-field">
               <label class="form-label" for="admin-scheduling-mode">Chế độ xếp lịch của tháng</label>
-              <select class="form-input" id="admin-scheduling-mode" aria-describedby="scheduling-mode-hint" style="width: 100%; min-width: 0;">
+              <select class="form-input hero-field-select" id="admin-scheduling-mode" aria-describedby="scheduling-mode-hint">
                 <option value="balanced">1 Mới + 1 Cũ</option>
                 <option value="any-role">Không phân biệt Cũ/Mới</option>
                 <option value="new-first" hidden disabled>Bảo đảm mỗi người Mới 1 ca/tháng</option>
@@ -602,19 +512,19 @@
               bộ xếp ca chạy y hệt như khi chưa có tính năng này.
             -->
             <div class="form-group" id="admin-history-fairness-group">
-              <label class="form-label" for="admin-history-fairness">
-                <input type="checkbox" id="admin-history-fairness" checked aria-describedby="scheduling-mode-hint">
+              <label class="form-label admin-check-label" for="admin-history-fairness">
+                <input type="checkbox" id="admin-history-fairness" class="admin-checkbox" checked aria-describedby="scheduling-mode-hint">
                 Tính công bằng theo 3 tháng gần nhất
               </label>
             </div>
             <div class="action-group action-group--primary">
-              <button class="btn btn-primary btn-hero-primary" id="btn-admin-auto-schedule" style="font-weight: 700;">
+              <button class="btn btn-primary btn-hero-primary" id="btn-admin-auto-schedule">
                 <span>⚡ TỰ ĐỘNG PHÂN BỔ LỊCH</span>
               </button>
-              <button class="btn btn-success" id="btn-hero-sync-cloud" onclick="window.adminForceSyncCloud && window.adminForceSyncCloud()" style="font-weight: 700; background: #059669; color: #fff; border-color: #059669;" title="Lưu và đồng bộ toàn bộ dữ liệu lên Cloud Firebase ngay lập tức">
+              <button class="btn btn-success btn--tonal btn-cloud-save" id="btn-hero-sync-cloud" onclick="window.adminForceSyncCloud && window.adminForceSyncCloud()" title="Lưu và đồng bộ toàn bộ dữ liệu lên Cloud Firebase ngay lập tức">
                 <span>☁️ LƯU LÊN CLOUD</span>
               </button>
-              <button class="btn btn-secondary" id="btn-hero-import-form" onclick="window.adminOpenFormImport && window.adminOpenFormImport()" style="font-weight: 700; background: #f0fdf4; color: #166534; border-color: #bbf7d0;" title="Nhập file CSV phản hồi Google Form cho tháng đang mở">
+              <button class="btn btn-secondary btn--tonal btn-import-form" id="btn-hero-import-form" aria-haspopup="dialog" onclick="window.adminOpenFormImport && window.adminOpenFormImport()" title="Nhập file CSV phản hồi Google Form cho tháng đang mở">
                 <span>📥 NHẬP GOOGLE FORM</span>
               </button>
             </div>
@@ -637,18 +547,16 @@
             </div>
           </section>
 
-          <!-- NHÓM 3 · NGUY HIỂM -->
-          <section class="hero-cluster hero-cluster--danger" aria-labelledby="hero-cluster-danger-label">
-            <h3 class="hero-cluster-label" id="hero-cluster-danger-label">
-              <span class="hero-cluster-dot" aria-hidden="true"></span>Nguy hiểm · Xóa dữ liệu
-            </h3>
+          <!-- NHÓM 3 · NGUY HIỂM (D7: nằm sau <details>, mặc định đóng) -->
+          <details class="danger-zone hero-cluster hero-cluster--danger">
+            <summary id="hero-cluster-danger-label">Xóa dữ liệu…</summary>
             <div class="action-group">
               <button class="btn btn-danger-outline btn-sm" id="btn-clear-week" title="Xóa toàn bộ người đã xếp trong tuần đang xem để xếp lại; giữ nguyên các tuần khác và danh sách CTV"><span>🗑️ Xóa Tuần Này</span></button>
               <button class="btn btn-danger-outline btn-sm" id="btn-clear-schedule"><span>🗑️ Xóa Lịch</span></button>
               <button class="btn btn-danger-outline btn-sm" id="btn-clear-students"><span>👥 Xóa SV</span></button>
             </div>
             <p class="hero-cluster-hint hero-cluster-hint--danger">⚠️ Xóa không hoàn tác được. Chỉ bấm khi đã sao lưu lên Cloud và kết thúc nhập liệu.</p>
-          </section>
+          </details>
 
         </div>
       </section>
@@ -749,7 +657,7 @@
           <div class="admin-config-grid">
             <!-- Chế độ mở cổng -->
             <div>
-              <label class="form-label" style="font-weight: 700; margin-bottom: 0.5rem;">Chế Độ Mở Cổng Đăng Ký:</label>
+              <label class="form-label reg-config-grouplabel">Chế Độ Mở Cổng Đăng Ký:</label>
               <div class="mode-radio-group" role="radiogroup" aria-label="Chế độ mở cổng đăng ký">
                 <label class="mode-radio-card active" id="card-mode-open" for="admin-mode-open">
                   <input type="radio" id="admin-mode-open" name="adminRegMode" value="always_open" checked aria-label="Chế độ Mở tự do (Luôn mở)">
@@ -778,19 +686,19 @@
             <!-- Cài đặt thời gian mở - đóng -->
             <div id="time-window-inputs-container">
               <div class="datetime-field-group">
-                <label class="form-label" for="admin-reg-start" style="font-weight: 700;">
+                <label class="form-label reg-config-fieldlabel" for="admin-reg-start">
                   📅 Thời Gian Bắt Đầu Mở Cổng:
                 </label>
                 <input type="datetime-local" id="admin-reg-start" class="form-input" aria-label="Thời Gian Bắt Đầu Mở Cổng">
               </div>
 
-              <div class="datetime-field-group" style="margin-top: 0.85rem;">
-                <label class="form-label" for="admin-reg-end" style="font-weight: 700;">
+              <div class="datetime-field-group datetime-field-group--spaced">
+                <label class="form-label reg-config-fieldlabel" for="admin-reg-end">
                   ⌛ Hạn Chót Đóng Cổng:
                 </label>
                 <input type="datetime-local" id="admin-reg-end" class="form-input" aria-label="Hạn Chót Đóng Cổng">
                 <div class="datetime-presets">
-                  <span style="font-size: 0.73rem; color: var(--text-muted); align-self: center;">Nhanh:</span>
+                  <span class="datetime-presets-label">Nhanh:</span>
                   <button type="button" class="preset-chip" id="btn-preset-now">Bắt đầu từ bây giờ</button>
                   <button type="button" class="preset-chip" id="btn-preset-3days">+3 Ngày</button>
                   <button type="button" class="preset-chip" id="btn-preset-5days">+5 Ngày</button>
@@ -798,8 +706,8 @@
                 </div>
               </div>
 
-              <div class="datetime-field-group" style="margin-top: 0.85rem;">
-                <label class="form-label" for="admin-reg-closed-msg" style="font-weight: 700;">
+              <div class="datetime-field-group datetime-field-group--spaced">
+                <label class="form-label reg-config-fieldlabel" for="admin-reg-closed-msg">
                   📢 Thông Báo Hiển Thị Khi Đóng Cổng:
                 </label>
                 <input type="text" id="admin-reg-closed-msg" class="form-input" placeholder="Ví dụ: Cổng đăng ký tạm khóa để ban điều hành chốt danh sách…" aria-label="Thông Báo Hiển Thị Khi Đóng Cổng">
@@ -808,26 +716,26 @@
           </div>
 
           <!-- Tùy chọn Công bố / Hiển thị Lịch trực trên Cổng Sinh Viên -->
-          <div style="margin-top: 1.25rem; padding: 0.9rem 1.1rem; background: var(--bg-subtle); border-radius: var(--radius-sm); border: 1.5px dashed var(--border-color); display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.75rem;">
+          <div class="publish-switch-row">
             <div>
-              <div style="font-weight: 700; font-size: 0.92rem; color: var(--text-main); display: flex; align-items: center; gap: 0.5rem;">
+              <div class="publish-switch-title">
                 <span>📢 Hiển Thị Lịch Trực Trên Cổng Sinh Viên</span>
-                <span class="badge" id="admin-publish-status-tag" style="background: var(--danger-bg); color: var(--danger-text); border: 1px solid var(--danger); font-size: 0.75rem;">Đang Tạm Ẩn</span>
+                <span class="badge publish-status-tag" id="admin-publish-status-tag">Đang Tạm Ẩn</span>
               </div>
-              <div style="font-size: 0.8rem; color: var(--text-muted); margin-top: 0.25rem;">
+              <div class="publish-switch-desc">
                 Khi cổng đang mở đăng ký, mặc định lịch trực sẽ ẩn. Bật tùy chọn này để cho phép sinh viên xem lịch trực tuần và tra cứu MSSV ngay —
                 đồng thời <strong>khoá phần chọn ca rảnh</strong> (hai việc này loại trừ nhau). Tắt lại là mở đăng ký và ẩn lịch.
               </div>
             </div>
-            <label for="admin-reg-publish-schedule" style="display: inline-flex; align-items: center; gap: 0.6rem; cursor: pointer; user-select: none;">
-              <input type="checkbox" id="admin-reg-publish-schedule" name="adminPublishSchedule" style="width: 1.25rem; height: 1.25rem; cursor: pointer; accent-color: var(--primary);" aria-label="Hiển Thị Lịch Trực Trên Cổng Sinh Viên">
-              <span style="font-weight: 700; font-size: 0.86rem;" id="admin-reg-publish-label">Tạm ẩn lịch trực</span>
+            <label for="admin-reg-publish-schedule" class="publish-switch-label">
+              <input type="checkbox" id="admin-reg-publish-schedule" name="adminPublishSchedule" class="admin-checkbox" aria-label="Hiển Thị Lịch Trực Trên Cổng Sinh Viên">
+              <span class="publish-switch-text" id="admin-reg-publish-label">Tạm ẩn lịch trực</span>
             </label>
           </div>
 
-          <div style="margin-top: 1.25rem; display: flex; align-items: center; justify-content: flex-end; gap: 0.75rem; border-top: 1px solid var(--border-color); padding-top: 0.85rem;">
-            <span id="config-save-hint" style="font-size: 0.8rem; color: var(--text-muted); margin-right: auto;"></span>
-            <button type="submit" class="btn btn-primary" id="btn-save-reg-config" style="padding: 0.55rem 1.4rem;">
+          <div class="reg-config-foot">
+            <span id="config-save-hint" class="reg-config-savehint"></span>
+            <button type="submit" class="btn btn-primary" id="btn-save-reg-config">
               <span>💾 Lưu Cấu Hình Thời Gian Cổng</span>
             </button>
           </div>
@@ -839,27 +747,27 @@
       <div id="schedule-coverage-summary" class="card" aria-live="polite" hidden style="padding: 1rem 1.25rem; margin-bottom: 1.25rem;"></div>
 
       <!-- Thanh Điều Hướng Tháng & Tự Động Sao Lưu (Task Month Switcher & Auto-Backup) -->
-      <div class="card schedule-month-card" style="margin-bottom: 1.25rem; padding: 1rem 1.25rem; background: var(--bg-card); border: 1.5px solid var(--border-color); border-radius: var(--radius-md); box-shadow: var(--shadow-sm);">
-        <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 1rem;">
+      <div class="card schedule-month-card">
+        <div class="month-bar">
           <!-- Khối bên trái: Nút Tháng Trước, Tiêu đề Tháng hiện tại, Nút Tháng Tiếp Theo -->
-          <div style="display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap;">
-            <button type="button" class="btn btn-secondary btn-sm" id="btn-admin-prev-month" title="Quay lại tháng trước">
+          <div class="month-bar-nav">
+            <button type="button" class="btn btn-secondary btn-sm month-nav-btn" id="btn-admin-prev-month" title="Quay lại tháng trước">
               <span>◀ Tháng Trước</span>
             </button>
-            <div style="display: flex; align-items: center; gap: 0.5rem; background: var(--bg-body, rgba(99, 102, 241, 0.05)); padding: 0.35rem 0.85rem; border-radius: var(--radius-sm); border: 1px solid var(--border-color);">
-              <span style="font-size: 1.15rem; font-weight: 800; color: var(--primary);">📅 <span id="admin-current-month-title">Tháng 10/2026</span></span>
-              <span class="badge" id="admin-month-status-badge" style="background: rgba(16, 185, 129, 0.15); color: #10b981; font-size: 0.76rem; font-weight: 700;">Đang Áp Dụng</span>
+            <div class="month-bar-title">
+              <span class="month-bar-name">📅 <span id="admin-current-month-title">Tháng 10/2026</span></span>
+              <span class="badge month-status-badge" id="admin-month-status-badge">Đang Áp Dụng</span>
             </div>
-            <button type="button" class="btn btn-primary btn-sm" id="btn-admin-next-month" title="Chuyển sang tháng tiếp theo (Tự động sao lưu tháng hiện tại)">
+            <button type="button" class="btn btn-primary btn-sm month-nav-btn" id="btn-admin-next-month" title="Chuyển sang tháng tiếp theo (Tự động sao lưu tháng hiện tại)">
               <span>Tháng Tiếp Theo ▶</span>
             </button>
           </div>
 
           <!-- Khối bên phải: Chọn nhanh danh sách tháng (10, 11, 12, 13…) + Tự động sao lưu -->
-          <div style="display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap;">
-            <div style="display: flex; align-items: center; gap: 0.4rem;">
-              <label for="admin-select-quick-month" style="font-size: 0.84rem; font-weight: 700; color: var(--text-muted); cursor: pointer;">Chuyển nhanh:</label>
-              <select id="admin-select-quick-month" class="form-input" style="padding: 0.4rem 0.75rem; font-size: 0.86rem; width: auto; font-weight: 700; min-width: 170px;" aria-label="Chọn tháng cần quản lý">
+          <div class="month-bar-tools">
+            <div class="month-quick-pick">
+              <label for="admin-select-quick-month" class="month-quick-label">Chuyển nhanh:</label>
+              <select id="admin-select-quick-month" class="form-input month-quick-select" aria-label="Chọn tháng cần quản lý">
                 <option value="2026-09">Tháng 09/2026</option>
                 <option value="2026-10" selected>Tháng 10/2026 (Hiện tại)</option>
                 <option value="2026-11">Tháng 11/2026</option>
@@ -872,10 +780,10 @@
             <button type="button" class="btn btn-secondary btn-sm" id="btn-admin-manual-backup-month" title="Chủ động sao lưu snapshot cho tháng này ngay bây giờ" onclick="window.adminQuickBackupCurrentMonth && window.adminQuickBackupCurrentMonth()">
               <span>💾 Sao Lưu Tháng Này</span>
             </button>
-            <button type="button" class="btn btn-secondary btn-sm" id="btn-month-snapshot" onclick="window.adminOpenMonthSnapshot()">📋 Hồ sơ tháng</button>
+            <button type="button" class="btn btn-secondary btn-sm" id="btn-month-snapshot" aria-haspopup="dialog" onclick="window.adminOpenMonthSnapshot()">📋 Hồ sơ tháng</button>
           </div>
         </div>
-        <div style="margin-top: 0.65rem; font-size: 0.8rem; color: var(--text-muted); display: flex; align-items: center; gap: 0.5rem; border-top: 1px dashed var(--border-color); padding-top: 0.5rem;">
+        <div class="month-bar-note">
           <span>💡 <em>Khi bạn chuyển sang tháng tiếp theo (vd: Tháng 11, 12, 13…), hệ thống sẽ <strong>tự động sao lưu toàn bộ ca trực & công của tháng cũ</strong> vào Đám mây để lưu trữ vĩnh viễn.</em></span>
         </div>
       </div>
@@ -884,13 +792,13 @@
       <div class="card timetable-card">
         <div class="card-header">
           <div>
-            <h3 class="card-title">🕒 Bảng Phân Công 10 Ca Trực Trong Tuần - <span id="admin-timetable-month-subtitle" style="color:var(--primary);">Tháng 10/2026</span> (Thứ 2 - Thứ 6)</h3>
+            <h3 class="card-title">🕒 Bảng Phân Công 10 Ca Trực Trong Tuần - <span id="admin-timetable-month-subtitle" class="card-title-month">Tháng 10/2026</span> (Thứ 2 - Thứ 6)</h3>
             <p class="card-desc">Nhấn nút 🔄 trong từng thẻ nhân sự để hoán đổi hoặc chỉ định người trực thủ công</p>
           </div>
-          <div style="display: flex; align-items: center; gap: 0.85rem; flex-wrap: wrap;">
+          <div class="grid-toolbar">
             <!-- Số người/ca của RIÊNG tháng đang mở: đặt ngay bảng phân công để dễ thấy -->
-            <div style="display: flex; align-items: center; gap: 0.45rem;">
-              <span style="font-size: 0.8rem; font-weight: 700; color: var(--text-muted);">👥 Số người/ca:</span>
+            <div class="grid-toolbar-group">
+              <span class="grid-toolbar-label">👥 Số người/ca:</span>
               <div class="filter-group" id="month-capacity-control" role="group" aria-label="Số người mỗi ca của tháng đang mở">
                 <button type="button" class="filter-btn" data-month-capacity="1" id="btn-month-capacity-1" title="Mỗi ca tự động xếp 1 người">1 người</button>
                 <button type="button" class="filter-btn active" data-month-capacity="2" id="btn-month-capacity-2" title="Mỗi ca tự động xếp 2 người theo chế độ đã chọn">2 người</button>
@@ -908,8 +816,8 @@
             </div>
 
             <!-- Bộ chọn 4 Tuần Trong Tháng (chỉ hiển thị khi ở chế độ Xem Từng Tuần) -->
-            <div id="admin-single-week-controls" style="display: flex; align-items: center; gap: 0.4rem;">
-              <span style="font-size: 0.8rem; font-weight: 700; color: var(--text-muted);">🗓️ Tuần:</span>
+            <div id="admin-single-week-controls" class="grid-toolbar-group">
+              <span class="grid-toolbar-label">🗓️ Tuần:</span>
               <div class="filter-group" id="admin-week-selector">
                 <button class="filter-btn active" data-week="1" id="btn-admin-week-1">Tuần 1</button>
                 <button class="filter-btn" data-week="2" id="btn-admin-week-2">Tuần 2</button>
@@ -920,7 +828,7 @@
 
           </div>
         </div>
-        <div class="card-body" style="padding: 1rem;">
+        <div class="card-body card-body--tight">
           <!-- Chế độ Xem Từng Tuần -->
           <div id="admin-single-week-wrapper" class="timetable-wrapper">
             <div class="timetable-grid" id="admin-timetable-grid">
@@ -943,7 +851,7 @@
               </div>
 
               <div class="master-nav-right">
-                <span class="master-scroll-hint">💡 Giữ chuột kéo (drag) hoặc lăn chuột để xem 4 tuần</span>
+                <span class="master-scroll-hint">💡 Cuộn ngang hoặc dùng nút mũi tên để xem 4 tuần</span>
                 <div class="master-arrow-btns">
                   <button type="button" class="btn btn-secondary btn-sm master-arrow-btn" id="btn-master-scroll-left" title="Cuộn sang trái (Tuần trước)">
                     <span>◀ Tuần Trước</span>
@@ -954,7 +862,7 @@
                 </div>
 
                 <!-- Đổi kiểu hiển thị: Cuộn Ngang ↔ Xếp Dọc -->
-                <div class="view-mode-toggle" id="master-layout-toggle" style="margin-left: 0.5rem;">
+                <div class="view-mode-toggle master-layout-toggle" id="master-layout-toggle">
                   <button type="button" class="view-mode-btn active" id="btn-layout-horizontal" title="Hiển thị cuộn ngang 4 tuần liên tiếp">
                     <span>↔️ Cuộn Ngang</span>
                   </button>
@@ -1017,25 +925,32 @@
             <h2 class="card-title">👥 Quản Lý Hồ Sơ Sinh Viên Đăng Ký</h2>
             <p class="card-desc">Xem, chỉnh sửa ca rảnh, thêm mới hoặc xóa sinh viên trong hệ thống</p>
           </div>
-          <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
-            <button class="btn btn-success btn-sm" id="btn-sync-students-cloud" onclick="window.adminForceSyncCloud && window.adminForceSyncCloud()" style="font-weight: 700; background: #059669; color: #fff; border-color: #059669;" title="Lưu và đồng bộ danh sách CTV lên Cloud Firebase ngay lập tức">
+          <!-- Một nút chính duy nhất (+ Thêm Sinh Viên Mới). Nhóm "Nhập dữ
+               liệu" là nút tonal; nút xoá toàn bộ CTV nằm sau <details
+               class="danger-zone"> đóng sẵn (D7) nên không còn đứng cạnh nút
+               chính nữa. -->
+          <div class="student-toolbar-actions">
+            <button class="btn btn-success btn-sm btn--tonal btn-cloud-save" id="btn-sync-students-cloud" onclick="window.adminForceSyncCloud && window.adminForceSyncCloud()" title="Lưu và đồng bộ danh sách CTV lên Cloud Firebase ngay lập tức">
               <span>☁️ Lưu Lên Cloud</span>
             </button>
-            <button class="btn btn-secondary btn-sm" id="btn-open-import-modal" style="font-weight: 700; background: #e0f2fe; color: #0369a1; border-color: #bae6fd;" title="Nhập hàng loạt sinh viên từ file Excel / CSV khảo sát">
+            <button class="btn btn-secondary btn-sm btn--tonal btn-import-form" id="btn-open-import-modal" aria-haspopup="dialog" title="Nhập hàng loạt sinh viên từ file Excel / CSV khảo sát">
               <span>📥 Nhập Từ Excel / CSV</span>
             </button>
-            <button class="btn btn-secondary btn-sm" id="btn-open-form-import" style="font-weight: 700; background: #f0fdf4; color: #166534; border-color: #bbf7d0;" title="Nhập file CSV phản hồi Google Form (4 cột ngày) cho tháng đang mở">
+            <button class="btn btn-secondary btn-sm btn--tonal btn-import-form" id="btn-open-form-import" aria-haspopup="dialog" title="Nhập file CSV phản hồi Google Form (4 cột ngày) cho tháng đang mở">
               <span>📥 Nhập Google Form</span>
             </button>
-            <button class="btn btn-primary btn-sm" id="btn-open-add-student">
-              <span>+ Thêm Sinh Viên Mới</span>
-            </button>
-            <button class="btn btn-secondary btn-sm" id="btn-load-ute-preset" style="font-weight: 700; background: #f0fdf4; color: #15803d; border-color: #bbf7d0;" title="Nạp nhanh danh sách CTV chuẩn của Ban Tuyển Sinh HCM-UTE">
+            <button class="btn btn-secondary btn-sm btn--tonal btn-import-form" id="btn-load-ute-preset" title="Nạp nhanh danh sách CTV chuẩn của Ban Tuyển Sinh HCM-UTE">
               <span>🎓 Nạp Danh Sách UTE</span>
             </button>
-            <button class="btn btn-danger-outline btn-sm" id="btn-reset-data" style="font-weight: 700; background: #fff1f2; color: #be123c; border-color: #fda4af;" title="Xóa toàn bộ hồ sơ sinh viên đã đăng ký trong hệ thống">
-              <span>👥 Xóa Toàn Bộ SV</span>
+            <button class="btn btn-primary btn-sm" id="btn-open-add-student" aria-haspopup="dialog">
+              <span>+ Thêm Sinh Viên Mới</span>
             </button>
+            <details class="danger-zone student-danger-zone">
+              <summary>Xóa dữ liệu…</summary>
+              <button class="btn btn-danger-outline btn-sm" id="btn-reset-data" title="Xóa toàn bộ hồ sơ sinh viên đã đăng ký trong hệ thống">
+                <span>👥 Xóa Toàn Bộ SV</span>
+              </button>
+            </details>
           </div>
         </div>
         <div class="card-body">
@@ -1044,21 +959,21 @@
           <div id="pending-claim-box" style="display: none;"></div>
 
           <!-- Số lượng CTV đã đăng ký ca rảnh cho tháng đang mở -->
-          <div id="student-registration-summary" style="display: flex; align-items: center; gap: 0.85rem; flex-wrap: wrap; padding: 0.8rem 1rem; margin-bottom: 1rem; border: 1px solid #bfdbfe; background: #eff6ff; border-radius: var(--radius-md);">
-            <div aria-hidden="true" style="width: 38px; height: 38px; flex: 0 0 38px; border-radius: 10px; background: #dbeafe; display: flex; align-items: center; justify-content: center; font-size: 1.15rem;">📝</div>
+          <div id="student-registration-summary" class="student-reg-summary">
+            <div class="student-reg-icon" aria-hidden="true">📝</div>
             <div>
-              <div style="font-size: 0.78rem; font-weight: 700; color: #1d4ed8; text-transform: uppercase; letter-spacing: 0.02em;">
+              <div class="student-reg-eyebrow">
                 Sinh viên đã đăng ký ca tháng <span id="student-reg-month-label">10/2026</span>
               </div>
-              <div style="font-size: 1.25rem; font-weight: 800; color: #1e3a8a; line-height: 1.25;">
+              <div class="student-reg-value">
                 <strong id="student-reg-count">0</strong>
-                <span style="font-size: 0.9rem; font-weight: 600; color: #1e40af;">/ <span id="student-reg-total">0</span> CTV</span>
+                <span class="student-reg-total">/ <span id="student-reg-total">0</span> CTV</span>
               </div>
             </div>
-            <div id="student-reg-shifts" style="margin-left: auto; font-size: 0.82rem; font-weight: 600; color: #1e40af; text-align: right;">
+            <div id="student-reg-shifts" class="student-reg-shifts">
               Tổng lượt ca rảnh: 0
             </div>
-            <div class="filter-group" role="group" aria-label="Lọc theo đăng ký ca" style="width: 100%; flex-wrap: wrap; gap: 0.35rem;">
+            <div class="filter-group student-reg-filters" role="group" aria-label="Lọc theo đăng ký ca">
               <button type="button" class="filter-btn active" data-registration-filter="all" aria-pressed="true">Tất cả</button>
               <button type="button" class="filter-btn" data-registration-filter="registered" aria-pressed="false">Đã đăng ký ca</button>
               <button type="button" class="filter-btn" data-registration-filter="unregistered" aria-pressed="false">Chưa đăng ký ca</button>
@@ -1079,10 +994,10 @@
           </div>
 
           <!-- Floating Bulk Action Bar (#bulk-student-actions) -->
-          <div id="bulk-student-actions" class="bulk-actions-bar" style="display: none; margin-bottom: 1rem; padding: 0.85rem 1.25rem; background: var(--bg-card); border: 1.5px solid var(--primary); border-radius: var(--radius-md); box-shadow: var(--shadow-md); align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.75rem;">
-            <div style="font-weight: 600;">Đã chọn <strong id="bulk-selected-count" style="color: var(--primary); font-size: 1.1rem;">0</strong> sinh viên:</div>
-            <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
-              <button type="button" class="btn btn-warning-outline btn-sm" id="btn-bulk-clear-shifts" style="border-color: #f59e0b; color: #d97706;"><span>🧹 Xóa ca đã chọn</span></button>
+          <div id="bulk-student-actions" class="bulk-actions-bar" style="display: none;">
+            <div class="bulk-actions-count">Đã chọn <strong id="bulk-selected-count">0</strong> sinh viên:</div>
+            <div class="bulk-actions-buttons">
+              <button type="button" class="btn btn-warning-outline btn-sm" id="btn-bulk-clear-shifts"><span>🧹 Xóa ca đã chọn</span></button>
               <button type="button" class="btn btn-danger-outline btn-sm" id="btn-bulk-delete-students"><span>🗑️ Xóa khỏi danh sách</span></button>
             </div>
           </div>
@@ -1099,8 +1014,8 @@
             <table class="data-table" id="table-students">
               <thead>
                 <tr>
-                  <th style="width: 40px; text-align: center;"><input type="checkbox" id="cb-student-select-all" title="Chọn tất cả"></th>
-                  <th style="width: 46px;">STT</th>
+                  <th class="col-select"><input type="checkbox" id="cb-student-select-all" title="Chọn tất cả" aria-label="Chọn tất cả CTV"></th>
+                  <th class="col-stt">STT</th>
                   <th>Họ và Tên</th>
                   <th>MSSV</th>
                   <th>Ca Rảnh Đã Đăng Ký</th>
@@ -1122,31 +1037,32 @@
          TAB QUẢN LÝ SỰ KIỆN NGOẠI KIỂM / TOUR TUYỂN SINH
          ================================================================== -->
     <div class="tab-content" id="tab-event-mgmt">
-      <div class="card" style="margin-bottom: 1.25rem;">
-        <div class="card-header" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
+      <div class="card event-tab-card">
+        <div class="card-header event-tab-header">
           <div>
             <h2 class="card-title">🎟️ Quản Lý Sự Kiện & Tour Tuyển Sinh</h2>
             <p class="card-desc">Ghi nhận hoạt động đi tour ngoại kiểm để tính công tự động vào bảng chấm công tháng</p>
           </div>
           <button type="button" class="btn btn-primary btn-sm" id="btn-add-event"
                   onclick="window.adminOpenAddEventModal && window.adminOpenAddEventModal()"
-                  title="Thêm một sự kiện / chương trình mới" style="font-weight: 700;">
+                  aria-haspopup="dialog"
+                  title="Thêm một sự kiện / chương trình mới">
             <span>➕ Thêm Sự Kiện</span>
           </button>
         </div>
-        <div class="card-body" style="padding: 1rem;">
+        <div class="card-body card-body--tight">
           <div class="data-table-container">
             <table class="data-table" id="table-events">
               <thead>
                 <tr>
-                  <th style="width: 50px; text-align: center;">STT</th>
+                  <th class="ev-col-stt">STT</th>
                   <th>Tên Sự Kiện</th>
-                  <th style="width: 130px;">Ngày Diễn Ra</th>
-                  <th style="width: 140px; text-align: center;">Buổi</th>
+                  <th class="ev-col-date">Ngày Diễn Ra</th>
+                  <th class="ev-col-session">Buổi</th>
                   <th>Địa Điểm</th>
-                  <th style="width: 190px;">CTV Tham Gia</th>
+                  <th class="ev-col-people">CTV Tham Gia</th>
                   <th class="ev-admin-col-reg">Đăng Ký</th>
-                  <th style="width: 90px; text-align: center;">Thao Tác</th>
+                  <th class="ev-col-actions">Thao Tác</th>
                 </tr>
               </thead>
               <tbody id="events-table-body">
@@ -2298,11 +2214,13 @@
           Người có quyền truy cập máy vẫn có thể sửa hoặc xoá — không dùng làm bằng chứng pháp lý.
         </div>
       </div>
-      <div class="modal-footer" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem;">
-        <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
+      <div class="modal-footer modal-footer--split">
+        <div class="modal-footer-group">
           <button type="button" class="btn btn-secondary btn-sm" id="btn-export-audit">⬇️ Xuất JSON</button>
           <button type="button" class="btn btn-danger-outline btn-sm" id="btn-clear-audit">🧹 Xoá nhật ký</button>
         </div>
+        <!-- Chỗ đặt nhãn phiên bản giao diện (js/admin.js dựng #admin-build-tag). -->
+        <span class="admin-build-slot" id="admin-build-slot"></span>
         <button type="button" class="btn btn-secondary btn-sm" id="btn-close-audit-footer">Đóng</button>
       </div>
     </div>

@@ -402,3 +402,205 @@ test('sinh viên: lịch đã công bố không để lộ vai trò trong DOM (1
   const bodyText = (await page.locator('body').innerText()).toLowerCase();
   expect(bodyText.includes('tập sự'), 'Trang sinh viên không được hiện chữ "tập sự"').toBe(false);
 });
+
+// ---------------------------------------------------------------------------
+// (f) BƯỚC A2 — APP BAR HAI TẦNG CỦA TRANG QUẢN TRỊ
+// ---------------------------------------------------------------------------
+/**
+ * Trước A2, tám nút và ba tab nằm chung một `.header-actions`: ở 390px khối đó
+ * cao 397px (nửa màn hình) và không có dấu hiệu nào phân biệt tab thật với nút
+ * mở hộp thoại. D10 chốt BA HÀNG, KHÔNG DÍNH, tổng ≤ 170px; test để mức 180px
+ * làm biên an toàn cho khác biệt font giữa các máy.
+ */
+test('admin 390px: app bar ba hàng, không dính, mọi nút header ≥ 44px', async ({ browser }) => {
+  const context = await browser.newContext({
+    viewport: { width: 390, height: 844 },
+    hasTouch: true
+  });
+  const page = await context.newPage();
+  try {
+    await blockExternalRequests(page);
+    await seed(page, { local: fixtures.adminLocal, session: fixtures.adminSession });
+    await page.goto('/admin.html');
+    await expect(page.locator('#admin-dashboard-container')).toBeVisible();
+    await page.waitForTimeout(400);
+
+    const header = await page.evaluate(() => {
+      const el = document.querySelector('header.app-header');
+      return {
+        height: Math.round(el.getBoundingClientRect().height),
+        position: getComputedStyle(el).position,
+        rows: el.querySelectorAll(':scope > *').length
+      };
+    });
+    expect(header.height, 'App bar quản trị ở 390px phải ≤ 180px').toBeLessThanOrEqual(180);
+    expect(header.position, 'D10: app bar quản trị không dính trên điện thoại').toBe('relative');
+    expect(header.rows, 'App bar gồm đúng hai vỏ: .header-container và .header-subnav').toBe(2);
+
+    // Tám điểm chạm của header: 2 nút theme, 1 đăng xuất, 5 nút công cụ.
+    const small = await page.evaluate(() => {
+      const sel = '.theme-pill-btn, #btn-admin-logout, .header-tool-btn';
+      return [...document.querySelectorAll(sel)]
+        .map(el => ({ id: el.id, r: el.getBoundingClientRect() }))
+        .filter(x => x.r.width < 44 || x.r.height < 44)
+        .map(x => `${x.id || '(không id)'} ${Math.round(x.r.width)}×${Math.round(x.r.height)}`);
+    });
+    expect(small, `Điểm chạm header nhỏ hơn 44px: ${small.join(', ')}`).toEqual([]);
+
+    // Năm nút công cụ phải tự khai báo là nút mở hộp thoại.
+    const haspopup = await page.locator('.header-tools [aria-haspopup="dialog"]').count();
+    expect(haspopup, 'Năm nút công cụ phải có aria-haspopup="dialog"').toBe(5);
+
+    await noHorizontalOverflow(page, 'admin 390px app bar');
+  } finally {
+    await context.close();
+  }
+});
+
+// ---------------------------------------------------------------------------
+// (g) BƯỚC A4 — VÙNG NGUY HIỂM VÀ HỘP XÁC NHẬN XOÁ
+// ---------------------------------------------------------------------------
+/**
+ * D7: ba nút xoá nằm sau `<details class="danger-zone">` đóng sẵn, nên không
+ * còn đứng cạnh nút chính "TỰ ĐỘNG PHÂN BỔ LỊCH".
+ * H4: `#danger-confirm-overlay` do js/admin.js dựng; trước A4 bộ thuộc tính
+ * a11y nằm ở `.modal-box` bên trong, nên vỏ ngoài — thứ mà js/a11y_modal.js
+ * theo dõi và trình đọc màn hình công bố — không phải hộp thoại với ai cả.
+ */
+test('admin: vùng nguy hiểm đóng sẵn, hộp xác nhận xoá đạt bộ H4', async ({ browser }) => {
+  const { context, page } = await openAdmin(browser, 1440);
+  try {
+    const zone = page.locator('details.danger-zone').first();
+    await expect(zone).toHaveCount(1);
+    expect(await zone.evaluate(el => el.open), 'D7: vùng nguy hiểm phải đóng sẵn').toBe(false);
+    await expect(page.locator('#btn-clear-schedule')).toBeHidden();
+
+    await zone.locator('summary').click();
+    await expect(page.locator('#btn-clear-schedule')).toBeVisible();
+    await page.locator('#btn-clear-schedule').click();
+
+    const overlay = page.locator('#danger-confirm-overlay');
+    await expect(overlay).toHaveAttribute('role', 'dialog');
+    await expect(overlay).toHaveAttribute('aria-modal', 'true');
+    await expect(overlay).toHaveAttribute('tabindex', '-1');
+    await expect(overlay).toHaveAttribute('aria-labelledby', 'danger-confirm-title');
+    await expect(page.locator('#danger-confirm-title')).toBeVisible();
+
+    // Esc đóng hộp thoại và KHÔNG xoá gì (nút xác nhận vẫn đang disabled).
+    await page.locator('#danger-confirm-input').focus();
+    await page.keyboard.press('Escape');
+    await expect(overlay).toBeHidden();
+    await expect(page.locator('#admin-timetable-grid')).toBeVisible();
+  } finally {
+    await context.close();
+  }
+});
+
+// ---------------------------------------------------------------------------
+// (h) BƯỚC A5 — CLASS TRẠNG THÁI CỦA Ô LỊCH DO JS ĐẶT
+// ---------------------------------------------------------------------------
+/**
+ * Mỗi `.shift-duty-slot` phải mang ĐÚNG MỘT trong `is-full` / `is-warning` /
+ * `is-empty`, và class đó phải khớp pill trạng thái bên trong. CSS tô nền và
+ * vạch 3px theo class này, nên lệch một cái là ô báo sai trạng thái.
+ */
+test('admin: mỗi ô lịch có đúng một class is-* khớp pill trạng thái', async ({ browser }) => {
+  const { context, page } = await openAdmin(browser, 1440);
+  try {
+    await page.locator('#btn-admin-auto-schedule').click();
+    await page.waitForTimeout(1200);
+
+    const report = await page.evaluate(() => {
+      const states = ['is-full', 'is-warning', 'is-empty'];
+      const bad = [];
+      let count = 0;
+      document.querySelectorAll('#admin-timetable-grid .shift-duty-slot').forEach(slot => {
+        count++;
+        const found = states.filter(s => slot.classList.contains(s));
+        const pill = slot.querySelector('.shift-status-pill');
+        const pillState = pill && ['full', 'warning', 'empty'].find(s => pill.classList.contains(s));
+        if (found.length !== 1) {
+          bad.push(`${slot.dataset.shiftId}: ${found.length} class is-*`);
+        } else if (found[0] !== `is-${pillState}`) {
+          bad.push(`${slot.dataset.shiftId}: ${found[0]} nhưng pill là ${pillState}`);
+        }
+      });
+      return { count, bad };
+    });
+    expect(report.count, 'Lưới một tuần phải có 10 ca').toBe(10);
+    expect(report.bad, `Ô lịch sai class trạng thái: ${report.bad.join('; ')}`).toEqual([]);
+
+    // D8: ô trống "+ Thêm người thứ 3" vẫn nằm trong DOM nhưng bị ẩn.
+    const thirdHidden = await page.evaluate(() => {
+      const list = [...document.querySelectorAll('#admin-timetable-grid .empty-member--third')];
+      return { total: list.length, visible: list.filter(el => el.offsetParent !== null).length };
+    });
+    expect(thirdHidden.total, 'Ô trống thứ 3 vẫn phải nằm trong innerHTML').toBeGreaterThan(0);
+    expect(thirdHidden.visible, 'D8: ô trống thứ 3 phải bị ẩn').toBe(0);
+  } finally {
+    await context.close();
+  }
+});
+
+// ---------------------------------------------------------------------------
+// (i) BƯỚC A7 — BẢNG CTV THÀNH THẺ Ở MÀN HẸP
+// ---------------------------------------------------------------------------
+/**
+ * Ở 390px, bảng 7 cột trước đây cắt mất MSSV và đẩy cột Thao Tác ra ngoài
+ * màn hình. Dạng thẻ phải cho thấy ĐỦ MSSV và nút thao tác, không cuộn ngang.
+ * Ở 1024px bảng phải quay lại dạng bảng thật.
+ */
+for (const width of [390, 820]) {
+  test(`admin ${width}px: bảng CTV ở dạng thẻ, thấy đủ MSSV và nút thao tác`, async ({ browser }) => {
+    const { context, page } = await openAdmin(browser, width, width <= 390 ? 844 : 900);
+    try {
+      await page.locator('#btn-tab-students').click();
+      await expect(page.locator('#tab-student-mgmt')).toBeVisible();
+      await page.waitForTimeout(300);
+
+      const rows = page.locator('#admin-student-table-body tr');
+      expect(await rows.count()).toBeGreaterThan(0);
+
+      const info = await page.evaluate(() => {
+        const tr = document.querySelector('#admin-student-table-body tr');
+        const mssv = tr.querySelector('.cell-mssv');
+        const actions = tr.querySelector('.cell-actions');
+        const iw = window.innerWidth;
+        return {
+          rowDisplay: getComputedStyle(tr).display,
+          theadHidden: document.querySelector('#table-students thead').getBoundingClientRect().width <= 2,
+          mssvRight: Math.round(mssv.getBoundingClientRect().right),
+          actionsRight: Math.round(actions.getBoundingClientRect().right),
+          labelShown: getComputedStyle(tr.querySelector('td[data-label="MSSV"]'), '::before').content,
+          iw
+        };
+      });
+      expect(info.rowDisplay, 'Hàng phải là lưới thẻ, không phải table-row').toBe('grid');
+      expect(info.theadHidden, 'thead phải vào .sr-only ở dạng thẻ').toBe(true);
+      expect(info.mssvRight, 'MSSV phải nằm trọn trong màn hình').toBeLessThanOrEqual(info.iw);
+      expect(info.actionsRight, 'Nút thao tác phải nằm trọn trong màn hình').toBeLessThanOrEqual(info.iw);
+      expect(info.labelShown, 'Ô MSSV phải tự in lại tên cột').toContain('MSSV');
+
+      // Đánh dấu hàng đang chọn bằng class do JS đặt.
+      await page.locator('#admin-student-table-body .cb-student-row').first().check();
+      await expect(page.locator('#admin-student-table-body tr.is-selected')).toHaveCount(1);
+
+      await noHorizontalOverflow(page, `admin ${width}px bảng CTV dạng thẻ`);
+    } finally {
+      await context.close();
+    }
+  });
+}
+
+test('admin 1024px: bảng CTV quay lại dạng bảng thật', async ({ browser }) => {
+  const { context, page } = await openAdmin(browser, 1024);
+  try {
+    await page.locator('#btn-tab-students').click();
+    await expect(page.locator('#tab-student-mgmt')).toBeVisible();
+    const display = await page.evaluate(() =>
+      getComputedStyle(document.querySelector('#admin-student-table-body tr')).display);
+    expect(display, 'Từ 1024px trở lên phải là table-row').toBe('table-row');
+  } finally {
+    await context.close();
+  }
+});
