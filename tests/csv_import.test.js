@@ -393,6 +393,157 @@ runTest('Giao diện: có nút Lưu & Đẩy Cloud cố định, lưu cục bộ
     'Nút lưu phải báo rõ khi chưa có phiên Google cán bộ');
 });
 
+// ---------------------------------------------------------------------------
+// Google Form MẪU MỚI: 5 cột tuần, ánh xạ theo ngày thật (D6)
+// ---------------------------------------------------------------------------
+// Fixture là MODULE JS chứ không phải file .csv: .gitignore chặn mọi *.csv để
+// không bao giờ commit lẫn file khảo sát thật có PII.
+const { GOOGLE_FORM_5WEEKS_CSV: formFiveWeeksCsv } = require('./fixtures/google_form_5weeks.js');
+
+function seedFormStudentsDecember() {
+  mockLocalStorage.setItem('ts_scheduler_active_month_v1', JSON.stringify({ month: 12, year: 2026 }));
+  mockLocalStorage.setItem('ts_scheduler_availability_month_v1', '2026-12');
+  mockLocalStorage.setItem('ts_scheduler_students', JSON.stringify([
+    { id: 's_31', studentId: '99000031', fullName: 'Mẫu Giả Lập 31', role: 'old', phone: '', availableShifts: [], monthlyAvailableShifts: { 1: [], 2: [], 3: [], 4: [], 5: [] }, updatedAt: 1 },
+    { id: 's_32', studentId: '99000032', fullName: 'Mẫu Giả Lập 32', role: 'new', phone: '', availableShifts: [], monthlyAvailableShifts: { 1: [], 2: [], 3: [], 4: [], 5: [] }, updatedAt: 1 },
+    { id: 's_33', studentId: '99000033', fullName: 'Mẫu Giả Lập 33', role: 'new', phone: '', availableShifts: [], monthlyAvailableShifts: { 1: [], 2: [], 3: [], 4: [], 5: [] }, updatedAt: 1 }
+  ]));
+  global.window.adminTestHelper.loadData();
+}
+
+runTest('Google Form mẫu mới: nhận dạng tiêu đề "Đăng ký ca: Tuần N (…)" (chữ "đ" không tách dấu)', () => {
+  // NFD không tách được "đ" (U+0111). Nếu bộ chuẩn hoá không hạ "đ" về "d"
+  // thì toàn bộ file đúng mẫu mới bị báo "không nhận diện được".
+  assert.strictEqual('Đăng'.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, ''), 'đang',
+    'Tiền đề của bug: NFD giữ nguyên chữ đ');
+  assert.strictEqual(isGoogleFormResponseCsv(formFiveWeeksCsv), true,
+    'File mẫu mới 5 cột tuần phải được nhận dạng là phản hồi Google Form');
+  assert.strictEqual(isGoogleFormResponseCsv(FORM_HEADER + '\n' + FORM_ROWS[0]), true,
+    'Mẫu cũ vẫn phải được nhận dạng sau khi mở rộng');
+  assert.strictEqual(isGoogleFormResponseCsv(fixtureCsv), false,
+    'File danh sách CTV không được nhận nhầm thành phản hồi form');
+});
+
+runTest('Google Form 12/2026: nhập đủ 5 tuần, 30/11 vào tuần 1, 31/12 vào tuần 5', () => {
+  seedFormStudentsDecember();
+  const report = analyzeGoogleFormCsv(formFiveWeeksCsv, { month: 12, year: 2026 });
+
+  assert.strictEqual(report.errors.length, 0, report.errors.join(' | '));
+  assert.strictEqual(report.weekCount, 5, 'Tháng 12/2026 phải là 5 tuần');
+  assert.strictEqual(report.monthRangeLabel, '30/11/2026 → 01/01/2027',
+    'Dải tuần thật phải nêu đúng cả hai mốc vắt năm');
+  assert.strictEqual(report.formWeekColumns, 5, 'File có 5 cột tuần');
+  assert.strictEqual(report.candidates.length, 2);
+  assert.strictEqual(report.stats.totalRows, 5);
+  assert.strictEqual(report.stats.validRows, 2);
+  assert.strictEqual(report.stats.duplicateRows, 1, 'Một MSSV gửi 2 phản hồi');
+  assert.strictEqual(report.stats.unmatchedRows, 1, 'Chỉ MSSV 99000099 là lạ');
+  assert.strictEqual(report.stats.ignoredRows, 0);
+
+  const one = report.candidates.find(c => c.studentId === '99000031');
+  assert.ok(one, 'Phản hồi mới nhất của 99000031 phải được nhập');
+  assert.deepStrictEqual(Object.keys(one.monthlyAvailableShifts), ['1', '2', '3', '4', '5'],
+    'monthlyAvailableShifts phải có đúng 5 khoá tuần');
+  // 30/11 là thứ Hai tuần 1 của tháng 12 — KHÔNG phải "ngày của tháng khác".
+  assert.deepStrictEqual(one.monthlyAvailableShifts[1], ['T2_S', 'T4_C']);
+  assert.deepStrictEqual(one.monthlyAvailableShifts[2], ['T3_S']);
+  assert.deepStrictEqual(one.monthlyAvailableShifts[3], [], 'Ô trống => tuần 3 không có ca');
+  // "Thứ Sáu (25/12) - Chiều" thiếu chữ "Ca" vẫn phải đọc được.
+  assert.deepStrictEqual(one.monthlyAvailableShifts[4], ['T6_C']);
+  // 31/12/2026 là thứ Năm tuần 5; 01/01/2027 là ngày nghỉ lễ nên bị bỏ.
+  assert.deepStrictEqual(one.monthlyAvailableShifts[5], ['T5_S']);
+  assert.strictEqual(report.stats.holidaySelections, 1, 'Lựa chọn 01/01 phải bị bỏ và đếm riêng');
+  assert.ok(report.warnings.some(w => /nghỉ lễ/i.test(w)), 'Phải cảnh báo đã bỏ ngày nghỉ lễ');
+  assert.strictEqual(one.availableShifts.length, 5, 'availableShifts là hợp của cả 5 tuần');
+});
+
+runTest('Google Form 12/2026: MSSV dính khoảng trắng/ký tự ẩn vẫn khớp danh sách CTV', () => {
+  seedFormStudentsDecember();
+  // Fixture cố tình để NBSP sau "99000032" và zero-width space sau "99000033":
+  // trim() thường không gỡ được U+200B, nên nếu không cắt sạch thì cả hai MSSV
+  // đều bị coi là "không có trong danh sách CTV".
+  assert.ok(formFiveWeeksCsv.includes('​'), 'Fixture phải chứa ký tự ẩn U+200B');
+  assert.ok(formFiveWeeksCsv.includes(' '), 'Fixture phải chứa NBSP');
+
+  const report = analyzeGoogleFormCsv(formFiveWeeksCsv, { month: 12, year: 2026 });
+  const two = report.candidates.find(c => c.studentId === '99000032');
+  assert.ok(two, 'MSSV có khoảng trắng/NBSP ở cuối vẫn phải khớp CTV');
+  assert.deepStrictEqual(two.monthlyAvailableShifts[3], ['T5_C'], 'Gạch ngang dài "—" vẫn đọc được');
+  assert.deepStrictEqual(two.monthlyAvailableShifts[5], ['T2_S'], 'Thừa khoảng trắng vẫn đọc được');
+  assert.strictEqual(two.role, 'new', 'Phải giữ vai trò hiện có của CTV');
+  assert.strictEqual(report.stats.unmatchedRows, 1,
+    'MSSV 99000033 có U+200B vẫn phải khớp CTV, chỉ 99000099 là lạ');
+});
+
+runTest('Google Form: tách rõ "chọn ngoài tháng" với "không chọn gì", không chẩn đoán sai', () => {
+  seedFormStudentsDecember();
+  const report = analyzeGoogleFormCsv(formFiveWeeksCsv, { month: 12, year: 2026 });
+  assert.strictEqual(report.stats.outOfMonthSelections, 1, 'Ngày 23/11 nằm ngoài các tuần tháng 12');
+  assert.strictEqual(report.stats.invalidSelections, 1, 'Token "Chưa chọn" không có ngày/ca');
+  assert.strictEqual(report.stats.unreadableRows, 1, '99000033 có chọn nhưng không ca nào thuộc tháng');
+  assert.strictEqual(report.stats.noShiftsRows, 0, 'Không ai bị báo sai là "không chọn ca nào"');
+  assert.ok(report.warnings.some(w => w.includes('các tuần của tháng 12/2026')
+    && w.includes('30/11/2026 → 01/01/2027')),
+  'Cảnh báo ngoài tháng phải nêu dải tuần thật, không nói "không thuộc tháng 12"');
+});
+
+runTest('Google Form: liệt kê đầy đủ "MSSV chưa có trong danh sách CTV" để admin quyết định', () => {
+  seedFormStudentsDecember();
+  const report = analyzeGoogleFormCsv(formFiveWeeksCsv, { month: 12, year: 2026 });
+  assert.deepStrictEqual(report.unmatchedStudentIds, ['99000099'],
+    'Báo cáo phải trả về danh sách MSSV lạ cho bảng xem trước');
+  assert.ok(report.warnings.some(w => w.includes('MSSV chưa có trong danh sách CTV')),
+    'Cảnh báo phải dùng đúng cách nói "MSSV chưa có trong danh sách CTV"');
+
+  const adminJs = fs.readFileSync(path.join(ROOT, 'js/admin.js'), 'utf8');
+  assert.ok(adminJs.includes('MSSV chưa có trong danh sách CTV'),
+    'Hộp xem trước phải in riêng khối MSSV lạ');
+  assert.ok(adminJs.includes('report.unmatchedStudentIds'),
+    'renderImportValidation phải đọc danh sách MSSV lạ từ báo cáo');
+});
+
+runTest('Google Form: mẫu cũ 4 tuần vẫn nhập đúng, không sinh khoá tuần 5', () => {
+  seedFormStudents();
+  const report = analyzeGoogleFormCsv(FORM_HEADER + '\n' + FORM_ROWS.join('\n'), { month: 11, year: 2026 });
+  assert.strictEqual(report.errors.length, 0, report.errors.join(' | '));
+  assert.strictEqual(report.weekCount, 4, 'Tháng 11/2026 vẫn là 4 tuần');
+  assert.strictEqual(report.formWeekColumns, 4);
+  const one = report.candidates.find(c => c.studentId === '99000021');
+  assert.deepStrictEqual(Object.keys(one.monthlyAvailableShifts), ['1', '2', '3', '4'],
+    'Tháng 4 tuần không được sinh khoá tuần 5');
+  assert.strictEqual(one.monthlyAvailableShifts[5], undefined);
+});
+
+runTest('Giao diện: chữ trong hộp nhập Google Form mô tả CẢ HAI mẫu và dải tuần thật', () => {
+  const adminJs = fs.readFileSync(path.join(ROOT, 'js/admin.js'), 'utf8');
+  assert.ok(adminJs.includes('function getImportMonthCalendar'),
+    'Hộp nhập phải lấy số tuần/dải ngày từ MonthCalendarHelper');
+  assert.ok(adminJs.includes('Đăng ký ca: Tuần N (dd/mm - dd/mm)'),
+    'Chữ gợi ý phải nêu mẫu tiêu đề mới');
+  assert.ok(adminJs.includes('Chọn các buổi có thể làm'),
+    'Chữ gợi ý phải nêu cả mẫu tiêu đề cũ');
+  assert.ok(!/ánh xạ ngày vào 4 tuần/.test(adminJs),
+    'Không được còn câu "ánh xạ ngày vào 4 tuần"');
+});
+
+runTest('Giao diện: bảng xem trước đếm ca theo SỐ TUẦN THẬT, không cố định T1..T4', () => {
+  const adminJs = fs.readFileSync(path.join(ROOT, 'js/admin.js'), 'utf8');
+  assert.ok(adminJs.includes('previewWeekNums'),
+    'renderImportPreview phải lặp theo danh sách tuần của lịch tháng');
+  assert.ok(!/T1: \$\{w1\}/.test(adminJs),
+    'Không được còn cột đếm viết cứng T1..T4 trong bảng xem trước');
+});
+
+runTest('Fixture Google Form 5 tuần là dữ liệu giả lập, không có PII thật', () => {
+  assert.ok(/Giả Lập/.test(formFiveWeeksCsv), 'Fixture phải ghi rõ là dữ liệu giả lập');
+  assert.ok(!formFiveWeeksCsv.includes('@'), 'Fixture không được chứa email');
+  assert.ok(!/hcmute/i.test(formFiveWeeksCsv), 'Fixture không được chứa domain trường');
+  assert.ok(!/0\d{9}/.test(formFiveWeeksCsv), 'Fixture không được chứa SĐT thật');
+  const ids = [...formFiveWeeksCsv.matchAll(/(9900\d{4})/g)].map(m => m[1]);
+  assert.ok(ids.length > 0 && ids.every(id => /^9900(00(3[1-3])|0099)$/.test(id)),
+    'Fixture chỉ được dùng MSSV synthetic 990000{31,32,33,99}');
+});
+
 console.log('\n================================================================');
 console.log(`📊 TỔNG KẾT KIỂM THỬ: ${passed}/${total} TESTS ĐẠT CHUẨN (${Math.round((passed / total) * 100)}%)`);
 console.log('================================================================\n');
