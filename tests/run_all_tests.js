@@ -41,6 +41,7 @@ const suites = [
   { name: 'Cổng Sinh Viên: Bộ Bước Tuần Cùng Hàng Tiêu Đề (Student Week Row Layout)', script: 'student_week_row.test.js' },
   { name: 'Giao Tuyến Giữa Các Module Của Tháng 4|5 Tuần (Five Weeks Integration)', script: 'fiveweek_integration.test.js' },
   { name: 'Vá Lỗi Lõi Tháng 4|5 Tuần: Lịch, Sổ Tay Gán Tay & Công Bằng (Five Weeks Core Fixes)', script: 'fiveweek_core_fixes.test.js' },
+  { name: 'Bảng Xuất HCM-UTE/CSV & Bảng Ca Rảnh CTV Theo Đúng Kỳ (Admin Export & Editor)', script: 'admin_export_editor.test.js' },
   { name: 'Hồi Quy: Chống Tái Phát Các Bug Đã Sửa (Regression Guard)', script: 'regression_guard.test.js' },
   { name: 'Danh Sách File Deploy Khớp Thẻ Script & Stylesheet (Deploy Manifest Guard)', script: 'deploy_manifest.test.js' },
   { name: 'Hợp Đồng Giao Diện & Ratchet Ngân Sách UI (UI Contract Guard)', script: 'ui_contract.test.js' },
