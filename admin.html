@@ -1367,13 +1367,15 @@
         <div class="excel-controls-bar">
           <div class="excel-control-item">
             <label class="excel-control-label" for="export-start-date">📅 Ngày Bắt Đầu:</label>
+            <!-- Giá trị này chỉ là chỗ giữ: openExcelModal điền lại bằng NGÀY
+                 TRỰC ĐẦU KỲ thật (tuần 1 của 12/2026 là 30/11/2026). -->
             <input type="date" id="export-start-date" class="form-input excel-input-date" value="2026-07-01" aria-label="Ngày Bắt Đầu Xuất Lịch">
           </div>
 
           <div class="excel-control-item">
             <label class="excel-control-label" for="export-range-select">⏱️ Phạm Vi Xuất:</label>
             <select id="export-range-select" class="form-input excel-select-range" aria-label="Phạm Vi Xuất Lịch">
-              <option value="30days_month" selected>🗓️ Trọn Vẹn 1 Tháng (30 ngày liên tục có T7, CN chuẩn mẫu)</option>
+              <option value="30days_month" selected>🗓️ Trọn Vẹn 1 Kỳ (toàn bộ ngày liên tục của kỳ, có T7, CN)</option>
               <option value="20days_4weeks">🗓️ 4 Tuần Hành Chính (20 ngày Thứ 2 đến Thứ 6)</option>
               <option value="25days_5weeks">🗓️ 5 Tuần Hành Chính (25 ngày Thứ 2 đến Thứ 6)</option>
               <option value="14days_full">14 ngày liên tục (2 tuần có T7, CN)</option>
@@ -1382,7 +1384,7 @@
               <option value="5days_w2">5 ngày hành chính (Tuần 2: Thứ 2 đến Thứ 6)</option>
               <option value="5days_w3">5 ngày hành chính (Tuần 3: Thứ 2 đến Thứ 6)</option>
               <option value="5days_w4">5 ngày hành chính (Tuần 4: Thứ 2 đến Thứ 6)</option>
-              <option value="5days_w5">5 ngày hành chính (Tuần 5: Thứ 2 đến Thứ 6 — chỉ tháng 5 tuần)</option>
+              <option value="5days_w5">5 ngày hành chính (Tuần 5: Thứ 2 đến Thứ 6 — chỉ kỳ 5 tuần)</option>
             </select>
           </div>
 

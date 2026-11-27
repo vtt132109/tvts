@@ -281,6 +281,37 @@
     return (elements && elements.adminSlotCbs) || live || [];
   }
 
+  /**
+   * Tick / bỏ tick TOÀN BỘ bảng ca rảnh của hộp thoại CTV.
+   * Ô của ngày NGHỈ LỄ bị vô hiệu (D2) nên luôn phải để trống: bản cũ gán
+   * `cb.checked = true` cho mọi ô, nên nút "Cả tháng" tick luôn hai ô 01/01
+   * của tuần 5 và handleSaveStudentForm lưu thật — bộ đếm của admin báo 50 ca
+   * trong một kỳ chỉ có 48 ca mở.
+   * @param {boolean} checked
+   */
+  function setAllAdminSlotCheckboxes(checked) {
+    getAdminSlotCheckboxes().forEach((cb) => {
+      cb.checked = checked === true && !cb.disabled;
+    });
+    updateStudentModalShiftSummary();
+  }
+
+  /**
+   * Gom ca rảnh từ bảng tick thành dạng {1..N}. Ô VÔ HIỆU không bao giờ được
+   * ghi, kể cả khi dữ liệu cũ hay một nút chọn hàng loạt nào đó đã tick sẵn.
+   * @returns {Object<string, string[]>}
+   */
+  function collectWeeklyShiftsFromCheckboxes() {
+    const weeklyShifts = emptyWeeklyShapeForMonth();
+    getAdminSlotCheckboxes().forEach((cb) => {
+      if (!cb.checked || cb.disabled) return;
+      const week = parseInt(cb.dataset && cb.dataset.week, 10) || 1;
+      if (!weeklyShifts[week]) weeklyShifts[week] = [];
+      if (!weeklyShifts[week].includes(cb.value)) weeklyShifts[week].push(cb.value);
+    });
+    return weeklyShifts;
+  }
+
   /** Các ca ĐÓNG (ngày lễ) của một tuần: ['T6_S','T6_C'] hoặc []. */
   function getClosedShiftIds(weekInfo) {
     const helper = getCalendarHelper();
@@ -3330,6 +3361,13 @@ function recordManualSlot(weekNumber, shiftId, slot, month, year) {
     // TỰ THAM CHIẾU, JSON.stringify ném lỗi và ô vừa gán tay lặng lẽ không
     // được lưu (try/catch bên dưới nuốt mất).
     if (!map[key]) {
+      // PHẢI bốc dữ liệu ra một đối tượng MỚI trước khi xoá khoá cũ. Bản cũ
+      // gán `map[key] = map` rồi xoá các khoá số: vì map[key] CHÍNH LÀ map,
+      // lần xoá đó xoá luôn thứ vừa định giữ, và map tự trỏ vào mình nên
+      // JSON.stringify bên dưới quăng "Converting circular structure to
+      // JSON" — catch nuốt lỗi, nên cả ca gán tay vừa tạo cũng mất.
+      // Khoá dấu lịch (__cal) không phải khoá tuần, nên không được tính vào
+      // phép thử "toàn khoá số" nhận dạng sổ tay kiểu cũ.
       const stampKey = manualStampKey();
       const keys = Object.keys(map).filter(k => k !== stampKey);
       if (keys.length > 0 && keys.every(k => /^[0-9]+$/.test(k))) {
@@ -3360,8 +3398,15 @@ function recordManualSlot(weekNumber, shiftId, slot, month, year) {
     if (bookStamp) map[key][manualStampKey()] = bookStamp;
 
     localStorage.setItem(STORAGE_KEYS.MANUAL_SLOTS, JSON.stringify(map));
+    return true;
   } catch (e) {
+    // Ghi thất bại = ca gán tay BIẾN MẤT sau lần xếp lịch sau. Chỉ console.warn
+    // thì người dùng không bao giờ biết, nên phải báo ra mặt.
     console.warn('[Admin] Không lưu được ô ca chỉnh tay:', e);
+    try {
+      showToast('Không lưu được ca gán tay vào bộ nhớ trình duyệt — ca này sẽ mất khi xếp lại lịch. Hãy giải phóng dung lượng rồi gán lại.', 'error', 9000);
+    } catch (e2) { /* môi trường không có toast */ }
+    return false;
   }
 }
 
@@ -4595,16 +4640,13 @@ async function switchAdminMonth(targetMonth, targetYear, autoBackup = true) {
     // elements.adminSlotCbs lấy một lần ở init: các ô của tuần 5 có trong DOM
     // nhưng không nút nào thấy, nên tick tuần 5 không bao giờ được lưu.
     elements.btnAdminQuickAll?.addEventListener('click', () => {
-      getAdminSlotCheckboxes().forEach(cb => cb.checked = true);
-      updateStudentModalShiftSummary();
+      setAllAdminSlotCheckboxes(true);
     });
     elements.btnAdminQuickClear?.addEventListener('click', () => {
-      getAdminSlotCheckboxes().forEach(cb => cb.checked = false);
-      updateStudentModalShiftSummary();
+      setAllAdminSlotCheckboxes(false);
     });
     elements.btnAdminModalClearShifts?.addEventListener('click', () => {
-      getAdminSlotCheckboxes().forEach(cb => cb.checked = false);
-      updateStudentModalShiftSummary();
+      setAllAdminSlotCheckboxes(false);
       showToast('Đã xóa tất cả ca chọn trong bảng (đưa về 0 ca). Bấm "Lưu Thông Tin" để hoàn tất.', 'info');
     });
     // Uỷ quyền trên thẻ bọc: ô tick của tuần vừa được dựng thêm vẫn cập nhật
@@ -5168,7 +5210,10 @@ function updateStudentModalShiftSummary() {
   for (let w = 1; w <= weekCount; w++) counts[w] = 0;
   let total = 0;
   checkboxes.forEach(cb => {
-    if (!cb.checked) return;
+    // Ô vô hiệu (ngày nghỉ lễ) không phải một ca đăng ký được, nên không đếm:
+    // nếu đếm, chip "Tuần 5 … 10 ca" và dòng "50 lượt ca" lại chỏi với 48 ca
+    // thật của kỳ mà KPI và bộ xếp lịch đang báo.
+    if (!cb.checked || cb.disabled) return;
     const week = parseInt(cb.dataset && cb.dataset.week, 10) || 1;
     counts[week] = (counts[week] || 0) + 1;
     total++;
@@ -6769,7 +6814,9 @@ function renderStudentTable() {
     getAdminSlotCheckboxes().forEach(cb => {
       const week = parseInt(cb.dataset && cb.dataset.week, 10) || 1;
       const list = weekly[week] || weekly[String(week)] || [];
-      cb.checked = Array.isArray(list) && list.includes(cb.value);
+      // Ô ngày nghỉ lễ luôn để trống, dù dữ liệu cũ có ghi ca đó: hiện lên
+      // một dấu tick không ai bỏ được chỉ làm bộ đếm lệch với sức chứa thật.
+      cb.checked = !cb.disabled && Array.isArray(list) && list.includes(cb.value);
     });
     updateStudentModalShiftSummary();
 
@@ -6789,13 +6836,7 @@ function renderStudentTable() {
     const phone = elements.inputAdminPhone ? elements.inputAdminPhone.value.trim() : '';
     const role = document.querySelector('input[name="adminStudentRole"]:checked')?.value || 'new';
 
-    const weeklyShifts = emptyWeeklyShapeForMonth();
-    getAdminSlotCheckboxes().forEach(cb => {
-      if (!cb.checked) return;
-      const week = parseInt(cb.dataset && cb.dataset.week, 10) || 1;
-      if (!weeklyShifts[week]) weeklyShifts[week] = [];
-      if (!weeklyShifts[week].includes(cb.value)) weeklyShifts[week].push(cb.value);
-    });
+    const weeklyShifts = collectWeeklyShiftsFromCheckboxes();
     const availableShifts = Array.from(new Set(
       Object.values(weeklyShifts).flat()
     ));
@@ -9853,6 +9894,12 @@ async function handleDeleteEvent(id) {
     updateStudentModalShiftSummary,
     migrateStoredMonthsToCurrentCalendar,
     generateUteExportData,
+    getExportMonthSpan,
+    openExcelModal,
+    syncExcelRangeOptions,
+    buildUteTsvString,
+    setAllAdminSlotCheckboxes,
+    collectWeeklyShiftsFromCheckboxes,
     renderSummary,
     clearWeekAssignmentsForTest: clearWeekAssignments,
     getState: () => ({ ...state })
@@ -11158,22 +11205,107 @@ window.dispatchEvent(new CustomEvent('ts:data-changed', { detail: { keys: [STORA
    * BẢNG TÍNH XUẤT EXCEL & SAO CHÉP GOOGLE SHEETS CHUẨN HCM-UTE 2026
    * ==========================================================================
    */
+  /** 'YYYY-MM-DD' -> Date giờ địa phương (null nếu không đọc được). */
+  function parseIsoDateLocal(iso) {
+    const m = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(String(iso || '').trim());
+    if (!m) return null;
+    const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+    return isNaN(d.getTime()) ? null : d;
+  }
+
+  /**
+   * KHOẢNG NGÀY THẬT của kỳ đang xem: thứ 2 của tuần 1 -> thứ 6 của tuần cuối.
+   * Kỳ 12/2026 là 30/11/2026 -> 01/01/2027 (33 ngày liên tục), kỳ 04/2027 bắt
+   * đầu 29/03, kỳ 06/2027 bắt đầu 31/05. Mọi phạm vi của bảng xuất HCM-UTE
+   * phải neo vào đây, KHÔNG neo vào ngày 1 của tháng dương lịch — ngày 1 có
+   * thể nằm giữa tuần 1 và làm mất cả ngày trực đầu kỳ lẫn cuối kỳ.
+   * @returns {{weeks: Array, weekCount: number, startIso: string,
+   *            endIso: string, dayCount: number}|null}
+   */
+  function getExportMonthSpan() {
+    const weeks = getActiveCalendarWeeks();
+    if (!Array.isArray(weeks) || weeks.length === 0) return null;
+    const firstWeek = weeks[0];
+    const lastWeek = weeks[weeks.length - 1];
+    const start = parseIsoDateLocal(firstWeek && firstWeek.startFullDate);
+    const end = parseIsoDateLocal(lastWeek && lastWeek.endFullDate);
+    if (!start || !end) return null;
+    const days = Math.round((end - start) / 86400000) + 1;
+    return {
+      weeks,
+      weekCount: weeks.length,
+      startIso: firstWeek.startFullDate,
+      endIso: lastWeek.endFullDate,
+      dayCount: days > 0 ? days : weeks.length * 7
+    };
+  }
+
+  /** 'YYYY-MM-DD' -> 'DD/MM' cho nhãn gọn trên ô chọn phạm vi. */
+  function isoToDayMonth(iso) {
+    const s = String(iso || '');
+    return s.length === 10 ? `${s.slice(8, 10)}/${s.slice(5, 7)}` : s;
+  }
+
+  /**
+   * Ô chọn phạm vi xuất phải nói đúng kỳ ĐANG xem: nhãn ghi khoảng ngày thật,
+   * và tuỳ chọn của một tuần không tồn tại bị vô hiệu (tháng 4 tuần không có
+   * Tuần 5; tháng 5 tuần thì "4 Tuần Hành Chính" chỉ là lựa chọn cắt bớt có ý
+   * thức, không còn là mặc định).
+   */
+  function syncExcelRangeOptions() {
+    const select = elements.exportRangeSelect;
+    if (!select || typeof select.querySelectorAll !== 'function') return;
+    const opts = Array.from(select.querySelectorAll('option') || []);
+    if (opts.length === 0) return;
+    const span = getExportMonthSpan();
+    const weekCount = span ? span.weekCount : getCurrentWeekCount();
+    let selectedGotDisabled = false;
+    opts.forEach((opt) => {
+      const val = opt.value || '';
+      const perWeek = /^5days_w(\d+)$/.exec(val);
+      let disabled = false;
+      if (perWeek) {
+        const n = parseInt(perWeek[1], 10);
+        disabled = n > weekCount;
+        const cal = span && span.weeks[n - 1];
+        opt.textContent = cal
+          ? `5 ngày hành chính (Tuần ${n}: ${cal.startDateStr} - ${cal.endDateStr})`
+          : `5 ngày hành chính (Tuần ${n}: kỳ này không có)`;
+      } else if (val === '30days_month') {
+        opt.textContent = span
+          ? `🗓️ Trọn Vẹn 1 Kỳ (${span.dayCount} ngày liên tục ${isoToDayMonth(span.startIso)} → ${isoToDayMonth(span.endIso)}, có T7, CN)`
+          : '🗓️ Trọn Vẹn 1 Kỳ (toàn bộ ngày liên tục, có T7, CN)';
+      } else if (val === '20days_4weeks') {
+        disabled = weekCount < 4;
+      } else if (val === '25days_5weeks') {
+        disabled = weekCount < 5;
+      }
+      opt.disabled = disabled;
+      if (disabled) opt.setAttribute('disabled', '');
+      else opt.removeAttribute('disabled');
+      if (disabled && select.value === val) selectedGotDisabled = true;
+    });
+    if (selectedGotDisabled) select.value = '30days_month';
+  }
+
   function openExcelModal() {
     if (!elements.excelModal) {
       elements.excelModal = document.getElementById('excel-export-modal');
     }
     if (!elements.excelModal) return;
     if (elements.exportStartDate) {
-      // Ô nhập ngày phải mặc định theo kỳ đang xem, không phải một tháng
-      // cố định — trước đây luôn là 07/2026 nên xuất kỳ 13/2027 vẫn ra bảng
-      // tháng 7 và ghi sai vào bảng đăng ký chính thức.
+      // Ô nhập ngày phải mặc định theo NGÀY TRỰC ĐẦU KỲ, không phải ngày 1 của
+      // tháng dương lịch: tuần 1 của 12/2026 bắt đầu 30/11 nên mặc định cũ
+      // ("YYYY-MM-01") cắt mất 30/11 ở đầu và 31/12 + 01/01 ở cuối khỏi bảng
+      // đăng ký chính thức HCM-UTE. Kỳ 04/2027 mất luôn 29/03, 30/03, 31/03.
       const curM = state.currentMonth || 10;
       const curY = state.currentYear || 2026;
-      const firstDay = new Date(curY, curM - 1, 1);
       const pad2 = (n) => String(n).padStart(2, '0');
-      elements.exportStartDate.value =
-        `${firstDay.getFullYear()}-${pad2(firstDay.getMonth() + 1)}-01`;
+      const span = getExportMonthSpan();
+      elements.exportStartDate.value = (span && span.startIso)
+        || `${curY}-${pad2(curM)}-01`;
     }
+    syncExcelRangeOptions();
     renderUteSheetPreview();
     elements.excelModal.classList.add('active');
   }
@@ -11207,25 +11339,21 @@ window.dispatchEvent(new CustomEvent('ts:data-changed', { detail: { keys: [STORA
   }
 
   function generateUteExportData() {
-    // Dự phòng theo kỳ đang xem (openExcelModal đã điền sẵn ô nhập).
+    // Dự phòng theo NGÀY TRỰC ĐẦU KỲ (openExcelModal đã điền sẵn ô nhập).
     const pad2d = (n) => String(n).padStart(2, '0');
-    const fallbackStart = `${state.currentYear || 2026}-${pad2d(state.currentMonth || 10)}-01`;
-    const startDateVal = elements.exportStartDate?.value || fallbackStart;
+    const exportSpan = getExportMonthSpan();
+    const fallbackStart = (exportSpan && exportSpan.startIso)
+      || `${state.currentYear || 2026}-${pad2d(state.currentMonth || 10)}-01`;
     const rangeMode = elements.exportRangeSelect?.value || '30days_month';
 
-    // Parse ngày bắt đầu an toàn
-    const parts = startDateVal.split('-');
-    let curDate = new Date(parseInt(parts[0], 10), parseInt(parts[1], 10) - 1, parseInt(parts[2], 10));
-    if (isNaN(curDate.getTime())) {
-      curDate = new Date(2026, 6, 1); // 01/07/2026
-    }
-
-    let daysToGenerate = 30;
+    let daysToGenerate = (exportSpan && exportSpan.dayCount) || 30;
     let onlyWorkdays = false;
     let forceWeek = null;
 
     if (rangeMode === '30days_month') {
-      daysToGenerate = 30;
+      // "Trọn vẹn 1 kỳ" = đúng số ngày liên tục của kỳ (33 ngày với 12/2026),
+      // không phải con số 30 cứng của tháng dương lịch.
+      daysToGenerate = (exportSpan && exportSpan.dayCount) || 30;
       onlyWorkdays = false;
     } else if (rangeMode === '20days_4weeks') {
       daysToGenerate = 20;
@@ -11261,6 +11389,21 @@ window.dispatchEvent(new CustomEvent('ts:data-changed', { detail: { keys: [STORA
       forceWeek = 5;
     }
 
+    // "Tuần N" phải neo vào thứ 2 của CHÍNH tuần N. Bản cũ lấy ngày trong ô
+    // nhập (mặc định là đầu tháng dương lịch) nên in bảng của tuần 5 lên dãy
+    // ngày của tuần 1 — người của tuần 5 bị gán sai ngày trên tờ chính thức.
+    const forcedWeekCal = (forceWeek && exportSpan) ? exportSpan.weeks[forceWeek - 1] : null;
+    const startDateVal = (forcedWeekCal && forcedWeekCal.startFullDate)
+      || elements.exportStartDate?.value
+      || fallbackStart;
+
+    // Parse ngày bắt đầu an toàn
+    const parts = String(startDateVal).split('-');
+    let curDate = new Date(parseInt(parts[0], 10), parseInt(parts[1], 10) - 1, parseInt(parts[2], 10));
+    if (isNaN(curDate.getTime())) {
+      curDate = new Date(2026, 6, 1); // 01/07/2026
+    }
+
     // Bảng ca của TỪNG tuần, đúng N tuần của tháng (4 hoặc 5). Hai mức dự
     // phòng cho dữ liệu 2 tuần kiểu cũ chỉ áp cho tuần 3 và 4 như trước.
     const exportMonthWeeks = state.monthSchedule?.weeks || [];
@@ -11287,8 +11430,9 @@ window.dispatchEvent(new CustomEvent('ts:data-changed', { detail: { keys: [STORA
     // 12/2026 bắt đầu 30/11 nên đếm theo thứ tự ngày là lệch tuần.
     const exportCalendarWeeks = getActiveCalendarWeeks();
     const exportHelper = getCalendarHelper();
+    const dateLookupReady = !!(exportHelper && typeof exportHelper.weekForDate === 'function');
     const weekIndexForDate = (dateObj) => {
-      if (!exportHelper || typeof exportHelper.weekForDate !== 'function') return -1;
+      if (!dateLookupReady) return -1;
       const iso = `${dateObj.getFullYear()}-${String(dateObj.getMonth() + 1).padStart(2, '0')}-${String(dateObj.getDate()).padStart(2, '0')}`;
       try {
         const hit = exportHelper.weekForDate(
@@ -11310,7 +11454,11 @@ window.dispatchEvent(new CustomEvent('ts:data-changed', { detail: { keys: [STORA
 
     const dayKeyMap = { 1: 'T2', 2: 'T3', 3: 'T4', 4: 'T5', 5: 'T6' };
 
-    while (addedCount < daysToGenerate && loopGuard < 70) {
+    // 25 ngày hành chính trải trên 33 ngày lịch, nên mức chặn 70 vòng cũ vừa
+    // đủ nhưng không còn dư cho kỳ dài hơn; nới thẳng theo số ngày cần xuất.
+    const loopLimit = Math.max(70, daysToGenerate * 2 + 14);
+
+    while (addedCount < daysToGenerate && loopGuard < loopLimit) {
       loopGuard++;
       const dayOfWeek = curDate.getDay(); // 0: CN, 1: T2, ..., 6: T7
 
@@ -11326,28 +11474,50 @@ window.dispatchEvent(new CustomEvent('ts:data-changed', { detail: { keys: [STORA
       const yyyy = curDate.getFullYear();
       const dateStr = `${dd}/${mm}/${yyyy}`;
 
-      let activeTable;
+      // Ngày KHÔNG thuộc tuần nào của kỳ thì bảng phải ghi rõ là ngoài kỳ.
+      // Bản cũ kẹp về tuần CUỐI (`Math.min(lastWeekIdx, …)`) nên 04/01/2027 in
+      // nguyên danh sách người của tuần 5 lên tờ đăng ký chính thức HCM-UTE —
+      // đúng loại dữ liệu BỊA đã được gỡ khỏi phần cuối tuần bên dưới.
       const lastWeekIdx = Math.max(weekTables.length - 1, 0);
+      const byDateWeekIdx = weekIndexForDate(curDate);
+      let activeTable = null;
+      let outOfRange = false;
       if (forceWeek && forceWeek >= 1 && forceWeek <= weekTables.length) {
-        activeTable = weekTables[forceWeek - 1];
-      } else {
-        const byDate = weekIndexForDate(curDate);
-        const weekIndex = byDate >= 0
-          ? byDate
-          : (onlyWorkdays
+        // "Tuần N" chỉ được in người của tuần N lên ĐÚNG ngày của tuần N.
+        if (!dateLookupReady || byDateWeekIdx === forceWeek - 1) {
+          activeTable = weekTables[forceWeek - 1];
+        } else {
+          outOfRange = true;
+        }
+      } else if (byDateWeekIdx >= 0) {
+        activeTable = weekTables[byDateWeekIdx];
+      } else if (!dateLookupReady) {
+        // Không có helper lịch (môi trường rút gọn): giữ cách đếm cũ.
+        activeTable = weekTables[
+          onlyWorkdays
             ? Math.min(lastWeekIdx, Math.floor((addedCount - 1) / 5))
-            : Math.min(lastWeekIdx, Math.floor((addedCount - 1) / 7)));
-        activeTable = weekTables[weekIndex] || weekTables[0];
+            : Math.min(lastWeekIdx, Math.floor((addedCount - 1) / 7))
+        ] || weekTables[0];
+      } else {
+        outOfRange = true;
       }
+      if (!activeTable) activeTable = {};
 
       let morningText = '';
       let afternoonText = '';
+      let noteText = '';
 
       const isoForDay = `${yyyy}-${mm}-${dd}`;
       const isHolidayDay = !!(exportHelper && typeof exportHelper.isHoliday === 'function'
         && exportHelper.isHoliday(isoForDay));
 
-      if (isHolidayDay && dayOfWeek >= 1 && dayOfWeek <= 5) {
+      if (outOfRange && dayOfWeek >= 1 && dayOfWeek <= 5) {
+        // Để TRỐNG hai ô ca và ghi chú rõ ngoài kỳ: không được mượn bảng của
+        // tuần khác để lấp.
+        morningText = '';
+        afternoonText = '';
+        noteText = `Không thuộc kỳ ${pad2d(state.currentMonth || 10)}/${state.currentYear || 2026}`;
+      } else if (isHolidayDay && dayOfWeek >= 1 && dayOfWeek <= 5) {
         // Ngày lễ: không ai trực, bảng phải ghi rõ chứ không để trống.
         const holidayName = (exportHelper && typeof exportHelper.getHolidayName === 'function')
           ? exportHelper.getHolidayName(isoForDay) : '';
@@ -11385,7 +11555,11 @@ window.dispatchEvent(new CustomEvent('ts:data-changed', { detail: { keys: [STORA
         dateStr,
         dayOfWeek,
         morningText,
-        afternoonText
+        afternoonText,
+        noteText,
+        // Cuối tuần vốn không thuộc tuần nào trong lịch ca; nó có dòng riêng
+        // ("Không trực cuối tuần") nên không đánh dấu là ngoài kỳ.
+        outOfRange: outOfRange && dayOfWeek >= 1 && dayOfWeek <= 5
       });
 
       curDate.setDate(curDate.getDate() + 1);
@@ -11425,6 +11599,7 @@ window.dispatchEvent(new CustomEvent('ts:data-changed', { detail: { keys: [STORA
     rows.forEach(r => {
       const morningSafe = (r.morningText || '').split('\n').map(l => escapeHtml(l)).join('<br>');
       const afternoonSafe = (r.afternoonText || '').split('\n').map(l => escapeHtml(l)).join('<br>');
+      const noteSafe = escapeHtml(r.noteText || '');
 
       html += `
         <tr>
@@ -11436,7 +11611,7 @@ window.dispatchEvent(new CustomEvent('ts:data-changed', { detail: { keys: [STORA
           <td class="ute-cell-multiline">${afternoonSafe}</td>
           <td></td>
           <td></td>
-          <td></td>
+          <td>${noteSafe}</td>
         </tr>
       `;
     });
@@ -11476,6 +11651,7 @@ window.dispatchEvent(new CustomEvent('ts:data-changed', { detail: { keys: [STORA
     rows.forEach(r => {
       const morningLines = (r.morningText || '').split('\n').map(l => escapeHtml(l)).join('<br style="mso-data-placement: same-cell;">');
       const afternoonLines = (r.afternoonText || '').split('\n').map(l => escapeHtml(l)).join('<br style="mso-data-placement: same-cell;">');
+      const noteCell = escapeHtml(r.noteText || '');
 
       html += `
         <tr>
@@ -11487,7 +11663,7 @@ window.dispatchEvent(new CustomEvent('ts:data-changed', { detail: { keys: [STORA
           <td style="border: 1px solid #000000; padding: 6px 8px; vertical-align: top; white-space: pre-line; mso-data-placement: same-cell; mso-number-format: '\\@';">${afternoonLines}</td>
           <td style="border: 1px solid #000000; padding: 6px 8px; vertical-align: top;"></td>
           <td style="border: 1px solid #000000; padding: 6px 8px; vertical-align: top;"></td>
-          <td style="border: 1px solid #000000; padding: 6px 8px; vertical-align: top;"></td>
+          <td style="border: 1px solid #000000; padding: 6px 8px; vertical-align: top;">${noteCell}</td>
         </tr>
       `;
     });
@@ -11507,8 +11683,11 @@ window.dispatchEvent(new CustomEvent('ts:data-changed', { detail: { keys: [STORA
     rows.forEach(r => {
       const morningEscaped = r.morningText ? `"${r.morningText.replace(/"/g, '""')}"` : '';
       const afternoonEscaped = r.afternoonText ? `"${r.afternoonText.replace(/"/g, '""')}"` : '';
+      // Ghi chú đi kèm dấu ngoặc kép: CSV đổi Tab thành dấu phẩy nên chuỗi
+      // "Không thuộc kỳ 12/2026" không được tách cột.
+      const noteEscaped = r.noteText ? `"${String(r.noteText).replace(/"/g, '""')}"` : '';
 
-      tsv += `${r.stt}\t${r.dateStr}\t\t\t${morningEscaped}\t${afternoonEscaped}\t\t\t\r\n`;
+      tsv += `${r.stt}\t${r.dateStr}\t\t\t${morningEscaped}\t${afternoonEscaped}\t\t\t${noteEscaped}\r\n`;
     });
 
     return tsv;
