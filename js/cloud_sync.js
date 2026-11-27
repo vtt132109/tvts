@@ -3033,6 +3033,14 @@
     body.mssv = id;
     body.status = body.status || 'registered';
     body.submittedAt = body.submittedAt || new Date().toISOString();
+    // Biểu mẫu này có bao nhiêu tuần. Firebase bỏ mảng rỗng nên phía nhận
+    // KHÔNG đếm được khoá tuần của `shifts`; chỉ bản gửi biết sự thật này, và
+    // nhờ nó admin phân biệt được "tuần đó tôi rảnh 0 ca" với "biểu mẫu của
+    // tôi không có tuần đó" (xem registeredWeekCountOf).
+    if (body.weekCount === undefined) {
+      const sentKeys = weekKeysForMonth(monthKeyOf(body.month));
+      if (sentKeys.length > 0) body.weekCount = sentKeys.length;
+    }
 
     const res = await putRequestNode('registrations/' + encodeURIComponent(id), body, cfg, writer);
     if (res.success) {
@@ -3295,6 +3303,43 @@
     return buildWeekKeys(Math.min(count, maxWeekCount()));
   }
 
+  /**
+   * Số tuần mà BIỂU MẪU của người gửi thực sự có.
+   *
+   * Vì sao phải có dấu riêng: sanitizeWeeklyAvailability bồi mọi tuần thiếu
+   * thành [] (D3 "thiếu khoá tuần nghĩa là 0 ca"), nên sau khi gộp, bản ghi
+   * LUÔN đủ {1..N} và sự VẮNG khoá không còn nói được gì. Cảnh báo "đăng ký
+   * thiếu tuần" của admin (findMissingWeekRegistrations) dựa vào sự vắng khoá
+   * nên im lặng với mọi đăng ký đi qua Cloud — tức là với đúng con đường bình
+   * thường của sinh viên. Và cũng KHÔNG thể đếm khoá trong payload: Firebase
+   * bỏ mảng rỗng, nên một đăng ký đủ 5 tuần mà tuần 2,3 rỗng quay về chỉ còn
+   * {1,4,5}; đếm khoá sẽ báo thiếu oan.
+   *
+   * Thứ tự tin cậy:
+   *   1. `weekCount` do bản gửi tự khai (bản hiện hành luôn khai);
+   *   2. khoá tuần CAO NHẤT có trong payload — chặn dưới cho bản gửi kiểu cũ
+   *      (biểu mẫu 4 tuần gửi vào tháng 5 tuần: cao nhất là 4 -> báo thiếu T5);
+   *   3. không có `shifts` nào (đăng ký 0 ca): coi như đủ N, không báo thiếu.
+   * @returns {number}
+   */
+  function registeredWeekCountOf(req, weekKeys) {
+    const keys = Array.isArray(weekKeys) && weekKeys.length
+      ? weekKeys : buildWeekKeys(maxWeekCount());
+    const declared = parseInt(req && req.weekCount, 10);
+    if (Number.isFinite(declared) && declared > 0) {
+      return Math.min(declared, maxWeekCount());
+    }
+    const shifts = (req && req.shifts && typeof req.shifts === 'object') ? req.shifts : null;
+    if (!shifts) return keys.length;
+    let highest = 0;
+    keys.forEach(week => {
+      const hasKey = Object.prototype.hasOwnProperty.call(shifts, week)
+        || Object.prototype.hasOwnProperty.call(shifts, Number(week));
+      if (hasKey) highest = Math.max(highest, Number(week));
+    });
+    return highest > 0 ? highest : keys.length;
+  }
+
   /** { '1': [], ... 'N': [] } cho đúng danh sách khoá tuần đã cho. */
   function emptyWeekShape(weekKeys) {
     const keys = Array.isArray(weekKeys) && weekKeys.length
@@ -3441,6 +3486,7 @@
           mssv,
           fullName: typeof req.fullName === 'string' ? req.fullName.trim().slice(0, 100) : '',
           monthKey: reqMonthKey,
+          registeredWeekCount: registeredWeekCountOf(req, weekKeys),
           shifts: safeShifts || emptyWeekShape(weekKeys),
           availableShifts,
           submittedAt,
@@ -3494,6 +3540,10 @@
       students[idx] = Object.assign({}, current, {
         monthlyAvailableShifts: safeShifts || current.monthlyAvailableShifts,
         availableShifts: nextAvailable,
+        // Số tuần THẬT của biểu mẫu đã gửi — xem registeredWeekCountOf. Phải
+        // đi kèm bản ghi, vì sau khi bồi đủ {1..N} thì chính bản ghi không còn
+        // mang được sự thật này nữa.
+        registeredWeekCount: registeredWeekCountOf(req, weekKeys),
         // Giữ mốc thời gian đơn điệu: bản vá không được kéo lùi updatedAt.
         updatedAt: Math.max(currentStamp, reqStamp || 0) || Date.now()
       });
@@ -4253,6 +4303,7 @@
     eventReasonText,
     mergeRegistrationRequests,
     sanitizeWeeklyAvailability,
+    registeredWeekCountOf,
     weekKeysForMonth,
     mergeSwapRequests,
     sanitizeSwapRequestRecord,

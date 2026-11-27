@@ -229,19 +229,53 @@
   const FAIRNESS_BASE_WEEKS = 4;
 
   /**
-   * Quy số ca của MỘT tháng đã lưu về đơn vị "ca / 4 tuần":
-   *   count × 4 / số tuần của tháng đó.
+   * Số CHỖ CA MỞ của một tháng theo danh sách tuần của nó: số tuần × 10 ca,
+   * TRỪ những ô bị đóng vì ngày nghỉ lễ. Mượn MonthCalendarHelper để chỉ có
+   * MỘT nơi biết ngày nào đóng.
+   * @param {Array<object>} weeks - calendarWeeks của tháng
+   * @returns {number} 0 nếu không đọc được danh sách tuần
+   */
+  function countOpenShiftsInMonth(weeks) {
+    if (!Array.isArray(weeks) || weeks.length === 0) return 0;
+    if (!MonthCalendarHelper || typeof MonthCalendarHelper.countOpenShifts !== 'function') {
+      return weeks.length * SHIFTS.length;
+    }
+    try {
+      return MonthCalendarHelper.countOpenShifts(weeks, SHIFTS.length);
+    } catch (e) {
+      return weeks.length * SHIFTS.length;
+    }
+  }
+
+  /**
+   * Quy số ca của MỘT tháng đã lưu về đơn vị "ca / 4 tuần làm việc đầy".
+   *
+   * Mẫu số ĐÚNG là số CHỖ CA MỞ thật của tháng đó, không phải số tuần: 12/2026
+   * có 5 tuần nhưng chỉ 48 ca mở (01/01 đóng 2 ca), không phải 50. Chia theo
+   * tuần (×4/5 = 0.8) hạ số ca của cả nhóm đã trực tháng đó đi ~4% so với mức
+   * đúng (×40/48), tức cho họ một lợi thế không có thật ở tháng sau — sai đúng
+   * cái mục đích mà phép quy đổi này tồn tại để sửa.
+   *
+   * Thiếu `openShiftCount` (dữ liệu cũ, bản lưu không mang lịch tuần) thì lùi
+   * về hệ số theo tuần — hành vi cũ, không làm hỏng luồng nào.
    * Dùng TRƯỚC khi nhân trọng số lịch sử (xem buildHistoricalShiftCounts
-   * trong js/admin.js). Tháng 4 tuần giữ nguyên giá trị (hệ số 1).
+   * trong js/admin.js). Tháng 4 tuần không có ngày lễ giữ nguyên hệ số 1.
    * @param {object} counts - { [studentId]: số ca thật trong tháng đó }
    * @param {number} weekCount - số tuần THẬT của tháng đó (schedule.weeks.length)
+   * @param {number} [openShiftCount] - số chỗ ca MỞ thật (countOpenShiftsInMonth)
    * @returns {object} bản đồ mới đã quy đổi, làm tròn 3 chữ số thập phân
    */
-  function normalizeMonthCountsPerFourWeeks(counts, weekCount) {
+  function normalizeMonthCountsPerFourWeeks(counts, weekCount, openShiftCount) {
     const out = {};
     if (!counts || typeof counts !== 'object') return out;
     const weeks = parseInt(weekCount, 10);
-    const factor = (Number.isFinite(weeks) && weeks > 0) ? FAIRNESS_BASE_WEEKS / weeks : 1;
+    const open = parseInt(openShiftCount, 10);
+    let factor = 1;
+    if (Number.isFinite(open) && open > 0) {
+      factor = (FAIRNESS_BASE_WEEKS * SHIFTS.length) / open;
+    } else if (Number.isFinite(weeks) && weeks > 0) {
+      factor = FAIRNESS_BASE_WEEKS / weeks;
+    }
     Object.keys(counts).forEach(id => {
       const raw = counts[id];
       // CHỈ nhận số (hoặc chuỗi số, vì dữ liệu đi qua JSON). null/''/true đều
@@ -2458,6 +2492,7 @@
     //   normalizeMonthCountsPerFourWeeks(counts, schedule.weeks.length)
     FAIRNESS_BASE_WEEKS,
     normalizeMonthCountsPerFourWeeks,
+    countOpenShiftsInMonth,
     // Đóng ô ca ngày nghỉ lễ (capacity 0, không tính là ca thiếu người).
     markClosedShifts,
     // Giảm chấn: một tháng chỉ bù được tối đa ±30% suất chia đều.
