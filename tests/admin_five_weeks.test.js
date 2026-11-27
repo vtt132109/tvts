@@ -837,6 +837,281 @@ runTest('11.4: Cảnh báo hiện ra ở ô "Việc cần xử lý" của tháng
     'admin.html phải có ô số liệu cho cảnh báo này');
 });
 
+// ============================================================================
+group('GROUP 12: BẢNG XUẤT HCM-UTE NEO VÀO NGÀY THẬT CỦA KỲ');
+// ============================================================================
+
+/** Lịch 5 tuần của 12/2026 với mỗi tuần một người khác nhau ở ca T2 sáng. */
+function taggedDecemberSchedule() {
+  const sched = fakeSchedule(12, 2026, 5, { calendar: CAL.getMonthWeeks(12, 2026) });
+  ['w1', 'w2', 'w3', 'w4', 'w5'].forEach((tag, i) => {
+    sched.weeks[i].scheduleTable.T2_S.oldMember =
+      { id: tag, fullName: `Nguoi ${tag}`, studentId: `990100${i}` };
+  });
+  return sched;
+}
+
+function rowsByDate(rows) {
+  const map = {};
+  rows.forEach(r => { map[r.dateStr] = r; });
+  return map;
+}
+
+runTest('12.1: getExportMonthSpan trả về khoảng NGÀY THẬT của kỳ 12/2026', () => {
+  seedMonth(12, 2026, taggedDecemberSchedule());
+  H.loadData();
+  const span = H.getExportMonthSpan();
+  assert.ok(span, 'Phải tính được khoảng ngày của kỳ');
+  assert.strictEqual(span.weekCount, 5, 'Kỳ 12/2026 có 5 tuần');
+  assert.strictEqual(span.startIso, '2026-11-30', 'Bắt đầu 30/11/2026 (thứ 2 tuần 1)');
+  assert.strictEqual(span.endIso, '2027-01-01', 'Kết thúc 01/01/2027 (thứ 6 tuần 5)');
+  assert.strictEqual(span.dayCount, 33, `33 ngày liên tục, thực tế ${span.dayCount}`);
+});
+
+runTest('12.2: openExcelModal điền ngày bắt đầu = 30/11/2026, KHÔNG phải 01/12', () => {
+  seedMonth(12, 2026, taggedDecemberSchedule());
+  H.loadData();
+  els['export-start-date'].value = '';
+  H.openExcelModal();
+  assert.strictEqual(els['export-start-date'].value, '2026-11-30',
+    `Phải neo vào thứ 2 của tuần 1, thực tế "${els['export-start-date'].value}"`);
+});
+
+runTest('12.3: Phạm vi mặc định phủ CẢ KỲ: 33 ngày từ 30/11 đến 01/01', () => {
+  seedMonth(12, 2026, taggedDecemberSchedule());
+  H.loadData();
+  H.openExcelModal();
+  els['export-range-select'].value = '30days_month';
+  const rows = H.generateUteExportData();
+  assert.strictEqual(rows.length, 33, `Phải có 33 dòng ngày, thực tế ${rows.length}`);
+  assert.strictEqual(rows[0].dateStr, '30/11/2026', 'Dòng đầu là 30/11/2026');
+  assert.strictEqual(rows[rows.length - 1].dateStr, '01/01/2027', 'Dòng cuối là 01/01/2027');
+  const byDate = rowsByDate(rows);
+  assert.ok(/w1/.test(byDate['30/11/2026'].morningText), '30/11 phải lấy người của tuần 1');
+  assert.ok(byDate['31/12/2026'], '31/12/2026 phải có mặt (bản cũ cắt mất)');
+  assert.strictEqual(byDate['31/12/2026'].outOfRange, false,
+    '31/12 là thứ 5 của tuần 5, phải thuộc kỳ');
+  assert.ok(/w5/.test(byDate['28/12/2026'].morningText),
+    `28/12 phải lấy người của tuần 5, thực tế: ${byDate['28/12/2026'].morningText}`);
+  assert.ok(byDate['01/01/2027'].morningText.includes(CAL.HOLIDAY_LABEL),
+    '01/01 phải ghi Nghỉ lễ');
+});
+
+runTest('12.4: Kỳ 04/2027 neo vào 29/03/2027, không mất 3 ngày trực đầu kỳ', () => {
+  seed(4, 2027);
+  H.loadData();
+  els['export-start-date'].value = '';
+  H.openExcelModal();
+  assert.strictEqual(els['export-start-date'].value, '2027-03-29',
+    `Tuần 1 của 04/2027 bắt đầu 29/03, thực tế "${els['export-start-date'].value}"`);
+  els['export-range-select'].value = '30days_month';
+  const rows = H.generateUteExportData();
+  assert.strictEqual(rows[0].dateStr, '29/03/2027', 'Dòng đầu là 29/03/2027');
+  assert.ok(rowsByDate(rows)['30/04/2027'], '30/04/2027 (thứ 6 tuần cuối) phải có mặt');
+});
+
+runTest('12.5: Ngày ngoài kỳ để TRỐNG và ghi chú, không mượn người của tuần cuối', () => {
+  seedMonth(12, 2026, taggedDecemberSchedule());
+  H.loadData();
+  // Cố tình giữ ngày bắt đầu cũ (01/12) để 25 ngày hành chính tràn sang 04/01.
+  els['export-start-date'].value = '2026-12-01';
+  els['export-range-select'].value = '25days_5weeks';
+  const rows = H.generateUteExportData();
+  const byDate = rowsByDate(rows);
+  const overshoot = byDate['04/01/2027'];
+  assert.ok(overshoot, '04/01/2027 phải nằm trong 25 ngày hành chính tính từ 01/12');
+  assert.strictEqual(overshoot.morningText, '', 'Ca sáng phải TRỐNG, không phải người tuần 5');
+  assert.strictEqual(overshoot.afternoonText, '', 'Ca chiều phải TRỐNG');
+  assert.strictEqual(overshoot.outOfRange, true, 'Phải được đánh dấu ngoài kỳ');
+  assert.ok(/Không thuộc kỳ 12\/2026/.test(overshoot.noteText),
+    `Ghi chú phải nói rõ ngoài kỳ, thực tế: "${overshoot.noteText}"`);
+  assert.notStrictEqual(overshoot.morningText, byDate['28/12/2026'].morningText,
+    '04/01 không được sao y dòng 28/12 (tuần 5)');
+});
+
+runTest('12.6: "Tuần 5" neo vào thứ 2 của CHÍNH tuần 5 (28/12 → 01/01)', () => {
+  seedMonth(12, 2026, taggedDecemberSchedule());
+  H.loadData();
+  els['export-start-date'].value = '2026-12-01'; // ô nhập cố tình sai kỳ
+  els['export-range-select'].value = '5days_w5';
+  const rows = H.generateUteExportData();
+  assert.strictEqual(rows.length, 5, '5 ngày hành chính');
+  assert.strictEqual(rows[0].dateStr, '28/12/2026', 'Phải bắt đầu ở thứ 2 của tuần 5');
+  assert.strictEqual(rows[4].dateStr, '01/01/2027', 'Phải kết thúc ở thứ 6 của tuần 5');
+  assert.ok(/w5/.test(rows[0].morningText),
+    `28/12 phải lấy người của tuần 5, thực tế: ${rows[0].morningText}`);
+  assert.ok(rows[4].morningText.includes(CAL.HOLIDAY_LABEL), '01/01 phải ghi Nghỉ lễ');
+  // Bản cũ in bảng tuần 5 lên dãy 01/12–07/12 của tuần 1.
+  assert.ok(!rowsByDate(rows)['01/12/2026'], 'Không được rơi về dãy ngày của tuần 1');
+});
+
+runTest('12.7: Cột GHI CHÚ của TSV/CSV mang theo lời ghi "Không thuộc kỳ"', () => {
+  seedMonth(12, 2026, taggedDecemberSchedule());
+  H.loadData();
+  els['export-start-date'].value = '2026-12-01';
+  els['export-range-select'].value = '25days_5weeks';
+  const tsv = H.buildUteTsvString(H.generateUteExportData());
+  const line = tsv.split('\r\n').find(l => l.indexOf('04/01/2027') !== -1);
+  assert.ok(line, 'TSV phải có dòng 04/01/2027');
+  const cols = line.split('\t');
+  assert.strictEqual(cols.length, 9, `Bảng 9 cột, thực tế ${cols.length}`);
+  assert.ok(/Không thuộc kỳ 12\/2026/.test(cols[8]),
+    `Ghi chú phải nằm ở cột cuối, thực tế: "${cols[8]}"`);
+  assert.ok(cols[8].indexOf('"') === 0,
+    'Ghi chú phải bọc ngoặc kép, vì CSV đổi Tab thành dấu phẩy');
+});
+
+runTest('12.8: Tuỳ chọn "Tuần 5" bị vô hiệu ở kỳ 4 tuần, ghi khoảng ngày thật ở kỳ 5 tuần', () => {
+  const select = els['export-range-select'];
+  const makeOpts = () => ['30days_month', '20days_4weeks', '25days_5weeks', '5days_w4', '5days_w5']
+    .map(v => { const o = mockEl('', 'option'); o.value = v; return o; });
+  let opts = makeOpts();
+  select.querySelectorAll = () => opts;
+
+  seedMonth(12, 2026, taggedDecemberSchedule());
+  H.loadData();
+  select.value = '5days_w5';
+  H.syncExcelRangeOptions();
+  const byVal = {};
+  opts.forEach(o => { byVal[o.value] = o; });
+  assert.strictEqual(byVal['5days_w5'].disabled, false, 'Kỳ 5 tuần: Tuần 5 phải dùng được');
+  assert.ok(/28\/12 - 01\/01/.test(byVal['5days_w5'].textContent),
+    `Nhãn phải ghi khoảng ngày thật, thực tế: "${byVal['5days_w5'].textContent}"`);
+  assert.ok(/33 ngày/.test(byVal['30days_month'].textContent),
+    `Nhãn trọn kỳ phải ghi 33 ngày, thực tế: "${byVal['30days_month'].textContent}"`);
+
+  opts = makeOpts();
+  select.querySelectorAll = () => opts;
+  seed(11, 2026);
+  H.loadData();
+  select.value = '5days_w5';
+  H.syncExcelRangeOptions();
+  const byVal4 = {};
+  opts.forEach(o => { byVal4[o.value] = o; });
+  assert.strictEqual(byVal4['5days_w5'].disabled, true, 'Kỳ 4 tuần: Tuần 5 phải bị vô hiệu');
+  assert.strictEqual(byVal4['25days_5weeks'].disabled, true, 'Kỳ 4 tuần: không có 5 tuần hành chính');
+  assert.strictEqual(byVal4['20days_4weeks'].disabled, false, 'Kỳ 4 tuần: 4 tuần vẫn dùng được');
+  assert.strictEqual(select.value, '30days_month',
+    'Lựa chọn đang chọn mà bị vô hiệu phải tự rơi về phạm vi trọn kỳ');
+  select.querySelectorAll = () => [];
+});
+
+// ============================================================================
+group('GROUP 13: SỔ TAY GÁN TAY DẠNG PHẲNG TỰ NÂNG CẤP ĐƯỢC');
+// ============================================================================
+
+runTest('13.1: Ghi ca gán tay trên sổ phẳng cũ giữ nguyên dữ liệu cũ VÀ lưu được ca mới', () => {
+  seedMonth(12, 2026, fakeSchedule(12, 2026, 5, { calendar: CAL.getMonthWeeks(12, 2026) }));
+  H.loadData();
+  // Sổ tay kiểu cũ: khoá chỉ là số tuần, chưa có khoá tháng.
+  LS.setItem('ts_scheduler_manual_slots', JSON.stringify({
+    1: { T2_S: { oldId: 'f_1', newId: null, thirdId: null, at: 1 } },
+    4: { T5_C: { oldId: 'f_2', newId: null, thirdId: null, at: 2 } }
+  }));
+
+  const ok = H.recordManualSlot(5, 'T2_C', { oldMember: { id: 'f_1' }, newMember: null }, 12, 2026);
+  assert.strictEqual(ok, true, 'Phải ghi được (bản cũ quăng lỗi vòng tròn rồi nuốt)');
+
+  const map = manualMap();
+  assert.deepStrictEqual(Object.keys(map), ['2026-12'], 'Chỉ còn khoá tháng');
+  const bucket = map['2026-12'];
+  assert.ok(bucket['1'] && bucket['1'].T2_S, 'Ca tuần 1 của sổ cũ phải còn');
+  assert.strictEqual(bucket['1'].T2_S.oldId, 'f_1', 'Giữ đúng người của ca cũ');
+  assert.ok(bucket['4'] && bucket['4'].T5_C, 'Ca tuần 4 của sổ cũ phải còn');
+  assert.ok(bucket['5'] && bucket['5'].T2_C, 'Ca tuần 5 vừa gán phải được lưu');
+  assert.strictEqual(bucket['5'].T2_C.oldId, 'f_1', 'Lưu đúng người vừa gán');
+});
+
+runTest('13.2: Nâng cấp sổ phẳng chạy hai lần không mất gì', () => {
+  const map = manualMap();
+  H.recordManualSlot(2, 'T3_S', { oldMember: { id: 'f_2' }, newMember: null }, 12, 2026);
+  const after = manualMap();
+  assert.deepStrictEqual(Object.keys(after), ['2026-12'], 'Vẫn chỉ một khoá tháng');
+  assert.ok(after['2026-12']['1'].T2_S, 'Ca tuần 1 vẫn còn sau lần ghi thứ hai');
+  assert.ok(after['2026-12']['5'].T2_C, 'Ca tuần 5 vẫn còn');
+  assert.ok(after['2026-12']['2'].T3_S, 'Ca tuần 2 vừa ghi phải có');
+  assert.ok(map['2026-12'] !== map, 'Sổ không được tự trỏ vào chính nó');
+});
+
+// ============================================================================
+group('GROUP 14: "CẢ THÁNG" KHÔNG TICK Ô NGÀY NGHỈ LỄ (D2)');
+// ============================================================================
+
+const SHIFT_IDS_14 = ['T2_S', 'T3_S', 'T4_S', 'T5_S', 'T6_S', 'T2_C', 'T3_C', 'T4_C', 'T5_C', 'T6_C'];
+
+/**
+ * Bảng ô tick giả đúng như lưới do buildWeeklyAvailabilityEditor dựng: ô của
+ * ngày nghỉ lễ (T6 của tuần 5 tháng 12/2026 = 01/01) mang disabled.
+ */
+function fakeSlotCheckboxes(weekCount, closedByWeek) {
+  const list = [];
+  for (let w = 1; w <= weekCount; w++) {
+    const closed = (closedByWeek && closedByWeek[w]) || [];
+    SHIFT_IDS_14.forEach((id) => {
+      list.push({
+        id: `admin-cb-w${w}-${id}`,
+        value: id,
+        dataset: { week: String(w) },
+        checked: false,
+        disabled: closed.indexOf(id) !== -1
+      });
+    });
+  }
+  return list;
+}
+
+function withFakeCheckboxes(cbs, fn) {
+  const orig = global.document.querySelectorAll;
+  global.document.querySelectorAll = (sel) =>
+    (sel === '.admin-slot-cb' ? cbs : orig(sel));
+  try { return fn(); } finally { global.document.querySelectorAll = orig; }
+}
+
+runTest('14.1: "Cả tháng" bỏ qua ô vô hiệu -> tuần 5 chỉ 8 ca, không phải 10', () => {
+  seedMonth(12, 2026, fakeSchedule(12, 2026, 5, { calendar: CAL.getMonthWeeks(12, 2026) }));
+  H.loadData();
+  const closed = CAL.getHolidayShiftIds(CAL.getMonthWeeks(12, 2026)[4]);
+  assert.deepStrictEqual(closed.slice().sort(), ['T6_C', 'T6_S'],
+    'Tuần 5 của 12/2026 đóng hai ca thứ 6 (01/01)');
+  const cbs = fakeSlotCheckboxes(5, { 5: closed });
+
+  const weekly = withFakeCheckboxes(cbs, () => {
+    H.setAllAdminSlotCheckboxes(true);
+    return H.collectWeeklyShiftsFromCheckboxes();
+  });
+
+  assert.deepStrictEqual(cbs.filter(c => c.disabled && c.checked).map(c => c.id), [],
+    'Không ô vô hiệu nào được tick');
+  assert.strictEqual(weekly[5].length, 8, `Tuần 5 phải 8 ca, thực tế ${weekly[5].length}`);
+  assert.ok(weekly[5].indexOf('T6_S') === -1 && weekly[5].indexOf('T6_C') === -1,
+    'Hai ca 01/01 không được lưu');
+  assert.strictEqual(weekly[1].length, 10, 'Tuần không có lễ vẫn đủ 10 ca');
+  const total = Object.keys(weekly).reduce((s, k) => s + weekly[k].length, 0);
+  assert.strictEqual(total, 48, `Tổng phải khớp 48 ca mở của kỳ, thực tế ${total}`);
+});
+
+runTest('14.2: Dữ liệu cũ đã tick sẵn ô vô hiệu cũng không được ghi lại', () => {
+  seedMonth(12, 2026, fakeSchedule(12, 2026, 5, { calendar: CAL.getMonthWeeks(12, 2026) }));
+  H.loadData();
+  const cbs = fakeSlotCheckboxes(5, { 5: ['T6_S', 'T6_C'] });
+  // Mô phỏng sổ cũ: ô 01/01 bị tick sẵn dù đang vô hiệu.
+  cbs.forEach((cb) => { if (cb.disabled) cb.checked = true; });
+  const weekly = withFakeCheckboxes(cbs, () => H.collectWeeklyShiftsFromCheckboxes());
+  assert.strictEqual(weekly[5].length, 0, 'Không ca nào được ghi từ ô vô hiệu');
+});
+
+runTest('14.3: Bộ đếm "T1..TN" không cộng ô vô hiệu', () => {
+  seedMonth(12, 2026, fakeSchedule(12, 2026, 5, { calendar: CAL.getMonthWeeks(12, 2026) }));
+  H.loadData();
+  const cbs = fakeSlotCheckboxes(5, { 5: ['T6_S', 'T6_C'] });
+  cbs.forEach((cb) => { cb.checked = true; });
+  withFakeCheckboxes(cbs, () => H.updateStudentModalShiftSummary());
+  assert.strictEqual(els['admin-week-count-5'].textContent, '8 ca',
+    `Chip tuần 5 phải ghi 8 ca, thực tế "${els['admin-week-count-5'].textContent}"`);
+  assert.ok(/48 lượt ca/.test(els['student-shift-summary'].textContent),
+    `Dòng tổng phải là 48, thực tế "${els['student-shift-summary'].textContent}"`);
+});
+
 // -----------------------------------------------------------------------------
 console.log('\n================================================================');
 console.log(`📊 TỔNG KẾT KIỂM THỬ: ${passed}/${total} TESTS ĐẠT CHUẨN (${Math.round(passed / (total || 1) * 100)}%)`);
