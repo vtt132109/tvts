@@ -254,17 +254,23 @@ runTest('1.2: Lịch đã lưu là nguồn sự thật cho SỐ TUẦN của ch�
   assert.strictEqual(H.getCurrentWeekCount(), 5, 'Tháng 12/2026 đã lưu 5 tuần');
 });
 
-runTest('1.3: Mẫu số "X/N ca" theo số tuần thật, không phải 40 cứng', () => {
+runTest('1.3: Mẫu số "X/N ca" là số ca PHẢI LẤP, đã trừ ngày lễ', () => {
+  // 12/2026 có 5 tuần × 10 = 50 ô, nhưng Thứ Sáu 01/01/2027 là ngày lễ nên
+  // T6_S và T6_C của tuần 5 đóng (capacity 0) và KHÔNG BAO GIỜ lấp được.
+  // Nếu mẫu số là 50 thì tháng xếp đủ người vẫn hiện "48/50 ca" — trông như
+  // thiếu 2 ca trong khi không thiếu gì. Mẫu số phải khớp
+  // `totalShiftsInMonth` của js/scheduler.js, cũng đã trừ ngày lễ (48).
   seedMonth(12, 2026, fakeSchedule(12, 2026, 5));
   H.loadData();
-  assert.strictEqual(H.getMonthShiftTotal(), 50, 'Tháng 5 tuần = 50 ca');
+  assert.strictEqual(H.getMonthShiftTotal(), 48, 'Tháng 5 tuần trừ 2 ca nghỉ lễ = 48 ca');
   H.renderSummary();
-  assert.ok(/\/50 ca$/.test(els['count-filled-shifts'].textContent),
-    `KPI phải ghi "/50 ca", thực tế: ${els['count-filled-shifts'].textContent}`);
+  assert.ok(/\/48 ca$/.test(els['count-filled-shifts'].textContent),
+    `KPI phải ghi "/48 ca", thực tế: ${els['count-filled-shifts'].textContent}`);
 
+  // Tháng không có ngày lễ thì mẫu số vẫn đúng bằng số tuần × 10.
   seedMonth(11, 2026, fakeSchedule(11, 2026, 4));
   H.loadData();
-  assert.strictEqual(H.getMonthShiftTotal(), 40, 'Tháng 4 tuần = 40 ca');
+  assert.strictEqual(H.getMonthShiftTotal(), 40, 'Tháng 4 tuần, không ngày lễ = 40 ca');
 });
 
 runTest('1.4: Không còn chỗ nào ghim "/40 ca" hay totalWeeks: 4 trong admin.js', () => {

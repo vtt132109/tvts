@@ -225,6 +225,18 @@
   }
 
   /**
+   * Nhân một danh sách ca rảnh "mọi tuần như nhau" ra đủ {1..N} tuần của tháng
+   * đang mở. Dùng cho file danh sách CTV (không ghi theo tuần như Google Form).
+   */
+  function cloneShiftsToEveryWeek(shifts, month, year) {
+    const list = Array.isArray(shifts) ? shifts : [];
+    const n = getWeekCount(month ?? state.currentMonth, year ?? state.currentYear);
+    const shape = {};
+    for (let w = 1; w <= n; w++) shape[w] = [...list];
+    return shape;
+  }
+
+  /**
    * Bật/tắt thuộc tính `hidden` an toàn.
    * Mọi bộ kiểm thử eval admin.js trên một DOM giả rất tối giản (có
    * setAttribute nhưng không chắc có removeAttribute), nên phải kiểm tra trước
@@ -240,10 +252,21 @@
     else if (typeof el.setAttribute === 'function') el.hidden = false;
   }
 
-  /** Tổng số ca của tháng đang mở = số tuần thật × số ca mỗi tuần (10). */
+  /**
+   * Tổng số ca PHẢI LẤP của tháng đang mở = Σ (số ca mỗi tuần − số ca nghỉ lễ).
+   *
+   * Ngày lễ có capacity 0 và không bao giờ lấp được, nên nếu để mẫu số là
+   * "số tuần × 10" thì một tháng 12/2026 xếp đủ người vẫn hiện "48/50 ca" —
+   * trông như thiếu 2 ca trong khi không thiếu gì cả. Con số này phải khớp
+   * với `totalShiftsInMonth` của js/scheduler.js (cũng đã trừ ngày lễ).
+   */
   function getMonthShiftTotal() {
     const perWeek = (SHIFTS && SHIFTS.length) ? SHIFTS.length : 10;
-    return getCurrentWeekCount() * perWeek;
+    const weeks = getActiveCalendarWeeks();
+    if (!Array.isArray(weeks) || weeks.length === 0) {
+      return getCurrentWeekCount() * perWeek;
+    }
+    return weeks.reduce((sum, w) => sum + Math.max(0, perWeek - getClosedShiftIds(w).length), 0);
   }
 
   /**
@@ -2926,6 +2949,26 @@
   }
 
   /**
+   * Quy số ca của MỘT tháng về đơn vị "ca mỗi 4 tuần" trước khi đưa vào lịch sử
+   * công bằng liên tháng.
+   *
+   * Vì sao cần: một tháng 5 tuần cho mọi người nhiều hơn ~25% số ca, nên nếu
+   * đem số ca THÔ của nó đi so với các tháng 4 tuần thì cả nhóm tham gia tháng
+   * đó bị trừ điểm oan ở tháng sau (xem js/scheduler.js:
+   * normalizeMonthCountsPerFourWeeks + FAIRNESS_BASE_WEEKS).
+   *
+   * Không nạp được SchedulerEngine (sandbox test, trang rút gọn) thì trả về số
+   * thô — y như hành vi trước đây, không làm hỏng luồng nào.
+   */
+  function normalizeMonthCountsForFairness(counts, weekCount) {
+    const engine = window.SchedulerEngine;
+    if (engine && typeof engine.normalizeMonthCountsPerFourWeeks === 'function') {
+      try { return engine.normalizeMonthCountsPerFourWeeks(counts, weekCount) || {}; } catch (e) { /* dùng số thô */ }
+    }
+    return counts || {};
+  }
+
+  /**
    * Dựng bản đồ "số ca TRUNG BÌNH MỖI THÁNG" của 3 tháng gần nhất để truyền cho
    * bộ xếp ca (`options.historicalCounts`, xem js/scheduler.js).
    *
@@ -2968,9 +3011,12 @@
       const key = `${cursor.getFullYear()}-${pad2(cursor.getMonth() + 1)}`;
       const schedule = archive[key];
       if (!schedule || !Array.isArray(schedule.weeks) || schedule.weeks.length === 0) return;
-      const counts = countAssignedShiftsByStudent(schedule);
-      const participants = collectMonthParticipants(schedule, counts);
+      const rawCounts = countAssignedShiftsByStudent(schedule);
+      // Ai THAM GIA tháng đó vẫn xét trên số thô (chỉ cần > 0), còn số đem đi
+      // CÂN ĐO thì quy về 4 tuần theo số tuần thật của chính tháng đó.
+      const participants = collectMonthParticipants(schedule, rawCounts);
       if (participants.size === 0) return;
+      const counts = normalizeMonthCountsForFairness(rawCounts, schedule.weeks.length);
       result.monthsUsed.push(key);
       participants.forEach(id => {
         weightedSum[id] = (weightedSum[id] || 0) + weight * (counts[id] || 0);
@@ -7548,12 +7594,11 @@ window.adminDeleteStudent = async function(studentId) {
     candidates.forEach(c => {
       const existingIdx = state.students.findIndex(s => s.studentId && s.studentId.toLowerCase() === c.studentId.toLowerCase());
       
-      const monthlyShifts = c.monthlyAvailableShifts || {
-        1: [...c.availableShifts],
-        2: [...c.availableShifts],
-        3: [...c.availableShifts],
-        4: [...c.availableShifts]
-      };
+      // File phản hồi Google Form đã mang sẵn {1..N} theo lịch thật của tháng.
+      // File danh sách CTV thì chỉ có một danh sách ca rảnh "mọi tuần như nhau",
+      // nên phải nhân ra ĐÚNG số tuần của tháng đang mở — ghim 1..4 là nhập
+      // danh sách trong tháng 5 tuần xong tuần 5 rỗng, không ai báo lỗi.
+      const monthlyShifts = c.monthlyAvailableShifts || cloneShiftsToEveryWeek(c.availableShifts);
 
       if (existingIdx !== -1) {
         state.students[existingIdx] = {
