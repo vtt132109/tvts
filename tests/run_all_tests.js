@@ -38,6 +38,7 @@ const suites = [
   { name: 'Chuyển Kỳ 12/2026: Không Chặn Kéo Cloud, Ca Rảnh Biểu Mẫu Cũ & Nhánh Công Khai (Calendar Migration Publish)', script: 'calendar_migration_publish.test.js' },
   { name: 'Đồng Bộ Tài Khoản Cán Bộ Giữa Hai Máy (Credential Sync E2E)', script: 'credential_sync_e2e.test.js' },
   { name: 'Nhập CSV, Trùng MSSV & Cảnh Báo Vai Trò (CSV Import Validation)', script: 'csv_import.test.js' },
+  { name: 'Luồng Hộp Nhập CSV/Google Form: Tháng Cũ, Dấu Số Tuần, Rút Ca & Tên Lệch (CSV Import Flow)', script: 'csv_import_flow.test.js' },
   { name: 'Cổng Sinh Viên: Năm Tuần Cuối, Lịch Tháng Trước & A11y Modal (Portal Bug Guards)', script: 'student_portal_bugs.test.js' },
   { name: 'Cổng Sinh Viên: Tháng 5 Tuần, Ngày Nghỉ Lễ & Lịch Đã Lưu (Student Five Weeks)', script: 'student_five_weeks.test.js' },
   { name: 'Cổng Sinh Viên: Bộ Bước Tuần Cùng Hàng Tiêu Đề (Student Week Row Layout)', script: 'student_week_row.test.js' },

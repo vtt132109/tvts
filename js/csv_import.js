@@ -47,8 +47,9 @@
         errors.push('Nội dung CSV rỗng hoặc không phải văn bản.');
         return [];
       }
-      const cleanText = csvText.replace(/^\uFEFF/, '');
-      const lines = cleanText.replace(/\r\n/g, '\n').replace(/\r/g, '\n').split('\n');
+      // T\u00E1ch theo B\u1EA2N GHI CSV, kh\u00F4ng theo d\u00F2ng v\u1EADt l\u00FD: \u00F4 trong ngo\u1EB7c k\u00E9p c\u00F3
+      // th\u1EC3 ch\u1EE9a xu\u1ED1ng d\u00F2ng (c\u00E2u tr\u1EA3 l\u1EDDi d\u1EA1ng \u0111o\u1EA1n v\u0103n c\u1EE7a Google Form).
+      const lines = splitCsvRecords(csvText);
       if (lines.length < 2) {
         errors.push('File CSV phải có dòng tiêu đề và ít nhất một dòng dữ liệu.');
         return [];
@@ -335,6 +336,77 @@
     }
 
     /**
+     * Tách văn bản CSV thành từng BẢN GHI (chưa tách ô), biết ngoặc kép.
+     *
+     * Google Form xuất câu trả lời dạng đoạn văn với dấu xuống dòng NẰM TRONG
+     * ngoặc kép. Tách thẳng theo '\n' thì một ô "Ghi chú" hai dòng cắt bản ghi
+     * làm đôi: mọi cột tuần phía sau mất sạch, người đó bị báo "không chọn ca
+     * nào" và phần còn lại thành một dòng rác.
+     *
+     * Dòng trống vẫn được giữ thành bản ghi rỗng để số thứ tự dòng trong thông
+     * báo lỗi khớp file khi không có ô nhiều dòng.
+     *
+     * Theo đúng luật CSV, dấu " chỉ MỞ ô trích dẫn khi nó đứng ĐẦU ô (đầu
+     * file, sau dấu phẩy hoặc xuống dòng, cho phép khoảng trắng đứng trước);
+     * dấu " nằm giữa chữ (Mau "A) là ký tự thường. Đảo trạng thái ở MỌI dấu "
+     * thì hai dấu lạc trên hai dòng khác nhau gộp mọi dòng ở giữa thành một
+     * bản ghi: CTV hợp lệ mất im lặng và tên người khác chui vào một ô tên.
+     * Ngoặc kép mở mà không bao giờ đóng, hoặc ô nhiều dòng đóng ngoặc rồi
+     * còn dính chữ (không phải dấu phẩy/xuống dòng) — dấu hiệu dấu " lạc —
+     * thì quay về tách theo dòng như cũ.
+     */
+    function splitCsvRecords(csvText) {
+      const text = String(csvText || '').replace(/^﻿/, '')
+        .replace(/\r\n/g, '\n').replace(/\r/g, '\n');
+      const records = [];
+      let current = '';
+      let inQuotes = false;
+      let fieldStart = true;
+      let quotedHasNewline = false;
+      let malformedMultiLine = false;
+      for (let i = 0; i < text.length; i++) {
+        const ch = text[i];
+        if (inQuotes) {
+          current += ch;
+          if (ch === '\n') {
+            quotedHasNewline = true;
+          } else if (ch === '"') {
+            if (text[i + 1] === '"') {
+              current += '"';
+              i++;
+            } else {
+              inQuotes = false;
+              const next = text[i + 1];
+              if (quotedHasNewline && next !== undefined && next !== ',' && next !== '\n') {
+                malformedMultiLine = true;
+              }
+            }
+          }
+          continue;
+        }
+        if (ch === '\n') {
+          records.push(current);
+          current = '';
+          fieldStart = true;
+          continue;
+        }
+        current += ch;
+        if (ch === '"' && fieldStart) {
+          inQuotes = true;
+          quotedHasNewline = false;
+          fieldStart = false;
+        } else if (ch === ',') {
+          fieldStart = true;
+        } else if (ch !== ' ' && ch !== '\t') {
+          fieldStart = false;
+        }
+      }
+      records.push(current);
+      if (inQuotes || malformedMultiLine) return text.split('\n');
+      return records;
+    }
+
+    /**
      * Chuẩn hoá văn bản CSV để so khớp tiêu đề/ô: hạ chữ thường, bỏ dấu, đổi
      * NBSP thành khoảng trắng thường và gộp khoảng trắng liên tiếp.
      *
@@ -367,23 +439,80 @@
         .trim();
     }
 
-    /** Đọc mốc thời gian Google Form: "2026/10/16 9:50:18 CH GMT+7". */
-    function parseGoogleFormTimestamp(raw) {
+    const TIMESTAMP_DAY_MONTH_RE = /^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})(?:[ T,]+(\d{1,2}):(\d{2})(?::(\d{2}))?\s*(SA|CH|AM|PM)?)?/i;
+
+    /**
+     * Thứ tự ngày/tháng của cột dấu thời gian dạng "nn/nn/yyyy", quyết định
+     * MỘT LẦN cho cả file: có dòng số đầu > 12 → 'dmy' (locale VN); có dòng
+     * số thứ hai > 12 → 'mdy' (locale US). Không dòng nào phân định được, hoặc
+     * cả hai kiểu cùng xuất hiện → '' (không đọc được, dùng thứ tự dòng).
+     */
+    function detectTimestampFieldOrder(rawValues) {
+      let dayFirst = false;
+      let monthFirst = false;
+      (rawValues || []).forEach(raw => {
+        const m = String(raw || '').trim().match(TIMESTAMP_DAY_MONTH_RE);
+        if (!m) return;
+        const a = parseInt(m[1], 10);
+        const b = parseInt(m[2], 10);
+        if (a > 12 && b <= 12) dayFirst = true;
+        if (b > 12 && a <= 12) monthFirst = true;
+      });
+      if (dayFirst === monthFirst) return '';
+      return dayFirst ? 'dmy' : 'mdy';
+    }
+
+    /**
+     * Đọc mốc thời gian phản hồi Google Form, 0 nếu không đọc được.
+     *  - tải thẳng từ Google Forms : "2026/10/16 9:50:18 CH GMT+7" (năm trước)
+     *  - tải từ Google Sheets liên kết: locale VN "21/11/2026 9:00:00" (ngày
+     *    trước) hoặc locale US "11/21/2026 9:00:00" (tháng trước).
+     * Thứ tự ngày/tháng của dạng thứ hai do `fieldOrder` quyết định — một lần
+     * cho CẢ FILE (xem detectTimestampFieldOrder): 'dmy', 'mdy', hoặc rỗng khi
+     * file không tự phân định được → trả 0 để rơi về "dòng nằm sau thắng" kèm
+     * cảnh báo. Đoán theo TỪNG DÒNG thì trong file US "11/12/2026" thành 11/12
+     * còn "11/20/2026" thành 20/11 → mốc trong một file không so được với nhau.
+     * Trước đây chỉ hiểu dạng năm-trước: file Sheets cho mọi dòng mốc 0 và
+     * "phản hồi mới nhất thắng" lặng lẽ thành "dòng nằm sau thắng".
+     */
+    function parseGoogleFormTimestamp(raw, fieldOrder) {
       const s = String(raw || '').trim();
-      const m = s.match(/(\d{4})[\/-](\d{1,2})[\/-](\d{1,2})[ T](\d{1,2}):(\d{2})(?::(\d{2}))?\s*(SA|CH|AM|PM)?/i);
-      if (!m) return 0;
-      let hour = parseInt(m[4], 10);
-      const marker = (m[7] || '').toUpperCase();
-      if (marker === 'CH' || marker === 'PM') {
-        if (hour < 12) hour += 12;
-      } else if (marker === 'SA' || marker === 'AM') {
-        if (hour === 12) hour = 0;
+      const toHour = (hourText, markerText) => {
+        let hour = parseInt(hourText || 0, 10);
+        const marker = (markerText || '').toUpperCase();
+        if (marker === 'CH' || marker === 'PM') {
+          if (hour < 12) hour += 12;
+        } else if (marker === 'SA' || marker === 'AM') {
+          if (hour === 12) hour = 0;
+        }
+        return hour;
+      };
+      const build = (year, month, day, hour, minute, second) => {
+        if (!(month >= 1 && month <= 12) || !(day >= 1 && day <= 31)) return 0;
+        const date = new Date(year, month - 1, day, hour, minute, second);
+        // Chặn ngày tràn (31/02 → 03/03) thay vì nhận một mốc sai.
+        if (date.getMonth() !== month - 1 || date.getDate() !== day) return 0;
+        return date.getTime() || 0;
+      };
+      const ymd = s.match(/(\d{4})[\/-](\d{1,2})[\/-](\d{1,2})[ T](\d{1,2}):(\d{2})(?::(\d{2}))?\s*(SA|CH|AM|PM)?/i);
+      if (ymd) {
+        return build(
+          parseInt(ymd[1], 10), parseInt(ymd[2], 10), parseInt(ymd[3], 10),
+          toHour(ymd[4], ymd[7]), parseInt(ymd[5], 10), parseInt(ymd[6] || 0, 10)
+        );
       }
-      const date = new Date(
-        parseInt(m[1], 10), parseInt(m[2], 10) - 1, parseInt(m[3], 10),
-        hour, parseInt(m[5], 10), parseInt(m[6] || 0, 10)
-      );
-      return date.getTime() || 0;
+      const dmy = s.match(TIMESTAMP_DAY_MONTH_RE);
+      if (dmy) {
+        if (fieldOrder !== 'dmy' && fieldOrder !== 'mdy') return 0;
+        const a = parseInt(dmy[1], 10);
+        const b = parseInt(dmy[2], 10);
+        const monthFirst = fieldOrder === 'mdy';
+        return build(
+          parseInt(dmy[3], 10), monthFirst ? a : b, monthFirst ? b : a,
+          toHour(dmy[4], dmy[7]), parseInt(dmy[5] || 0, 10), parseInt(dmy[6] || 0, 10)
+        );
+      }
+      return 0;
     }
 
     /**
@@ -391,13 +520,21 @@
      *  - mẫu cũ : "Ngày 2–6/11/2026 — Chọn các buổi có thể làm"
      *  - mẫu mới: "Đăng ký ca: Tuần 1 (30/11 - 04/12)"
      * Tháng 4 tuần cho 4 cột, tháng 5 tuần cho 5 cột — số cột KHÔNG còn cố định.
+     *
+     * Phải đòi DẤU HIỆU TUẦN, không chỉ cụm từ: "Đăng ký ca" / "Đăng ký các ca
+     * rảnh" là tiêu đề cột ca rảnh của file DANH SÁCH CTV (bộ đọc danh sách
+     * nhận cả "dang ky"), "Ghi chú đăng ký ca" là câu hỏi tự do, và
+     * "Ngày sinh (dd/mm/yyyy)" có cả "ngay " lẫn "/". Nhận bừa thì file danh
+     * sách bị cướp sang nhánh Google Form rồi bị chặn, còn cột ngày sinh làm
+     * phồng số cột tuần và che mất cảnh báo "thiếu cột tuần".
      */
     function isWeekColumnHeader(norm) {
       const h = String(norm || '');
       if (!h) return false;
+      const hasDayMonth = /\d{1,2}\s*\/\s*\d{1,2}/.test(h);
       if (h.includes('chon cac buoi')) return true;
-      if (h.startsWith('ngay ') && h.includes('/')) return true;
-      if (h.includes('dang ky ca')) return true;
+      if (/^ngay\s+\d{1,2}/.test(h) && hasDayMonth) return true;
+      if (h.includes('dang ky ca')) return /tuan\s*\d+/.test(h) || hasDayMonth;
       return /tuan\s*\d+\s*\(/.test(h);
     }
 
@@ -471,18 +608,35 @@
       return tokens;
     }
 
-    /** File CSV phản hồi Google Form: có 4 HOẶC 5 cột tuần (xem isWeekColumnHeader). */
+    /**
+     * File CSV phản hồi Google Form: có 4 HOẶC 5 cột tuần (xem isWeekColumnHeader).
+     *
+     * Kết quả này GHI ĐÈ chế độ "danh sách CTV" mà admin đã chọn, nên chỉ một
+     * cột trông giống cột tuần là chưa đủ: cần ít nhất 2 cột tuần, hoặc ít nhất
+     * một ô dữ liệu của cột đó đọc được thành "ngày — buổi".
+     */
     function isGoogleFormResponseCsv(csvText) {
       if (!csvText || typeof csvText !== 'string') return false;
-      const lines = csvText.replace(/^﻿/, '').replace(/\r\n/g, '\n').replace(/\r/g, '\n')
-        .split('\n').filter(l => l.trim()).slice(0, 12);
-      return lines.some(line => {
-        const headers = parseCsvRowSimple(line).map(normalizeCsvText);
+      const records = splitCsvRecords(csvText);
+      let scanned = 0;
+      for (let r = 0; r < records.length && scanned < 12; r++) {
+        if (!records[r].trim()) continue;
+        scanned++;
+        const headers = parseCsvRowSimple(records[r]).map(normalizeCsvText);
         const hasName = headers.some(h => h.includes('ho va ten') || h.includes('ho ten') || h === 'ten' || h.includes('fullname'));
         const hasId = headers.some(h => h.includes('ma so sinh vien') || h.includes('mssv') || h.includes('ma sv'));
-        const hasWeek = headers.some(isWeekColumnHeader);
-        return hasName && hasId && hasWeek;
-      });
+        const weekIdxs = headers.map((h, i) => (isWeekColumnHeader(h) ? i : -1)).filter(i => i >= 0);
+        if (!hasName || !hasId || weekIdxs.length === 0) continue;
+        if (weekIdxs.length >= 2) return true;
+        for (let d = r + 1; d < records.length && d <= r + 200; d++) {
+          if (!records[d].trim()) continue;
+          const cols = parseCsvRowSimple(records[d]);
+          const readable = weekIdxs.some(ci => splitFormSelectionTokens(cols[ci] || '')
+            .some(token => parseFormSelectionToken(normalizeCsvText(token)) !== null));
+          if (readable) return true;
+        }
+      }
+      return false;
     }
 
     /**
@@ -532,7 +686,7 @@
         return report;
       }
 
-      const lines = csvText.replace(/^﻿/, '').replace(/\r\n/g, '\n').replace(/\r/g, '\n').split('\n');
+      const lines = splitCsvRecords(csvText);
       let header = null;
       for (let r = 0; r < lines.length && r < 15; r++) {
         if (!lines[r].trim()) continue;
@@ -631,6 +785,16 @@
 
       const pad2 = n => String(n).padStart(2, '0');
       const byMssv = new Map();
+      let orderFallbackRows = 0;
+      const orderFallbackIds = new Set();
+      // Lựa chọn (cả file) trúng một NGÀY của tháng đích, kể cả ngày nghỉ lễ:
+      // bằng chứng file này đúng là của tháng đang nhập. Xem nhánh xoá ca rảnh.
+      let inMonthSelections = 0;
+      const timestampOrder = header.tsIdx >= 0
+        ? detectTimestampFieldOrder(lines.slice(header.row + 1).map(
+          line => (line.trim() ? (parseCsvRowSimple(line)[header.tsIdx] || '') : '')
+        ))
+        : '';
 
       for (let r = header.row + 1; r < lines.length; r++) {
         if (!lines[r].trim()) continue;
@@ -669,6 +833,7 @@
               report.stats.outOfMonthSelections++;
               return;
             }
+            inMonthSelections++;
             if (info.holiday) {
               report.stats.holidaySelections++;
               holidayHits++;
@@ -679,22 +844,40 @@
           });
         });
 
-        const stamp = parseGoogleFormTimestamp(tsRaw);
-        const existed = byMssv.get(studentId);
+        const stamp = parseGoogleFormTimestamp(tsRaw, timestampOrder);
+        // Khoá theo MSSV đã hạ chữ thường — đúng như lúc tra danh sách CTV và
+        // lúc confirmImportStudents ghi. Khoá thô để "sv32" và "SV32" thành hai
+        // ứng viên cùng trúng một CTV, rồi phản hồi CŨ HƠN đè phản hồi mới.
+        const mssvKey = studentId.toLowerCase();
+        const existed = byMssv.get(mssvKey);
         if (existed) {
           report.stats.duplicateRows++;
+          // Một trong hai không đọc được dấu thời gian: chỉ còn thứ tự dòng.
+          if (!stamp || !existed.stamp) {
+            orderFallbackRows++;
+            orderFallbackIds.add(existed.studentId);
+          }
           if (stamp >= existed.stamp) {
-            byMssv.set(studentId, { fullName, studentId, stamp, tsRaw, weekly, tokenCount, holidayHits });
+            byMssv.set(mssvKey, { fullName, studentId, stamp, tsRaw, weekly, tokenCount, holidayHits });
           }
           continue;
         }
-        byMssv.set(studentId, { fullName, studentId, stamp, tsRaw, weekly, tokenCount, holidayHits });
+        byMssv.set(mssvKey, { fullName, studentId, stamp, tsRaw, weekly, tokenCount, holidayHits });
       }
 
       const unmatched = [];
       const noShifts = [];
       const unreadable = [];
       const holidayOnly = [];
+      const cleared = [];
+      const nameMismatches = [];
+      // Số tuần THẬT của biểu mẫu này, đóng lên từng CTV để mục "đăng ký thiếu
+      // tuần" của bảng điều hành nói đúng về CHÍNH lần nhập này (xem
+      // findMissingWeekRegistrations trong js/admin.js).
+      const registeredWeekCount = Math.max(1, Math.min(report.formWeekColumns, report.weekCount));
+      const hasAnyAvailability = (s) => (Array.isArray(s.availableShifts) && s.availableShifts.length > 0)
+        || (s.monthlyAvailableShifts && typeof s.monthlyAvailableShifts === 'object'
+          && Object.values(s.monthlyAvailableShifts).some(v => Array.isArray(v) && v.length > 0));
 
       byMssv.forEach(entry => {
         const student = (state.students || []).find(
@@ -706,6 +889,16 @@
           return;
         }
 
+        // Tên là của DANH SÁCH CTV, không phải chữ tự gõ trong form: một MSSV
+        // gõ nhầm một chữ số trúng bạn cùng lớp thì trước đây đổi luôn tên bạn
+        // đó (tên đi thẳng ra lịch công bố). Giữ tên danh sách, nêu chỗ lệch.
+        const rosterName = String(student.fullName || '').trim();
+        const nameMismatch = Boolean(rosterName)
+          && normalizeCsvText(rosterName) !== normalizeCsvText(entry.fullName);
+        if (nameMismatch) {
+          nameMismatches.push(`${entry.studentId} — “${entry.fullName}” trong form / “${rosterName}” trong danh sách`);
+        }
+
         const monthly = {};
         const union = [];
         weekNums.forEach(week => {
@@ -714,21 +907,53 @@
             if (!union.includes(shiftId)) union.push(shiftId);
           });
         });
+        const baseCandidate = {
+          fullName: rosterName || entry.fullName,
+          formFullName: entry.fullName,
+          nameMismatch,
+          studentId: entry.studentId,
+          phone: student.phone || '',
+          role: student.role || '',
+          isExisting: true,
+          formSubmittedAt: entry.tsRaw
+        };
         if (union.length === 0) {
           // Tách BA nguyên nhân khác nhau: người không chọn ô nào, người chọn
           // toàn ca rơi vào ngày nghỉ lễ (ngày VẪN thuộc tuần của tháng, chỉ
           // là đóng cửa), và người có chọn nhưng không lựa chọn nào
           // đọc/ánh xạ được. Gộp chung thì admin nhận hai cảnh báo chỏi nhau
           // và bị báo sai nguyên nhân.
+          let withdrawn = false;
           if (entry.tokenCount === 0) {
             report.stats.noShiftsRows++;
             noShifts.push(entry.studentId);
+            withdrawn = true;
           } else if (entry.holidayHits > 0 && entry.holidayHits === entry.tokenCount) {
             report.stats.holidayOnlyRows++;
             holidayOnly.push(entry.studentId);
+            withdrawn = true;
           } else {
             report.stats.unreadableRows++;
             unreadable.push(entry.studentId);
+          }
+          // Phản hồi MỚI NHẤT nói rõ "không có ca nào trong tháng" mà CTV vẫn
+          // đang giữ ca rảnh: trước đây người đó bị bỏ qua nên ca đã rút lại
+          // vẫn còn và vẫn được xếp. Phát một ứng viên XOÁ ca rảnh (bảng xem
+          // trước ghi rõ "Xoá ca rảnh"). KHÔNG làm vậy với lựa chọn không đọc
+          // được — đó có thể là lỗi định dạng, xoá theo thì mất dữ liệu thật.
+          // Và CHỈ khi file có ít nhất một lựa chọn trúng ngày của tháng đích:
+          // file của tháng KHÁC (chọn nhầm file tháng 11 khi đang ở tháng 12)
+          // mà có một người để trống sẽ không được biến thành lệnh xoá ca rảnh
+          // tháng 12 — lỗi chặn "Không có CTV nào có ca rảnh…" phải còn nguyên.
+          if (withdrawn && inMonthSelections > 0 && hasAnyAvailability(student)) {
+            const empty = {};
+            weekNums.forEach(week => { empty[week] = []; });
+            cleared.push(entry.studentId);
+            report.candidates.push(Object.assign(baseCandidate, {
+              monthlyAvailableShifts: empty,
+              availableShifts: [],
+              clearAvailability: true
+            }));
           }
           return;
         }
@@ -736,19 +961,15 @@
         // Admin chủ động nhập file mới: file phải thắng dữ liệu ca rảnh đang có.
         // Trước đây phản hồi cũ hơn updatedAt bị bỏ qua, khiến nhập file mới
         // nhưng 13 CTV không được cập nhật và F5 trông như "quay về như cũ".
-        report.candidates.push({
-          fullName: entry.fullName,
-          studentId: entry.studentId,
-          phone: student.phone || '',
-          role: student.role || '',
+        report.candidates.push(Object.assign(baseCandidate, {
           monthlyAvailableShifts: monthly,
           availableShifts: union,
-          isExisting: true,
-          formSubmittedAt: entry.tsRaw
-        });
+          registeredWeekCount
+        }));
       });
 
-      report.stats.validRows = report.candidates.length;
+      report.stats.clearRows = cleared.length;
+      report.stats.validRows = report.candidates.length - cleared.length;
       report.unmatchedStudentIds = unmatched;
       if (report.stats.outOfMonthSelections > 0) {
         report.warnings.push(`Đã bỏ qua ${report.stats.outOfMonthSelections} lựa chọn không thuộc `
@@ -760,8 +981,20 @@
       if (report.stats.invalidSelections > 0) {
         report.warnings.push(`Có ${report.stats.invalidSelections} lựa chọn không đọc được ngày/ca và đã bị bỏ qua.`);
       }
-      if (report.stats.duplicateRows > 0) {
-        report.warnings.push(`Có ${report.stats.duplicateRows} phản hồi trùng MSSV; đã dùng phản hồi mới nhất.`);
+      const stampedDuplicates = report.stats.duplicateRows - orderFallbackRows;
+      if (stampedDuplicates > 0) {
+        report.warnings.push(`Có ${stampedDuplicates} phản hồi trùng MSSV; đã dùng phản hồi mới nhất.`);
+      }
+      if (orderFallbackRows > 0) {
+        const ids = [...orderFallbackIds];
+        report.warnings.push(`Có ${orderFallbackRows} phản hồi trùng MSSV nhưng không đọc được dấu thời gian `
+          + `nên đã dùng phản hồi nằm SAU CÙNG trong file (chưa chắc là mới nhất — kiểm tra nếu file đã bị sắp xếp lại): `
+          + `${ids.slice(0, 8).join(', ')}${ids.length > 8 ? '…' : ''}.`);
+      }
+      if (nameMismatches.length > 0) {
+        report.warnings.push(`Có ${nameMismatches.length} MSSV có tên trong form KHÁC tên trong danh sách CTV `
+          + `(giữ tên trong danh sách; kiểm tra MSSV có bị gõ nhầm sang người khác không): `
+          + `${nameMismatches.slice(0, 8).join('; ')}${nameMismatches.length > 8 ? '…' : ''}.`);
       }
       if (unmatched.length > 0) {
         report.warnings.push(`Có ${unmatched.length} MSSV chưa có trong danh sách CTV nên không được nhập: `
@@ -778,7 +1011,13 @@
           + `${holidayOnly.slice(0, 8).join(', ')}${holidayOnly.length > 8 ? '…' : ''}.`);
       }
       if (noShifts.length > 0) {
-        report.warnings.push(`Bỏ qua ${noShifts.length} người không chọn ca nào trong tháng ${targetMonth}/${targetYear}.`);
+        report.warnings.push(`Có ${noShifts.length} người không chọn ca nào trong tháng ${targetMonth}/${targetYear}: `
+          + `${noShifts.slice(0, 8).join(', ')}${noShifts.length > 8 ? '…' : ''}.`);
+      }
+      if (cleared.length > 0) {
+        report.warnings.push(`Có ${cleared.length} CTV có phản hồi mới nhất không còn ca nào trong tháng `
+          + `${targetMonth}/${targetYear} nên ca rảnh đang lưu của họ sẽ bị XOÁ khi nhập: `
+          + `${cleared.slice(0, 8).join(', ')}${cleared.length > 8 ? '…' : ''}.`);
       }
       if (report.candidates.length === 0) {
         report.errors.push(`Không có CTV nào có ca rảnh trong tháng ${targetMonth}/${targetYear} `

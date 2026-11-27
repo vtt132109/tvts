@@ -3060,6 +3060,19 @@ select.form-input,
   border-bottom: 1px solid var(--border-color);
 }
 
+/* Ứng viên nhập Google Form sẽ XOÁ ca rảnh đang có (phản hồi mới nhất 0 ca). */
+.import-badge-clear {
+  background: var(--danger-bg);
+  color: var(--danger-text);
+}
+
+/* Tên tự gõ trong form khác tên trong danh sách CTV (nghi MSSV gõ nhầm). */
+.import-form-name {
+  display: block;
+  font-size: 0.75rem;
+  color: var(--danger-text);
+}
+
 /* ==========================================================================
    Task 25: Thẻ Lịch Trực Cá Nhân Điện Tử (Personal Duty Card - Cổng Sinh Viên)
    Không chứa bất kỳ dặn dò trang phục / đồng phục nào
