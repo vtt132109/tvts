@@ -15920,14 +15920,27 @@ input.admin-checkbox:focus-visible::before,
 
 
 /* ==========================================================================
-   11  PRINT — GĐ5: Ô TRA CỨU TÔ ĐỎ IN RA BẰNG VIỀN + CHỮ
+   11  PRINT — GĐ5: BẢN IN CỔNG SINH VIÊN LÀ BẢNG LỊCH TRỰC (TÔ ĐỎ = VIỀN + CHỮ)
    --------------------------------------------------------------------------
    Nằm SAU khối 09 (bản in cổng sinh viên) nên thắng được cả nó.
 
-   Vì sao cần: nền đỏ `--m3-error-container` in ra là một mảng xám nhạt, và
-   khi người dùng tắt "Đồ hoạ nền" (mặc định của nhiều trình duyệt) thì MẤT
-   HẲN — tờ lịch in ra không còn dấu nào cho biết ca nào là ca của mình. Trên
-   giấy, trạng thái đó phải đọc được bằng VIỀN và bằng CHỮ.
+   SỬA LỖI (quan trọng): khối in cũ ở css/style.css:3483 đặt
+   `body * { visibility: hidden }` rồi chỉ mở lại #personal-duty-card-print-area
+   — phần tử do renderPersonalDutyCard() dựng. GĐ5 đã GỠ hàm đó (tra cứu MSSV
+   nay tô đỏ trực tiếp trên bảng), nên index.html không còn phần tử nào được
+   mở lại: bấm Ctrl+P ra TRANG TRẮNG, và cả khối này thành mã chết. admin.html
+   đã có bản sửa tương đương ở css/style.css:5481 cho #admin-dashboard-container.
+
+   Bản in của cổng sinh viên nay là chính thẻ #section-student-timetable: bảng
+   lịch tuần đang xem, nhãn tuần và dòng kết quả tra cứu (nói rõ tờ giấy này là
+   tuần nào, MSSV nào đang được tô). Mọi khối khác của trang bị `display: none`
+   — chỉ `visibility: hidden` thì chúng VẪN CHIẾM CHỖ và sinh ra mấy trang
+   trắng trước bảng (đúng lỗi mà khối 09 phần 3 đã ghi lại).
+
+   Vì sao phải in cả viền: nền đỏ `--m3-error-container` in ra là một mảng xám
+   nhạt, và khi người dùng tắt "Đồ hoạ nền" (mặc định của nhiều trình duyệt)
+   thì MẤT HẲN — tờ lịch in ra không còn dấu nào cho biết ca nào là ca của
+   mình. Trên giấy, trạng thái đó phải đọc được bằng VIỀN và bằng CHỮ.
 
    Dấu "Ca của bạn" (.sv-mine-tag) cố ý KHÔNG bị ẩn như các chrome khác: đó
    chính là kênh chữ thay cho màu, chỉ cần bỏ nền đặc và in viền đen.
@@ -15935,8 +15948,66 @@ input.admin-checkbox:focus-visible::before,
    Ba nút bước tuần, hàng tra cứu và nút "Bỏ tô" là điều khiển, không in.
    ========================================================================== */
 @media print {
-  #student-timetable-grid .shift-duty-slot.sv-mine,
-  .sv-agenda-shift.sv-mine {
+  /* Khổ NGANG riêng cho bảng lịch sinh viên: lưới 6 cột rộng tối thiểu
+     ~1000px, khổ A4 dọc của khối 09 cắt mất cột Thứ Sáu. Trang quản trị dùng
+     tên trang `schedule` của khối 10; đặt tên riêng ở đây để hai bản in không
+     phụ thuộc nhau. */
+  @page svschedule {
+    size: A4 landscape;
+    margin: 10mm;
+  }
+
+  /* --- 0a. Trả lại phần tử IN ĐƯỢC cho cổng sinh viên ------------------- */
+  .student-page #section-student-timetable,
+  .student-page #section-student-timetable * {
+    visibility: visible !important;
+  }
+
+  .student-page #section-student-timetable {
+    page: svschedule;
+    margin: 0 !important;
+    border: 1px solid #000000 !important;
+    border-radius: 0 !important;
+    background: #ffffff !important;
+    color: #000000 !important;
+    box-shadow: none !important;
+  }
+
+  /* Lưới phải in TRỌN, không cuộn trong một khung 0 bề rộng. */
+  .student-page #section-student-timetable .timetable-wrapper {
+    display: block !important;
+    overflow: visible !important;
+    border: none !important;
+  }
+
+  .student-page #student-timetable-grid {
+    min-width: 0 !important;
+  }
+
+  /* Lịch chưa công bố thì thẻ lịch trực bị ẩn (JS). In ra tờ trắng thì người
+     cầm tờ giấy không biết vì sao; cho mục "chờ công bố" in thay vào đó.
+     Hai khối này loại trừ nhau nên không bao giờ in cùng lúc. */
+  .student-page #student-schedule-pending-notice,
+  .student-page #student-schedule-pending-notice * {
+    visibility: visible !important;
+  }
+
+  /* --- 0b. Phần còn lại của trang không in (display, không visibility) -- */
+  .student-page .app-header,
+  .student-page #student-reg-status-banner,
+  .student-page #section-student-swap-callout,
+  .student-page #reg-success-alert,
+  .student-page #section-student-registration,
+  .student-page #section-student-events,
+  .student-page #modal-student-swap,
+  .student-page .app-footer {
+    display: none !important;
+  }
+
+  /* Chỉ bảng rộng: agenda điện thoại chỉ hiện trong `@media screen and
+     (max-width: 768px)` nên KHÔNG bao giờ ra giấy — viết quy tắc in cho nó là
+     mã chết. Tờ in luôn là lưới 6 cột ở khổ ngang bên trên. */
+  #student-timetable-grid .shift-duty-slot.sv-mine {
     background: #ffffff !important;
     color: #000000 !important;
     border: 2px solid #000000 !important;

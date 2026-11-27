@@ -404,7 +404,11 @@ async function runDevice(browser, cap, device) {
       await page.fill('#input-lookup-mssv', '2102001');
       await page.click('#btn-lookup');
       await page.waitForTimeout(900);
-      await page.locator('#section-student-lookup').scrollIntoViewIfNeeded();
+      // GĐ5 gỡ hẳn thẻ #section-student-lookup: ô tra cứu nay là MỘT HÀNG
+      // (#student-lookup-row) nằm trong thẻ lịch trực. Chờ id cũ thì locator
+      // treo tới hết timeout rồi THROW, và vì throw xảy ra TRƯỚC cap.shot()
+      // nên ảnh "student-04-lookup" im lặng không bao giờ được sinh ra.
+      await page.locator('#student-lookup-row').scrollIntoViewIfNeeded();
       await cap.shot(page, 'student-04-lookup', device);
     });
 
@@ -568,8 +572,10 @@ async function runDevice(browser, cap, device) {
  *     nhanh bằng mắt mà không phải mở PDF.
  *
  * Trang sinh viên: khối in cũ đặt `body * { visibility: hidden }` rồi chỉ mở
- * lại #personal-duty-card-print-area, nên PHẢI tra cứu MSSV trước — bản in của
- * một trang chưa tra cứu là tờ giấy trắng, và nó trắng vì đúng thiết kế.
+ * lại #personal-duty-card-print-area — phần tử của thẻ CTV đã bị GỠ ở GĐ5.
+ * Khối in 11 (css/style.css) mở lại hiển thị cho #section-student-timetable,
+ * nên bản in nay LÀ bảng lịch tuần đang xem và không bao giờ được trắng nữa.
+ * Vẫn tra cứu MSSV trước khi chụp để ảnh có cả phần tô đỏ in ra bằng viền+chữ.
  */
 async function runPrint(browser, cap) {
   const viewport = VIEWPORTS.desktop;
