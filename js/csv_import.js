@@ -408,32 +408,67 @@
       return n > 0 ? n : 0;
     }
 
+    /** Một ngày "dd/mm" bất kỳ trong câu chữ của ô phản hồi. */
+    const FORM_DATE_RE = /(\d{1,2})\s*\/\s*(\d{1,2})/;
+
     /**
-     * Đọc MỘT lựa chọn trong ô Google Form (các lựa chọn cách nhau bởi ";").
+     * Đọc MỘT lựa chọn trong ô Google Form.
      * Chấp nhận cả hai mẫu ô và mọi biến thể thật đã gặp:
      *  - mẫu cũ : "2/11 (Thứ Hai) — Sáng"
      *  - mẫu mới: "Thứ Tư (02/12) - Ca Chiều", "Thứ Hai (30/11) - Sáng"
      * gạch ngang "-", "–", "—" hay ":", thiếu/có chữ "Ca", thừa khoảng trắng,
      * NBSP, có hoặc không có năm ("02/12/2026").
      *
+     * NGÀY VÀ BUỔI phải khớp trong CÙNG một lần match: "[^0-9]*?" không thể
+     * nhảy qua chữ số của ngày kế tiếp, nên buổi đọc được luôn là buổi của
+     * chính ngày đó. Tìm ngày và tìm buổi bằng hai lượt quét độc lập (ngày
+     * ĐẦU TIÊN + chữ "sang/chieu" CUỐI CÙNG của cả ô) từng khiến
+     * "2/11 … — Sáng, 4/11 … — Chiều" và cả "… — Sáng (ưu tiên hơn buổi
+     * chiều)" trả về ca Chiều mà người đăng ký chưa từng chọn.
+     *
      * Trả về {day, month, year (0 = không ghi), period 'S'|'C'} hoặc null.
      */
     function parseFormSelectionToken(normToken) {
-      const dateMatch = String(normToken || '')
-        .match(/(\d{1,2})\s*\/\s*(\d{1,2})(?:\s*\/\s*(\d{2,4}))?/);
-      if (!dateMatch) return null;
-      const periods = String(normToken).match(/(sang|chieu)/g);
-      if (!periods || periods.length === 0) return null;
-      const day = parseInt(dateMatch[1], 10);
-      const month = parseInt(dateMatch[2], 10);
+      const m = String(normToken || '').match(
+        /(\d{1,2})\s*\/\s*(\d{1,2})(?:\s*\/\s*(\d{2,4}))?[^0-9]*?(?:—|–|-|:)\s*(?:ca|buoi)?\s*(sang|chieu)/
+      );
+      if (!m) return null;
+      const day = parseInt(m[1], 10);
+      const month = parseInt(m[2], 10);
       if (!(day >= 1 && day <= 31) || !(month >= 1 && month <= 12)) return null;
-      const rawYear = dateMatch[3] ? parseInt(dateMatch[3], 10) : 0;
+      const rawYear = m[3] ? parseInt(m[3], 10) : 0;
       return {
         day,
         month,
         year: rawYear >= 1000 ? rawYear : 0,
-        period: periods[periods.length - 1] === 'sang' ? 'S' : 'C'
+        period: m[4] === 'sang' ? 'S' : 'C'
       };
+    }
+
+    /**
+     * Cắt một ô Google Form thành từng lựa chọn riêng.
+     * Dấu ";" luôn là ranh giới. Dấu "," CHỈ là ranh giới khi phần sau nó có
+     * ngày của chính nó, nhờ vậy:
+     *  - ô bị nối bằng dấu phẩy ("2/11 … — Sáng, 4/11 … — Chiều") giữ được ĐỦ
+     *    hai lựa chọn thay vì mất một;
+     *  - đuôi mô tả không có ngày ("… — Sáng (ưu tiên hơn buổi chiều)" hay
+     *    "… — Ca Sáng, Chiều") vẫn dính liền với lựa chọn của nó.
+     */
+    function splitFormSelectionTokens(cell) {
+      const tokens = [];
+      String(cell || '').split(';').forEach(segment => {
+        let current = '';
+        segment.split(',').forEach(piece => {
+          if (current && !FORM_DATE_RE.test(piece)) {
+            current += ',' + piece;
+            return;
+          }
+          if (current.trim()) tokens.push(current.trim());
+          current = piece;
+        });
+        if (current.trim()) tokens.push(current.trim());
+      });
+      return tokens;
     }
 
     /** File CSV phản hồi Google Form: có 4 HOẶC 5 cột tuần (xem isWeekColumnHeader). */
@@ -484,9 +519,9 @@
           outOfMonthSelections: 0,
           invalidSelections: 0,
           holidaySelections: 0,
-          skippedNewerRows: 0,
           noShiftsRows: 0,
           unreadableRows: 0,
+          holidayOnlyRows: 0,
           roleColumnFound: true
         }
       };
@@ -573,6 +608,27 @@
       };
       report.monthRangeLabel = `${dmy(firstWeek.startFullDate)} → ${dmy(lastWeek.endFullDate)}`;
 
+      // Cột tuần bị đặt tiêu đề lạ thì KHÔNG được im lặng: cả tuần đó nhập
+      // thành rỗng, trông hệt như "không ai đăng ký tuần 5" — đúng kiểu lỗi
+      // mà cả đợt chuyển 5 tuần này sinh ra để dẹp. So số cột nhận diện được
+      // với số tuần thật của tháng, và nêu TÊN tuần bị thiếu khi tiêu đề có
+      // ghi số tuần.
+      const headerWeekNos = (header.weekNos || []).filter(n => n > 0);
+      const missingWeeks = headerWeekNos.length > 0
+        ? weekNums.filter(n => !headerWeekNos.includes(n))
+        : [];
+      if (report.formWeekColumns < report.weekCount || missingWeeks.length > 0) {
+        const missingText = missingWeeks.length > 0
+          ? ` Thiếu: ${missingWeeks.map(
+            n => report.weekLabels[weekNums.indexOf(n)] || `Tuần ${n}`
+          ).join('; ')}.`
+          : '';
+        report.warnings.push(`Chỉ nhận diện được ${report.formWeekColumns} cột tuần trong file `
+          + `nhưng tháng ${targetMonth}/${targetYear} có ${report.weekCount} tuần `
+          + `(${report.monthRangeLabel}) — kiểm tra lại tiêu đề cột, dữ liệu của tuần thiếu `
+          + `sẽ trống.${missingText}`);
+      }
+
       const pad2 = n => String(n).padStart(2, '0');
       const byMssv = new Map();
 
@@ -593,12 +649,10 @@
         const weekly = {};
         weekNums.forEach(n => { weekly[n] = new Set(); });
         let tokenCount = 0;
+        let holidayHits = 0;
 
         header.weekIdxs.forEach(ci => {
-          const cell = cols[ci] || '';
-          cell.split(';').forEach(part => {
-            const token = part.trim();
-            if (!token) return;
+          splitFormSelectionTokens(cols[ci] || '').forEach(token => {
             tokenCount++;
             const parsed = parseFormSelectionToken(normalizeCsvText(token));
             if (!parsed) {
@@ -617,6 +671,7 @@
             }
             if (info.holiday) {
               report.stats.holidaySelections++;
+              holidayHits++;
               return;
             }
             if (!weekly[info.week]) weekly[info.week] = new Set();
@@ -629,16 +684,17 @@
         if (existed) {
           report.stats.duplicateRows++;
           if (stamp >= existed.stamp) {
-            byMssv.set(studentId, { fullName, studentId, stamp, tsRaw, weekly, tokenCount });
+            byMssv.set(studentId, { fullName, studentId, stamp, tsRaw, weekly, tokenCount, holidayHits });
           }
           continue;
         }
-        byMssv.set(studentId, { fullName, studentId, stamp, tsRaw, weekly, tokenCount });
+        byMssv.set(studentId, { fullName, studentId, stamp, tsRaw, weekly, tokenCount, holidayHits });
       }
 
       const unmatched = [];
       const noShifts = [];
       const unreadable = [];
+      const holidayOnly = [];
 
       byMssv.forEach(entry => {
         const student = (state.students || []).find(
@@ -659,15 +715,20 @@
           });
         });
         if (union.length === 0) {
-          // Tách HAI nguyên nhân khác nhau: người không chọn ô nào, và người
-          // có chọn nhưng không lựa chọn nào đọc/ánh xạ được. Gộp chung thì
-          // admin bị báo sai là "không chọn ca nào".
-          if (entry.tokenCount > 0) {
-            report.stats.unreadableRows++;
-            unreadable.push(entry.studentId);
-          } else {
+          // Tách BA nguyên nhân khác nhau: người không chọn ô nào, người chọn
+          // toàn ca rơi vào ngày nghỉ lễ (ngày VẪN thuộc tuần của tháng, chỉ
+          // là đóng cửa), và người có chọn nhưng không lựa chọn nào
+          // đọc/ánh xạ được. Gộp chung thì admin nhận hai cảnh báo chỏi nhau
+          // và bị báo sai nguyên nhân.
+          if (entry.tokenCount === 0) {
             report.stats.noShiftsRows++;
             noShifts.push(entry.studentId);
+          } else if (entry.holidayHits > 0 && entry.holidayHits === entry.tokenCount) {
+            report.stats.holidayOnlyRows++;
+            holidayOnly.push(entry.studentId);
+          } else {
+            report.stats.unreadableRows++;
+            unreadable.push(entry.studentId);
           }
           return;
         }
@@ -710,6 +771,11 @@
         report.warnings.push(`Có ${unreadable.length} người đã chọn ca nhưng không lựa chọn nào `
           + `thuộc các tuần của tháng ${targetMonth}/${targetYear}: `
           + `${unreadable.slice(0, 8).join(', ')}${unreadable.length > 8 ? '…' : ''}.`);
+      }
+      if (holidayOnly.length > 0) {
+        report.warnings.push(`Có ${holidayOnly.length} người chỉ chọn ca rơi vào ngày nghỉ lễ `
+          + `nên không có ca nào được nhập: `
+          + `${holidayOnly.slice(0, 8).join(', ')}${holidayOnly.length > 8 ? '…' : ''}.`);
       }
       if (noShifts.length > 0) {
         report.warnings.push(`Bỏ qua ${noShifts.length} người không chọn ca nào trong tháng ${targetMonth}/${targetYear}.`);
