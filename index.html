@@ -319,7 +319,7 @@
                    vượt quá bề rộng 275px của khung ma trận ở điện thoại, phải
                    cuộn ngang mà KHÔNG có dấu hiệu nào cho biết (bị cắt âm thầm).
                    Nay dùng thanh điều hướng ‹ › luôn hiện tuần đang chọn, kèm
-                   4 tuần + "Cả tháng" dạng chip gọn vừa đủ bề rộng 375px.
+                   4-5 tuần + "Cả tháng" dạng chip gọn vừa đủ bề rộng 375px.
 
                    - #current-week-label: GIỮ NGUYÊN id, js/student.js vẫn ghi
                      innerHTML "Đang chọn ca cho: Tuần N (dd/mm/yyyy - dd/mm/yyyy)".
@@ -337,7 +337,7 @@
                    ========================================================== -->
               <div class="sv-week-nav" role="group" aria-label="Điều hướng nhanh giữa các tuần">
                 <button type="button" class="sv-week-arrow" id="sv-week-prev"
-                        onclick="window.studentSwitchToWeek((function(){var t=document.querySelector('#reg-week-tabs .month-week-tab.active');var r=t?t.getAttribute('data-week'):'1';var w=(r==='all')?4:(parseInt(r,10)||1)-1;return Math.min(Math.max(w,1),4);})())"
+                        onclick="window.studentStepRegWeek(-1)"
                         aria-label="Xem tuần trước" title="Tuần trước">
                   <span aria-hidden="true">‹</span>
                 </button>
@@ -349,13 +349,17 @@
                 </div>
 
                 <button type="button" class="sv-week-arrow" id="sv-week-next"
-                        onclick="window.studentSwitchToWeek((function(){var t=document.querySelector('#reg-week-tabs .month-week-tab.active');var r=t?t.getAttribute('data-week'):'1';var w=(r==='all')?1:(parseInt(r,10)||1)+1;return Math.min(Math.max(w,1),4);})())"
+                        onclick="window.studentStepRegWeek(1)"
                         aria-label="Xem tuần sau" title="Tuần sau">
                   <span aria-hidden="true">›</span>
                 </button>
               </div>
 
-              <!-- Thanh chuyển Tab chọn 4 tuần & Xem Cả Tháng -->
+              <!-- Thanh chuyển Tab chọn 4 HOẶC 5 tuần & Xem Cả Tháng.
+                   Thẻ "Tuần 5" mang `hidden` sẵn trong HTML: tháng 4 tuần KHÔNG
+                   được có nó trong nhóm tab (cả bàn phím lẫn trình đọc màn
+                   hình). js/student.js (syncRegWeekTabs) gỡ `hidden` đúng ở
+                   tháng 5 tuần và đặt data-week-count cho CSS xếp lại hàng. -->
               <!-- Với role="tablist", MỖI tab bắt buộc có id + aria-controls trỏ tới
                    vùng nội dung của nó, và vùng nội dung phải có role="tabpanel"
                    + aria-labelledby trỏ ngược lại. -->
@@ -380,6 +384,11 @@
                   <span class="tab-week-dates">26/10 - 30/10</span>
                   <span class="tab-week-count" id="badge-week-count-4">0 ca</span>
                 </button>
+                <button type="button" class="month-week-tab" id="reg-tab-week-5" data-week="5" role="tab" aria-selected="false" aria-controls="shift-matrix-container" tabindex="-1" hidden>
+                  <span class="tab-week-title">Tuần 5</span>
+                  <span class="tab-week-dates">--/-- - --/--</span>
+                  <span class="tab-week-count" id="badge-week-count-5">0 ca</span>
+                </button>
                 <button type="button" class="month-week-tab tab-view-all" id="reg-tab-all" data-week="all" role="tab" aria-selected="false" aria-controls="month-overview-container" tabindex="-1">
                   <span class="tab-week-title">Cả Tháng</span>
                   <span class="tab-week-dates">Toàn bộ 4 tuần</span>
@@ -401,17 +410,17 @@
                   <button type="button" class="btn-chip btn-chip-copy" id="btn-quick-copy-all" title="Sao chép ca đã chọn của tuần hiện tại cho các tuần còn lại trong tháng">
                     <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-copy"/></svg><span>Áp dụng cho các tuần còn lại</span>
                   </button>
-                  <button type="button" class="btn-chip" id="btn-quick-morning" title="Đăng ký tất cả ca Sáng (Thứ 2 - Thứ 6) cho cả 4 tuần trong tháng">
+                  <button type="button" class="btn-chip" id="btn-quick-morning" title="Đăng ký tất cả ca Sáng (Thứ 2 - Thứ 6) cho mọi tuần trong tháng">
                     <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-sun"/></svg><span>Tất cả ca Sáng cả tháng</span>
                   </button>
-                  <button type="button" class="btn-chip" id="btn-quick-afternoon" title="Đăng ký tất cả ca Chiều (Thứ 2 - Thứ 6) cho cả 4 tuần trong tháng">
+                  <button type="button" class="btn-chip" id="btn-quick-afternoon" title="Đăng ký tất cả ca Chiều (Thứ 2 - Thứ 6) cho mọi tuần trong tháng">
                     <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-sunset"/></svg><span>Tất cả ca Chiều cả tháng</span>
                   </button>
                   <div class="sv-quick-group-title sv-quick-group-title--clear">Bỏ chọn</div>
                   <button type="button" class="btn-chip btn-chip-clear" id="btn-clear-current-week" title="Bỏ chọn toàn bộ ca rảnh của tuần đang xem (10 ô)">
                     <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-eraser"/></svg><span>Bỏ chọn tất cả · tuần này</span>
                   </button>
-                  <button type="button" class="btn-chip btn-chip-clear" id="btn-quick-clear" title="Bỏ chọn toàn bộ ca rảnh đã chọn trong cả tháng (4 tuần)">
+                  <button type="button" class="btn-chip btn-chip-clear" id="btn-quick-clear" title="Bỏ chọn toàn bộ ca rảnh đã chọn trong cả tháng (mọi tuần)">
                     <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-eraser"/></svg><span>Bỏ chọn tất cả · cả tháng</span>
                   </button>
                 </div>
@@ -570,7 +579,7 @@
                 </div>
               </div>
 
-              <!-- Khung Tổng Quan 4 Tuần (Hiển Thị khi chọn Tab [Cả Tháng]) -->
+              <!-- Khung Tổng Quan Cả Tháng, 4 HOẶC 5 tuần (Tab [Cả Tháng]) -->
               <div id="month-overview-container" class="month-overview-wrapper" role="tabpanel" aria-labelledby="reg-tab-all" tabindex="0" style="display: none;">
                 <!-- Nội dung sẽ được render động bởi js/student.js -->
               </div>

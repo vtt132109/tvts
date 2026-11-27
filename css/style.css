@@ -15817,6 +15817,134 @@ input.admin-checkbox:focus-visible::before,
 
 
 /* ==========================================================================
+   FIVEWEEK-STUDENT — CỔNG SINH VIÊN VỚI THÁNG 4 HOẶC 5 TUẦN + NGÀY NGHỈ LỄ
+   --------------------------------------------------------------------------
+   Đặt TRƯỚC khối @media print cuối file: mọi quy tắc ở đây là quy tắc màn
+   hình, bản in vẫn phải thắng chúng ở cùng độ ưu tiên mà không cần !important.
+
+   Ba việc, không việc nào dùng style inline / !important / hex trần:
+
+   1. Thanh tab tuần khi tháng có 5 tuần (6 thẻ: Tuần 1…5 + Cả Tháng).
+      Công thức cũ (min-width 58px dưới 600px) đủ cho 5 thẻ nhưng KHÔNG đủ cho
+      6: ở bề rộng 390px khung ma trận chỉ còn ~330px, tức 6 × 58 + 5 × 3 + 6
+      = 369px — thừa ra gần 40px và bị cuộn ngang ÂM THẦM, đúng khuyết điểm mà
+      cả bộ chọn tuần này được dựng ra để chữa. Nay chỉ tháng 5 tuần mới xếp
+      lại thành 2 hàng × 3 thẻ (js/student.js đặt data-week-count), nên tháng
+      4 tuần giữ nguyên 100% hình dáng một hàng đã chốt.
+
+   2. Ngày nghỉ lễ (Thứ Sáu 01/01 — Tết Dương lịch) ở ma trận đăng ký: ô bị
+      ĐÓNG. Trạng thái không được nói bằng màu một mình (WCAG 1.4.1) — ô luôn
+      mang CHỮ "Nghỉ lễ" do js/student.js ghi, còn ở đây chỉ bổ sung nền/viền
+      và con trỏ "not-allowed" cho đúng việc ô không bấm được.
+
+   3. Ngày nghỉ lễ ở lịch trực đã công bố (bảng + agenda điện thoại) và ở thẻ
+      Tổng Quan Cả Tháng: cùng một bề mặt trung tính, để "Nghỉ lễ" không bị
+      đọc nhầm là "chưa phân công".
+   ========================================================================== */
+
+/* --- 1. Thanh tab tuần của tháng 5 tuần ---------------------------------- */
+
+/* `hidden` phải THẬT SỰ ẩn thẻ tuần ngoài phạm vi tháng.
+   Quy tắc gốc .month-week-tab { display: flex } của bộ chọn tuần THẮNG quy
+   tắc [hidden] { display: none } của trình duyệt (quy tắc tác giả luôn thắng
+   quy tắc mặc định), nên thẻ "Tuần 5" của một tháng 4 tuần vẫn chiếm chỗ: ở
+   390px nó đẩy thanh tab rộng 369px trong khung 308px và thanh lại cuộn ngang
+   âm thầm — đúng khuyết điểm bộ chọn này được dựng ra để chữa. */
+.student-page .sv-week-tabs .month-week-tab[hidden] {
+  display: none;
+}
+
+@media (max-width: 599.98px) {
+  .student-page .sv-week-tabs[data-week-count="5"] {
+    flex-wrap: wrap;
+  }
+
+  /* 3 thẻ/hàng: `calc` trừ đúng phần khe (gap 3px × 2 khe / 3 thẻ = 2px). */
+  .student-page .sv-week-tabs[data-week-count="5"] .month-week-tab {
+    flex: 1 1 calc(33.333% - 2px);
+    min-width: 0;
+  }
+
+  /* Bo góc của bản một hàng (thẻ đầu/cuối ôm hai đầu thanh) không còn đúng
+     khi thanh gập thành hai hàng: trả mọi thẻ về cùng một bán kính. */
+  .student-page .sv-week-tabs[data-week-count="5"] .month-week-tab,
+  .student-page .sv-week-tabs[data-week-count="5"] .month-week-tab:first-child,
+  .student-page .sv-week-tabs[data-week-count="5"] .month-week-tab:last-child {
+    border-radius: var(--m3-shape-md);
+  }
+
+  .student-page .sv-week-tabs[data-week-count="5"] .month-week-tab.active,
+  .student-page .sv-week-tabs[data-week-count="5"] .month-week-tab[aria-selected="true"] {
+    border-radius: var(--m3-shape-xl);
+    flex-grow: 1;
+  }
+}
+
+/* Dòng tóm tắt "T1: 0 • … • T5: 0" dài hơn một dòng ở 390px: cho xuống dòng
+   thay vì tràn ra khỏi thẻ. */
+.student-page .counter-breakdown {
+  display: block;
+  text-wrap: pretty;
+}
+
+/* --- 2. Ô nghỉ lễ trong ma trận đăng ký ---------------------------------- */
+
+.student-page .sv-matrix td.sv-slot-holiday .slot-toggle,
+.student-page .slot-toggle.sv-slot-holiday {
+  background: var(--m3-surface-c-highest);
+  border-color: var(--m3-outline-variant);
+  border-style: dashed;
+  color: var(--m3-on-surface-variant);
+  cursor: not-allowed;
+}
+
+/* Dấu tick của ô đóng không mang nghĩa gì: ẩn hẳn để không ai tưởng ô này
+   vẫn chọn được, nhưng CHỮ "Nghỉ lễ" thì giữ nguyên. */
+.student-page .sv-matrix td.sv-slot-holiday .slot-icon,
+.student-page .slot-toggle.sv-slot-holiday .slot-icon {
+  visibility: hidden;
+}
+
+.student-page .sv-matrix td.sv-slot-holiday .slot-state-text,
+.student-page .slot-toggle.sv-slot-holiday .slot-state-text {
+  font-weight: 700;
+  text-decoration: none;
+  color: var(--m3-on-surface-variant);
+}
+
+/* --- 3. Nghỉ lễ ở lịch đã công bố & Tổng Quan Cả Tháng ------------------- */
+
+.student-page .shift-duty-slot.sv-slot-holiday,
+.student-page .sv-agenda-shift.sv-slot-holiday {
+  background: var(--m3-surface-c-high);
+  border-color: var(--m3-outline-variant);
+  border-style: dashed;
+}
+
+.student-page .shift-duty-slot.sv-slot-holiday .empty-state,
+.student-page .sv-agenda-shift.sv-slot-holiday .sv-agenda-empty {
+  color: var(--m3-on-surface-variant);
+  font-weight: 700;
+}
+
+.student-page .overview-day-row.is-holiday {
+  background: var(--m3-surface-c-high);
+  border-radius: var(--m3-shape-sm);
+}
+
+.student-page .overview-shift-pill--holiday {
+  padding: 2px 10px;
+  border: 1px dashed var(--m3-outline-variant);
+  border-radius: var(--m3-shape-full);
+  background: var(--m3-surface-c-highest);
+  color: var(--m3-on-surface-variant);
+  font-size: var(--m3-label-m);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+
+/* ==========================================================================
    08  PRINT — ĐẶT LẠI VAI TRÒ M3 VỀ BẢNG SÁNG (bước 2.3, mượn B1)
    --------------------------------------------------------------------------
    Bản in LUÔN dùng bảng sáng, kể cả khi người dùng đang ở chế độ tối.
