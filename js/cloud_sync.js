@@ -2125,7 +2125,10 @@
    * Không bao giờ ghi adminUsers / webBackups / swapRequests nguyên bản từ
    * nhánh này; chỉ gộp trạng thái đổi ca (swapStatuses) vào yêu cầu đã có.
    */
-  function applyPublicPayload(payload) {
+  function applyPublicPayload(payload, options) {
+    // fullSnapshot: payload là TOÀN BỘ nhánh tvts_public vừa GET thành công
+    // (không phải một phần). Chỉ khi đó "thiếu khoá" mới có nghĩa "đã bị xoá".
+    const fullSnapshot = Boolean(options && options.fullSnapshot === true);
     if (!payload || typeof payload !== 'object') {
       return { success: false, error: 'Payload công khai không hợp lệ' };
     }
@@ -2173,8 +2176,20 @@
       // Bảng sự kiện đăng ký trực tuyến. Nhánh `events` cũ KHÔNG còn được ghi
       // vào máy sinh viên: trang sinh viên chưa bao giờ đọc nó, và một payload
       // cũ trên Cloud vẫn mang `assignedStudentIds`.
+      //
+      // Sự kiện đăng ký cuối cùng bị xoá/tắt → cán bộ đẩy `eventBoard: null`,
+      // Firebase xoá hẳn khoá, và GET trả về KHÔNG có `eventBoard`. Nếu chỉ ghi
+      // khi có khoá thì bảng cũ nằm mãi trong máy sinh viên (vẫn hiện nút
+      // "Đăng ký"). Vì vậy với bản chụp đầy đủ, thiếu khoá = bảng rỗng.
       if (payload.eventBoard !== undefined) {
         writeKey(STORAGE_KEYS.EVENT_BOARD, sanitizeEventBoard(payload.eventBoard));
+      } else if (fullSnapshot) {
+        const storedBoard = (() => {
+          try { return localStorage.getItem(STORAGE_KEYS.EVENT_BOARD); } catch (e) { return null; }
+        })();
+        if (storedBoard !== null && storedBoard !== '{}') {
+          writeKey(STORAGE_KEYS.EVENT_BOARD, {});
+        }
       }
 
       // Trạng thái đổi ca: chỉ cập nhật yêu cầu đã có, không tạo mới và không
@@ -2319,7 +2334,7 @@
         };
       }
 
-      const applyRes = applyPublicPayload(data);
+      const applyRes = applyPublicPayload(data, { fullSnapshot: true });
       if (!applyRes.success) throw new Error(applyRes.error);
       return {
         success: true,
@@ -4201,6 +4216,20 @@
     }
   }
 
+  /**
+   * API cho trang cán bộ: đánh dấu "máy có thay đổi chưa đẩy" NGAY khi cán bộ
+   * sửa dữ liệu, để lượt kéo tự động lúc tải lại trang (pullFromCloud auto)
+   * giữ bản trên máy cho tới khi đẩy thành công (pushToCloud đặt lại 0).
+   * Trang sinh viên không bao giờ đánh dấu (không có quyền đẩy).
+   * @returns {boolean} true nếu đã đánh dấu.
+   */
+  function markLocalDirtyNow() {
+    const cfg = getConfig();
+    if (isStudentMode(cfg)) return false;
+    markLocalDirty(cfg);
+    return true;
+  }
+
   // Kích hoạt đồng bộ tự động khi có thay đổi trên local (Debounced Auto-Push)
   let autoPushTimer = null;
   function triggerAutoPush() {
@@ -4263,6 +4292,7 @@
     testConnection,
     getAuthToken,
     triggerAutoPush,
+    markLocalDirty: markLocalDirtyNow,
     autoInit,
     safeSetItem,
     estimateStorageUsage,

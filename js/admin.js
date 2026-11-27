@@ -1118,6 +1118,7 @@
       // làm việc trên danh sách/lịch cũ. Chế độ auto: không hỏi; nếu máy có
       // thay đổi chưa đẩy (ca gán tay…) thì giữ bản trên máy.
       let pulledPrivate = false;
+      let skippedPrivate = false;
       try {
         const pullPrivate = await window.CloudSyncManager.pullFromCloud(undefined, { auto: true });
         if (pullPrivate && pullPrivate.success && !pullPrivate.skipped) {
@@ -1126,6 +1127,17 @@
           loadData();
           renderAll();
           if (typeof window.renderEventsTable === 'function') window.renderEventsTable();
+        } else if (pullPrivate && pullPrivate.success && pullPrivate.skipped) {
+          // Máy có thay đổi chưa đẩy (vd. xoá sự kiện mà lần đẩy bị từ chối vì
+          // xung đột): giữ bản trên máy nhưng PHẢI báo, nếu không cán bộ tưởng
+          // đã có dữ liệu Cloud mới nhất, còn trang sinh viên vẫn hiện bản cũ.
+          skippedPrivate = true;
+          showToast(
+            'Máy này có thay đổi CHƯA đẩy lên Cloud nên chưa kéo dữ liệu Cloud về (giữ bản trên máy). '
+              + 'Hãy mở Trung tâm Đồng bộ để đẩy lên hoặc xử lý xung đột.',
+            'warning',
+            9000
+          );
         } else if (pullPrivate && pullPrivate.error) {
           showToast('Không kéo được dữ liệu Cloud: ' + pullPrivate.error, 'warning', 7000);
         }
@@ -1136,6 +1148,7 @@
       updateAdminGoogleStatus(
         `✅ Đã xác thực ${user.email || user.uid} (qua ${viaLabel}).`
           + (pulledPrivate ? ' Đã kéo dữ liệu Cloud.' : '')
+          + (skippedPrivate ? ' Chưa kéo dữ liệu Cloud vì máy có thay đổi chưa đẩy.' : '')
           + ' Ca rảnh sẽ được nhận tự động.',
         'success'
       );
@@ -9795,7 +9808,30 @@ async function handleDeleteWebBackup(backupId) {
 
     closeEventModal();
     showToast(`Đã lưu sự kiện "${savedItem.title}" thành công!`, 'success');
+    publishEventChange();
     return savedItem;
+  }
+
+  /**
+   * Cán bộ vừa thêm / sửa / xoá sự kiện: đưa thay đổi lên Cloud để bảng sự
+   * kiện công khai (`tvts_public/eventBoard`, dựng lại trong pushToCloud) bỏ
+   * hoặc cập nhật sự kiện đó trên trang sinh viên.
+   *
+   * 1. Đánh dấu "máy có thay đổi chưa đẩy" NGAY (đồng bộ): nếu tải lại trang
+   *    trước khi đẩy xong, lượt kéo tự động sẽ giữ bản trên máy thay vì kéo
+   *    bản Cloud cũ về — trước đây sự kiện vừa xoá "sống lại" theo đường này.
+   * 2. Đẩy giống saveStudents (tôn trọng canAutoPushToCloud / phiên khôi phục).
+   *
+   * KHÔNG gắn vào 'ts:data-changed': lượt kéo Cloud cũng phát sự kiện đó, gắn
+   * vào sẽ thành vòng lặp kéo → đẩy.
+   */
+  function publishEventChange() {
+    const csm = window.CloudSyncManager;
+    if (!csm) return;
+    if (typeof csm.markLocalDirty === 'function') {
+      try { csm.markLocalDirty(); } catch (e) { /* không đánh dấu được thì vẫn đẩy */ }
+    }
+    if (canAutoPushToCloud()) pushCloudWithWarning();
   }
 
 async function handleDeleteEvent(id) {
@@ -9810,7 +9846,12 @@ async function handleDeleteEvent(id) {
         return;
       }
     const updated = EventManager.deleteEvent(id);
+    if (!updated) {
+      showToast('Không tìm thấy sự kiện cần xóa!', 'error');
+      return updated;
+    }
     showToast('Đã xóa sự kiện thành công!', 'info');
+    publishEventChange();
     return updated;
   }
 
