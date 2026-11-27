@@ -398,7 +398,11 @@ runTest('Giao diện: có nút Lưu & Đẩy Cloud cố định, lưu cục bộ
 // ---------------------------------------------------------------------------
 // Fixture là MODULE JS chứ không phải file .csv: .gitignore chặn mọi *.csv để
 // không bao giờ commit lẫn file khảo sát thật có PII.
-const { GOOGLE_FORM_5WEEKS_CSV: formFiveWeeksCsv } = require('./fixtures/google_form_5weeks.js');
+const {
+  GOOGLE_FORM_5WEEKS_CSV: formFiveWeeksCsv,
+  GOOGLE_FORM_5WEEKS_ROWS: formFiveWeeksRows,
+  buildGoogleForm5WeeksCsv
+} = require('./fixtures/google_form_5weeks.js');
 
 function seedFormStudentsDecember() {
   mockLocalStorage.setItem('ts_scheduler_active_month_v1', JSON.stringify({ month: 12, year: 2026 }));
@@ -542,6 +546,101 @@ runTest('Fixture Google Form 5 tuần là dữ liệu giả lập, không có PI
   const ids = [...formFiveWeeksCsv.matchAll(/(9900\d{4})/g)].map(m => m[1]);
   assert.ok(ids.length > 0 && ids.every(id => /^9900(00(3[1-3])|0099)$/.test(id)),
     'Fixture chỉ được dùng MSSV synthetic 990000{31,32,33,99}');
+});
+
+// ---------------------------------------------------------------------------
+// Chống tái diễn: buổi phải thuộc đúng NGÀY của nó; cột tuần thiếu phải lên
+// tiếng; "chỉ chọn ngày nghỉ lễ" phải được báo đúng nguyên nhân.
+// ---------------------------------------------------------------------------
+runTest('Google Form: buổi phải thuộc đúng ngày của nó, kể cả khi ô nối bằng dấu phẩy', () => {
+  seedFormStudents();
+  const read = (cell) => {
+    const row = `"2026/10/16 9:50:18 CH GMT+7","Mẫu Form Một","99000021","${cell}","","",""`;
+    const rep = analyzeGoogleFormCsv(FORM_HEADER + '\n' + row, { month: 11, year: 2026 });
+    const one = rep.candidates.find(c => c.studentId === '99000021');
+    return { week1: one ? one.monthlyAvailableShifts[1] : null, rep };
+  };
+  // 2/11 là thứ Hai (T2), 3/11 thứ Ba (T3), 4/11 thứ Tư (T4), 5/11 thứ Năm (T5).
+  assert.deepStrictEqual(read('2/11 (Thứ Hai) — Sáng;4/11 (Thứ Tư) — Chiều').week1,
+    ['T2_S', 'T4_C'], 'Mẫu ";" chuẩn: mỗi ngày giữ đúng buổi của mình');
+  assert.deepStrictEqual(read('2/11 (Thứ Hai) — Sáng, 4/11 (Thứ Tư) — Chiều').week1,
+    ['T2_S', 'T4_C'], 'Ô nối bằng dấu phẩy không được biến ca Sáng 2/11 thành ca Chiều');
+  assert.deepStrictEqual(
+    read('2/11 (Thứ Hai) — Sáng, 3/11 (Thứ Ba) — Sáng, 5/11 (Thứ Năm) — Chiều').week1,
+    ['T2_S', 'T3_S', 'T5_C'], 'Ba lựa chọn nối bằng dấu phẩy phải giữ đủ và đúng buổi');
+  assert.deepStrictEqual(read('2/11 (Thứ Hai) — Sáng (ưu tiên hơn buổi chiều)').week1,
+    ['T2_S'], 'Chữ "chiều" trong ghi chú không được đổi ca đã chọn');
+  const trailing = read('2/11 (Thứ Hai) — Sáng, Chiều');
+  assert.deepStrictEqual(trailing.week1, ['T2_S'],
+    'Đuôi không có ngày vẫn dính với lựa chọn của nó, không sinh ca lạ');
+  assert.strictEqual(trailing.rep.stats.invalidSelections, 0,
+    'Đuôi không có ngày không được đếm thành lựa chọn lỗi');
+
+  // Mẫu mới (tên thứ đứng trước ngày) cũng phải bám đúng ngày của mình.
+  seedFormStudentsDecember();
+  const rowsNew = formFiveWeeksRows.map(r => r.slice());
+  rowsNew[1][3] = 'Thứ Hai (30/11) - Ca Sáng, Thứ Tư (02/12) - Ca Chiều';
+  const repNew = analyzeGoogleFormCsv(buildGoogleForm5WeeksCsv(rowsNew), { month: 12, year: 2026 });
+  const newest = repNew.candidates.find(c => c.studentId === '99000031');
+  assert.deepStrictEqual(newest.monthlyAvailableShifts[1], ['T2_S', 'T4_C'],
+    'Mẫu mới nối bằng dấu phẩy: 30/11 giữ ca Sáng, 02/12 giữ ca Chiều');
+});
+
+runTest('Google Form: cột tuần không nhận diện được phải cảnh báo, không im lặng nhập rỗng', () => {
+  seedFormStudentsDecember();
+  const rows = formFiveWeeksRows.map(r => r.slice());
+  rows[0][7] = 'Bạn rảnh buổi nào tuần cuối?'; // tiêu đề tuần 5 bị viết lại
+  const report = analyzeGoogleFormCsv(buildGoogleForm5WeeksCsv(rows), { month: 12, year: 2026 });
+
+  assert.strictEqual(report.weekCount, 5, 'Tháng 12/2026 vẫn là 5 tuần');
+  assert.strictEqual(report.formWeekColumns, 4, 'Cột tuần 5 không khớp mẫu tiêu đề nào');
+  const warn = report.warnings.find(w => w.includes('cột tuần trong file'));
+  assert.ok(warn, 'Phải cảnh báo thiếu cột tuần — "T5: 0" im lặng chính là lỗi cần dẹp');
+  assert.ok(warn.includes('4 cột tuần') && warn.includes('5 tuần'),
+    'Cảnh báo phải nêu cả số cột đọc được và số tuần thật');
+  assert.ok(/Thiếu:[^.]*Tuần 5/.test(warn), 'Cảnh báo phải nêu đúng tuần bị thiếu');
+  const one = report.candidates.find(c => c.studentId === '99000031');
+  assert.deepStrictEqual(one.monthlyAvailableShifts[5], [],
+    'Tuần thiếu nhập rỗng — đúng hệ quả đã được cảnh báo');
+
+  seedFormStudentsDecember();
+  const clean = analyzeGoogleFormCsv(formFiveWeeksCsv, { month: 12, year: 2026 });
+  assert.ok(!clean.warnings.some(w => w.includes('cột tuần trong file')),
+    'File đủ 5 cột tuần không được cảnh báo nhầm');
+});
+
+runTest('Google Form: người chỉ chọn ngày nghỉ lễ được báo đúng nguyên nhân', () => {
+  seedFormStudentsDecember();
+  const rows = formFiveWeeksRows.map(r => r.slice());
+  // 99000031 chỉ còn MỘT lựa chọn duy nhất: 01/01 (Tết Dương lịch, đóng cửa).
+  rows[1] = ['2026/11/20 9:00:00 SA GMT+7', 'Mẫu Giả Lập 31', '99000031',
+    '', '', '', '', 'Thứ Sáu (01/01) - Ca Sáng'];
+  rows.splice(2, 1); // bỏ phản hồi trùng cũ hơn để dòng trên là bản cuối
+  const report = analyzeGoogleFormCsv(buildGoogleForm5WeeksCsv(rows), { month: 12, year: 2026 });
+
+  assert.strictEqual(report.stats.holidaySelections, 1);
+  assert.strictEqual(report.stats.holidayOnlyRows, 1,
+    'Phải có nhóm riêng cho người chỉ chọn ngày nghỉ lễ');
+  assert.ok(report.warnings.some(w => /chỉ chọn ca rơi vào ngày nghỉ lễ/.test(w)
+    && w.includes('99000031')),
+  'Cảnh báo phải nói đúng nguyên nhân nghỉ lễ và nêu MSSV');
+  const wrongWarn = report.warnings.find(w => w.includes('đã chọn ca nhưng không lựa chọn nào'));
+  assert.ok(!wrongWarn || !wrongWarn.includes('99000031'),
+    '01/01 VẪN thuộc tuần 5 của tháng 12 nên không được báo là "ngoài các tuần của tháng"');
+});
+
+runTest('Báo cáo nhập Google Form không còn trường chết (dùng hoặc bỏ)', () => {
+  seedFormStudentsDecember();
+  const report = analyzeGoogleFormCsv(formFiveWeeksCsv, { month: 12, year: 2026 });
+  assert.ok(!Object.prototype.hasOwnProperty.call(report.stats, 'skippedNewerRows'),
+    'skippedNewerRows đếm hành vi đã bị bỏ, không được giữ trong báo cáo');
+
+  const src = fs.readFileSync(path.join(ROOT, 'js/csv_import.js'), 'utf8');
+  assert.ok(!src.includes('skippedNewerRows'), 'Không được còn khai báo skippedNewerRows');
+  assert.ok((src.match(/weekNos/g) || []).length >= 2,
+    'weekNos phải được tiêu thụ (nêu tuần thiếu), không chỉ khai báo');
+  assert.ok((src.match(/report\.weekLabels/g) || []).length >= 2,
+    'weekLabels phải được tiêu thụ, không chỉ khai báo');
 });
 
 console.log('\n================================================================');
