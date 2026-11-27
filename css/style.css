@@ -15933,11 +15933,22 @@ input.admin-checkbox:focus-visible::before,
   line-height: 1.1;
 }
 
-/* 4. Năm thẻ tuần: hai cột cố định để thẻ thứ 5 nằm một mình nửa bề rộng là
-      xấu và khó bấm. `auto-fit` cho 2 cột ở ≥ 560px, 1 cột ở màn hẹp, và thẻ
-      lẻ cuối cùng trùm cả hàng để nó rộng bằng các thẻ khác. */
+/* 4. Năm thẻ tuần: HAI CỘT CỐ ĐỊNH, vì thẻ thứ 5 nằm một mình nửa bề rộng là
+      xấu và khó bấm.
+
+      `repeat(auto-fit, minmax(240px, 1fr))` KHÔNG làm được việc đó: ở thân hộp
+      thoại rộng ~830px (màn 1440px) nó ra BA cột, nên 5 thẻ xếp thành 3 + 1 + 1
+      — tuần 4 đứng một mình rộng một phần ba còn tuần 5 trùm cả hàng, đúng cái
+      lệch mà dòng chú thích này nói là đã tránh. Vì vậy ghim 2 cột và chỉ hạ
+      về 1 cột ở màn hẹp; thẻ lẻ cuối cùng trùm cả hàng để rộng bằng thẻ khác. */
 #weekly-availability-editor {
-  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+@media (max-width: 559.98px) {
+  #weekly-availability-editor {
+    grid-template-columns: 1fr;
+  }
 }
 
 #weekly-availability-editor > .week-slot-card:last-child:nth-child(odd) {

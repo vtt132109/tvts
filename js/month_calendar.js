@@ -192,6 +192,20 @@
       let month = 10;
       let year = 2026;
 
+      // Chuỗi là ĐẦU VÀO BÌNH THƯỜNG của hàm này: select.value, dataset.month,
+      // tham số URL và một kho dữ liệu do bản khác ghi đều trả chuỗi. Phải cắt
+      // khoảng trắng và quy chuỗi TOÀN SỐ về số TRƯỚC khi phân nhánh; nếu
+      // không thì getWeekCount('4', 2027) âm thầm rơi về 10/2026 (N = 4) và
+      // tuần 5 của 04/2027 biến mất — đúng kiểu sai lặng mà D1 sinh ra để diệt.
+      if (typeof arg1 === 'string') {
+        arg1 = arg1.trim();
+        if (/^[0-9]+$/.test(arg1)) arg1 = Number(arg1);
+      }
+      if (typeof arg2 === 'string') {
+        arg2 = arg2.trim();
+        if (/^[0-9]+$/.test(arg2)) arg2 = Number(arg2);
+      }
+
       if (typeof arg1 === 'string') {
         const ym = arg1.match(/^(\d{4})[-/](\d{1,2})$/);
         const my = arg1.match(/^(\d{1,2})[-/](\d{4})$/);
@@ -201,6 +215,10 @@
         } else if (my) {
           month = parseInt(my[1], 10);
           year = parseInt(my[2], 10);
+        } else if (arg1 !== '') {
+          // Không nhận dạng được: KÊU LÊN chứ không lặng lẽ trả 10/2026. Một
+          // N sai mà không có cảnh báo là lỗi khó truy nhất của tính năng này.
+          this.warnBadMonthArg(arg1, arg2);
         }
       } else if (typeof arg1 === 'number') {
         if (arg1 > 100) {
@@ -218,6 +236,26 @@
       }
       return { month, year };
     },
+
+    /**
+     * Cảnh báo MỘT LẦN cho mỗi dạng tham số tháng/năm không đọc được.
+     * Không ném lỗi: một chỗ gọi sai không được làm sập cả trang, nhưng cũng
+     * không được đi qua trong im lặng.
+     */
+    warnBadMonthArg(arg1, arg2) {
+      const tag = `${typeof arg1}:${String(arg1)}|${typeof arg2}:${String(arg2)}`;
+      if (this._warnedMonthArgs[tag]) return;
+      this._warnedMonthArgs[tag] = true;
+      if (typeof console !== 'undefined' && typeof console.warn === 'function') {
+        console.warn(
+          '[month_calendar] Không đọc được tháng/năm từ tham số (' + tag
+          + ") — đang dùng mặc định 10/2026. Hãy truyền 'YYYY-MM' hoặc (month, year)."
+        );
+      }
+    },
+
+    /** Bộ nhớ chống lặp cảnh báo của warnBadMonthArg. */
+    _warnedMonthArgs: {},
 
     /** 'YYYY-MM' của một tháng — khoá kho lịch dùng chung toàn hệ thống. */
     monthKeyOf(arg1, arg2) {
@@ -267,6 +305,30 @@
         out.push(`${key}_C`);
       });
       return out;
+    },
+
+    /**
+     * Số CHỖ CA MỞ của một danh sách tuần: số tuần × `perWeek`, TRỪ những ô bị
+     * ĐÓNG vì ngày nghỉ lễ.
+     *
+     * Vì sao cần: đây là MẪU SỐ đúng khi so công bằng giữa hai tháng khác số
+     * tuần. 12/2026 có 5 tuần nhưng chỉ 48 ca mở (01/01 đóng 2 ca), không phải
+     * 50 — chia theo số TUẦN sẽ giảm oan ~4% cho cả nhóm đã trực tháng đó, tức
+     * là cho họ một lợi thế không có thật ở tháng sau.
+     * @param {Array<object>} weeks - getMonthWeeks() hoặc calendarWeeks đã lưu
+     * @param {number} [perWeek] - số ca mỗi tuần (mặc định T2..T6 × 2 buổi)
+     * @returns {number}
+     */
+    countOpenShifts(weeks, perWeek) {
+      const list = Array.isArray(weeks) ? weeks : [];
+      const parsed = parseInt(perWeek, 10);
+      const slots = (Number.isFinite(parsed) && parsed > 0) ? parsed : this.DAY_KEYS.length * 2;
+      let total = 0;
+      list.forEach(week => {
+        const closed = this.getHolidayShiftIds(week).length;
+        total += Math.max(0, slots - closed);
+      });
+      return total;
     },
 
     /**
@@ -688,6 +750,205 @@
     },
 
     /**
+     * Khoá PHỤ (không phải số tuần) trong sổ tay gán tay của MỘT tháng: dấu
+     * của lịch mà sổ tay đó được khoá theo. Mọi nơi đọc sổ tay đều bỏ qua khoá
+     * không phải số, nên khoá này không bao giờ bị hiểu là một tuần.
+     */
+    MANUAL_STAMP_KEY: '__cal',
+
+    /** 'YYYY-MM-DD' -> Date (giờ địa phương); null nếu sai định dạng. */
+    parseIsoDate(value) {
+      const m = String(value || '').trim().match(/^([0-9]{4})-([0-9]{2})-([0-9]{2})$/);
+      if (!m) return null;
+      const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+      return Number.isNaN(d.getTime()) ? null : d;
+    },
+
+    /**
+     * DẤU LỊCH của một danh sách tuần: ngày Thứ 2 của TUẦN 1 ('YYYY-MM-DD').
+     * Tuần luôn là T2..T6 liên tiếp kể từ mốc này (buildWeeks), nên dấu + số
+     * tuần dựng lại NGUYÊN VĂN lịch đó. Nhờ vậy một sổ tay chỉ khoá theo số
+     * tuần vẫn tự khai được nó đang nói về những ngày nào.
+     */
+    calendarStampOf(weeks) {
+      const list = Array.isArray(weeks) ? weeks : [];
+      const first = list[0];
+      if (!first) return '';
+      if (first.startFullDate) return String(first.startFullDate);
+      const day = first.days ? first.days[this.DAY_KEYS[0]] : null;
+      return (day && day.fullDate) ? String(day.fullDate) : '';
+    },
+
+    /** Dựng lại lịch từ một dấu lịch ('YYYY-MM-DD') và số tuần. */
+    weeksFromStamp(stamp, count) {
+      const start = this.parseIsoDate(stamp);
+      if (!start) return [];
+      return this.buildWeeks(start, Math.max(1, parseInt(count, 10) || 1));
+    },
+
+    /**
+     * NGÀY THẬT của (số tuần, thứ) trong một danh sách tuần. '' nếu không tra
+     * được.
+     *
+     * Tuần đã lưu có thể thiếu bản đồ `days` (bản lưu rút gọn, hoặc đã đi qua
+     * một bộ lọc chỉ giữ các trường "không nhạy cảm"): khi đó dựng lại ĐÚNG
+     * tuần đó từ `startFullDate`. Trước đây nhánh này kết luận 'no-date' và
+     * XOÁ VĨNH VIỄN ô gán tay — mất dữ liệu chỉ vì một trường trình bày bị lược.
+     */
+    dateInWeekList(weeks, weekNumber, dayKey) {
+      const list = Array.isArray(weeks) ? weeks : [];
+      const no = parseInt(weekNumber, 10);
+      if (list.length === 0 || !no || no < 1) return '';
+      const week = list.find(w => Number(w && w.weekNumber) === no) || list[no - 1] || null;
+      if (!week) return '';
+      const key = String(dayKey || '').split('_')[0].toUpperCase();
+      const day = week.days ? week.days[key] : null;
+      if (day && day.fullDate) return String(day.fullDate);
+      const rebuilt = this.weeksFromStamp(week.startFullDate, 1)[0];
+      const day2 = rebuilt && rebuilt.days ? rebuilt.days[key] : null;
+      return (day2 && day2.fullDate) ? String(day2.fullDate) : '';
+    },
+
+    /**
+     * ========================================================================
+     * DỜI SỔ TAY "GÁN TAY" CỦA MỘT THÁNG SANG LỊCH KHÁC, THEO NGÀY THẬT
+     * ========================================================================
+     * HÀM THUẦN: không đọc/ghi localStorage, không phụ thuộc hôm nay.
+     *
+     * Vì sao phải có: sổ tay chỉ khoá theo SỐ TUẦN ('1'..'N'), nên khi lịch của
+     * tháng đổi (4 -> 5 tuần) MỌI khoá tuần đổi nghĩa — tuần 1 cũ là 07/12 còn
+     * tuần 1 mới là 30/11. Dời chỉ khi LỊCH ĐÃ LƯU lệch là KHÔNG ĐỦ: sổ tay
+     * không được đồng bộ lên Cloud, nên máy thứ hai kéo về đúng lịch 5 tuần đã
+     * chuyển kỳ (không còn lệch) rồi dán sổ tay 4 tuần của chính nó lên đó —
+     * mọi ca gán tay lùi một tuần, im lặng, không thông báo nào. Vì vậy:
+     *   1. mỗi ô TỰ KHAI ngày của nó (`fullDate`) — nguồn sự thật mạnh nhất;
+     *   2. cả sổ tay mang DẤU LỊCH (MANUAL_STAMP_KEY) mà nó được khoá theo;
+     *   3. sổ tay KHÔNG có dấu là do bản cũ ghi, mà bản cũ chỉ biết quy tắc CŨ
+     *      -> đọc nó theo getLegacyMonthWeeks.
+     * Dấu khớp lịch đích thì KHÔNG dời gì (idempotent, gọi bao nhiêu lần cũng thế).
+     *
+     * @param {object} bucket - { '1': { 'T2_S': {...} }, __cal: 'YYYY-MM-DD' }
+     * @param {object} options
+     *   - month, year: tháng của sổ tay
+     *   - weeks: lịch ĐÍCH (mặc định getMonthWeeks(month, year))
+     *   - sourceWeeks: lịch NGUỒN nếu người gọi biết chắc (vd lịch đã lưu — D3)
+     * @returns {{changed: boolean, slots: object, stamp: string, kept: number,
+     *            moved: Array<object>, dropped: Array<object>}}
+     */
+    alignManualSlots(bucket, options) {
+      const opts = options || {};
+      const { month, year } = this.parseMonthYear(opts.month, opts.year);
+      const stampKey = this.MANUAL_STAMP_KEY;
+      const src = (bucket && typeof bucket === 'object') ? bucket : {};
+      const target = (Array.isArray(opts.weeks) && opts.weeks.length > 0)
+        ? opts.weeks
+        : this.getMonthWeeks(month, year);
+      const targetStamp = this.calendarStampOf(target);
+      const bookStamp = (typeof src[stampKey] === 'string') ? src[stampKey] : '';
+      const out = {
+        changed: false, slots: src, stamp: targetStamp,
+        kept: 0, moved: [], dropped: []
+      };
+
+      const weekKeys = Object.keys(src).filter(k => /^[0-9]+$/.test(String(k)));
+      // Sổ tay rỗng: trả về NGUYÊN BẢN. Tuyệt đối không dựng `{ __cal: ... }`,
+      // vì một object rỗng nhưng TRUTHY ở khoá tháng sẽ che mất sổ tay kiểu cũ
+      // (getManualSlotBucket trong js/admin.js trả thẳng `map[key]`).
+      if (weekKeys.length === 0) return out;
+      // Dấu đã khớp lịch đích: sổ tay đang nói đúng ngôn ngữ của lịch này.
+      if (bookStamp && bookStamp === targetStamp) return out;
+
+      // Lịch NGUỒN để đọc nghĩa của các khoá tuần, theo thứ tự tin cậy giảm
+      // dần. Dấu của chính sổ tay đứng TRƯỚC lịch do người gọi truyền vào: sổ
+      // tay tự khai nó được khoá theo lịch nào, còn lịch đã lưu có thể là một
+      // bản khác (máy này vừa kéo lịch của máy khác về).
+      const maxWeek = weekKeys.reduce((m, k) => Math.max(m, Number(k)), 0);
+      const sourceLists = [];
+      if (bookStamp) {
+        const rebuilt = this.weeksFromStamp(bookStamp, Math.max(maxWeek, target.length));
+        if (rebuilt.length > 0) sourceLists.push(rebuilt);
+      }
+      if (Array.isArray(opts.sourceWeeks) && opts.sourceWeeks.length > 0) {
+        sourceLists.push(opts.sourceWeeks);
+      }
+      // Sổ tay KHÔNG mang dấu là do bản cũ ghi, mà bản cũ chỉ biết quy tắc CŨ.
+      if (!bookStamp) sourceLists.push(this.getLegacyMonthWeeks(month, year));
+
+      const dateToWeek = {};
+      target.forEach(week => {
+        Object.keys((week && week.days) || {}).forEach(key => {
+          const day = week.days[key];
+          if (day && day.fullDate) {
+            dateToWeek[day.fullDate] = { week: week.weekNumber, dayKey: day.dayKey || key };
+          }
+        });
+      });
+
+      const dateOf = (weekNo, dayKey, record) => {
+        if (record && typeof record === 'object' && this.parseIsoDate(record.fullDate)) {
+          return String(record.fullDate).trim();
+        }
+        for (let i = 0; i < sourceLists.length; i++) {
+          const found = this.dateInWeekList(sourceLists[i], weekNo, dayKey);
+          if (found) return found;
+        }
+        return '';
+      };
+
+      const next = {};
+      weekKeys
+        .slice()
+        .sort((a, b) => Number(a) - Number(b))
+        .forEach(rawWeek => {
+          const oldWeekNo = Number(rawWeek);
+          const slots = src[rawWeek];
+          if (!slots || typeof slots !== 'object') return;
+          Object.keys(slots).forEach(shiftId => {
+            const record = slots[shiftId];
+            const dayKey = String(shiftId).split('_')[0].toUpperCase();
+            const period = String(shiftId).split('_')[1] || '';
+            const fullDate = dateOf(oldWeekNo, dayKey, record);
+            if (!fullDate) {
+              out.dropped.push({ week: oldWeekNo, shiftId, fullDate: '', cause: 'no-date' });
+              return;
+            }
+            if (this.isHoliday(fullDate)) {
+              out.dropped.push({ week: oldWeekNo, shiftId, fullDate, cause: 'holiday' });
+              return;
+            }
+            const hit = dateToWeek[fullDate];
+            if (!hit) {
+              out.dropped.push({ week: oldWeekNo, shiftId, fullDate, cause: 'outside-month' });
+              return;
+            }
+            const newShiftId = period ? `${hit.dayKey}_${period}` : hit.dayKey;
+            if (!next[hit.week]) next[hit.week] = {};
+            if (next[hit.week][newShiftId]) {
+              out.dropped.push({ week: oldWeekNo, shiftId, fullDate, cause: 'conflict' });
+              return;
+            }
+            // Đóng NGÀY THẬT vào chính bản ghi: từ đây ô gán tay tự khai được
+            // nó thuộc ngày nào, không còn phụ thuộc vào việc đọc đúng lịch.
+            next[hit.week][newShiftId] = (record && typeof record === 'object')
+              ? Object.assign({}, record, { fullDate })
+              : record;
+            out.kept++;
+            if (hit.week !== oldWeekNo || newShiftId !== shiftId) {
+              out.moved.push({
+                fromWeek: oldWeekNo, toWeek: hit.week,
+                fromShiftId: shiftId, toShiftId: newShiftId, fullDate
+              });
+            }
+          });
+        });
+
+      if (targetStamp) next[stampKey] = targetStamp;
+      out.slots = next;
+      out.changed = JSON.stringify(next) !== JSON.stringify(src);
+      return out;
+    },
+
+    /**
      * ======================================================================
      * CHUYỂN KỲ MỘT LẦN: lịch cũ 4 tuần -> lịch mới của tháng (D4)
      * ======================================================================
@@ -750,67 +1011,17 @@
       plan.needed = true;
       plan.reason = 'rebuilt';
 
-      // Lịch CŨ để đọc ngày thật của từng ô gán tay: ưu tiên bản đã lưu, nếu
-      // bản lưu không mang thông tin lịch thì dùng quy tắc cũ của tháng đó.
-      let oldWeeks = this.getStoredWeeks(schedule);
-      if (oldWeeks.length === 0) oldWeeks = this.getLegacyMonthWeeks(month, year);
-
-      const dateToWeek = {};
-      weeks.forEach(week => {
-        Object.keys(week.days || {}).forEach(key => {
-          const day = week.days[key];
-          if (day && day.fullDate) {
-            dateToWeek[day.fullDate] = { week: week.weekNumber, dayKey: day.dayKey || key };
-          }
-        });
+      // Dời ô gán tay theo NGÀY THẬT. Lịch nguồn: bản ĐÃ LƯU là nguồn sự thật
+      // cho chính nó (D3); alignManualSlots tự lùi về quy tắc cũ khi bản lưu
+      // không mang được ngày, và tự bỏ qua khi sổ tay đã mang dấu lịch đích.
+      const align = this.alignManualSlots(manualIn, {
+        month, year, weeks, sourceWeeks: this.getStoredWeeks(schedule)
       });
-
-      const nextManual = {};
-      Object.keys(manualIn).forEach(rawWeek => {
-        if (!/^\d+$/.test(String(rawWeek))) return;
-        const oldWeekNo = Number(rawWeek);
-        const slots = manualIn[rawWeek];
-        if (!slots || typeof slots !== 'object') return;
-        const oldWeek = oldWeeks.find(w => Number(w && w.weekNumber) === oldWeekNo)
-          || oldWeeks[oldWeekNo - 1]
-          || null;
-        Object.keys(slots).forEach(shiftId => {
-          const record = slots[shiftId];
-          const dayKey = String(shiftId).split('_')[0].toUpperCase();
-          const period = String(shiftId).split('_')[1] || '';
-          const oldDay = oldWeek && oldWeek.days ? oldWeek.days[dayKey] : null;
-          const fullDate = oldDay && oldDay.fullDate ? oldDay.fullDate : '';
-          if (!fullDate) {
-            plan.dropped.push({ week: oldWeekNo, shiftId, fullDate: '', cause: 'no-date' });
-            return;
-          }
-          if (this.isHoliday(fullDate)) {
-            plan.dropped.push({ week: oldWeekNo, shiftId, fullDate, cause: 'holiday' });
-            return;
-          }
-          const target = dateToWeek[fullDate];
-          if (!target) {
-            plan.dropped.push({ week: oldWeekNo, shiftId, fullDate, cause: 'outside-month' });
-            return;
-          }
-          const newShiftId = period ? `${target.dayKey}_${period}` : target.dayKey;
-          if (!nextManual[target.week]) nextManual[target.week] = {};
-          if (nextManual[target.week][newShiftId]) {
-            plan.dropped.push({ week: oldWeekNo, shiftId, fullDate, cause: 'conflict' });
-            return;
-          }
-          nextManual[target.week][newShiftId] = record;
-          plan.kept++;
-          if (target.week !== oldWeekNo || newShiftId !== shiftId) {
-            plan.moved.push({
-              fromWeek: oldWeekNo, toWeek: target.week, fromShiftId: shiftId, toShiftId: newShiftId, fullDate
-            });
-          }
-        });
-      });
-
-      plan.manualSlots = nextManual;
-      plan.manualChanged = JSON.stringify(nextManual) !== JSON.stringify(manualIn);
+      plan.manualSlots = align.slots;
+      plan.manualChanged = align.changed;
+      plan.kept = align.kept;
+      plan.moved = align.moved;
+      plan.dropped = align.dropped;
 
       // Bộ khung lịch mới: giữ tháng/năm + cấu hình, bỏ toàn bộ phân công tự
       // động (tháng phải được xếp lại), tuần rỗng để giao diện bồi đầy ô ca.
@@ -864,25 +1075,55 @@
       const messages = [];
       let changed = false;
 
-      const keys = new Set(Object.keys(allMonths).filter(k => /^\d{4}-\d{2}$/.test(k)));
+      // Sổ tay gán tay KIỂU CŨ: chỉ khoá theo tuần ({ '1': {...}, '4': {...} }),
+      // KHÔNG có khoá tháng — đúng dạng mà getManualSlotBucket trong js/admin.js
+      // vẫn đọc. Phải quy nó về THÁNG CHUYỂN KỲ (tháng đầu của thời kỳ mới) rồi
+      // dời theo ngày. Bỏ qua dạng này là mất trắng: nhánh dưới sẽ ghi một ô
+      // RỖNG '2026-12': {} đè lên nó, mà một object rỗng vẫn TRUTHY nên
+      // getManualSlotBucket trả về rỗng, đồng thời keys.every(số) không còn
+      // đúng -> sổ tay phẳng thành vô hình với MỌI tháng, trong khi thông báo
+      // vẫn nói "0 ca gán tay đã được giữ" (đọc như "vốn chẳng có ca nào").
+      const manualKeys = Object.keys(manualMap);
+      const flatKeys = manualKeys.filter(k => /^[0-9]+$/.test(k));
+      const isLegacyFlat = flatKeys.length > 0 && flatKeys.length === manualKeys.length;
+      const cut = this.NEW_RULE_FIRST_MONTH;
+      const legacyHostKey = isLegacyFlat ? this.monthKeyOf(cut.month, cut.year) : '';
+
+      const keys = new Set(Object.keys(allMonths).filter(k => /^[0-9]{4}-[0-9]{2}$/.test(k)));
       Object.keys(manualMap).forEach(k => {
-        if (/^\d{4}-\d{2}$/.test(k)) keys.add(k);
+        if (/^[0-9]{4}-[0-9]{2}$/.test(k)) keys.add(k);
       });
+      if (legacyHostKey) keys.add(legacyHostKey);
 
       Array.from(keys).sort().forEach(key => {
         const { month, year } = this.parseMonthYear(key);
+        const ownBucket = Object.prototype.hasOwnProperty.call(manualMap, key);
+        const bucket = ownBucket
+          ? manualMap[key]
+          : (key === legacyHostKey ? manualMap : {});
         const plan = this.planMonthMigration({
           month,
           year,
           schedule: allMonths[key] || null,
-          manualSlots: manualMap[key] || {}
+          manualSlots: bucket || {}
         });
         if (!plan.needed) return;
+        if (key === legacyHostKey && !ownBucket) {
+          plan.message += ' Sổ tay gán tay kiểu cũ (chỉ khoá theo tuần) đã được quy về tháng này.';
+        }
         plans.push(plan);
         messages.push(plan.message);
         changed = true;
         if (plan.schedule) nextAll[key] = plan.schedule;
-        nextManual[key] = plan.manualSlots;
+        // CHỈ ghi sổ tay khi tháng này THẬT SỰ có sổ tay, hoặc kế hoạch đã dời
+        // được ô nào đó. Ghi vô điều kiện chính là chỗ sinh ra ô rỗng ở trên.
+        if (plan.manualChanged || ownBucket || key === legacyHostKey) {
+          nextManual[key] = plan.manualSlots;
+        }
+        if (key === legacyHostKey && !ownBucket) {
+          // Đã quy về khoá tháng: gỡ các khoá tuần trần để không còn hai nguồn.
+          flatKeys.forEach(k => { delete nextManual[k]; });
+        }
       });
 
       return { changed, allMonths: nextAll, manualSlots: nextManual, plans, messages };
