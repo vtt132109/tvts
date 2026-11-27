@@ -281,6 +281,24 @@ runTest('1.4: Phạm vi "Tuần 5" còn sót ở kỳ 4 tuần -> xuất trọn 
   els['export-range-select'].value = '30days_month';
 });
 
+runTest('1.5: Gõ ngày ngoài kỳ vào ô ngày -> ô nhập được kéo về đầu kỳ, khớp bảng xuất', () => {
+  seedMonth(12, 2026);
+  const input = els['export-start-date'];
+  assert.ok((input.listeners.change || []).length > 0, 'Tiền đề: ô ngày có listener "change"');
+  const span = H.getExportMonthSpan();
+  input.value = '2026-11-23'; // tuần trước kỳ 12/2026
+  input.dispatchEvent(new global.Event('change'));
+  assert.strictEqual(input.value, span.startIso,
+    `Ô ngày phải về ${span.startIso}, thực tế "${input.value}"`);
+  const rows = H.generateUteExportData();
+  assert.strictEqual(rows[0].dateStr, '30/11/2026', 'Bảng xuất bắt đầu đúng ngày ô nhập đang hiện');
+  // Ngày trong kỳ: giữ nguyên.
+  input.value = '2026-12-14';
+  input.dispatchEvent(new global.Event('change'));
+  assert.strictEqual(input.value, '2026-12-14', 'Ngày trong kỳ phải được giữ');
+  assert.strictEqual(H.generateUteExportData()[0].dateStr, '14/12/2026', 'Bảng xuất theo ngày trong kỳ');
+});
+
 // ============================================================================
 group('GROUP 2: CSV MỘT TUẦN GHI "NGHỈ LỄ" CHO CA 01/01');
 // ============================================================================

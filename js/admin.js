@@ -4660,7 +4660,7 @@ async function switchAdminMonth(targetMonth, targetYear, autoBackup = true) {
     });
 
     // Thay đổi cấu hình ngày / phạm vi -> render lại preview bảng tính
-    elements.exportStartDate?.addEventListener('change', renderUteSheetPreview);
+    elements.exportStartDate?.addEventListener('change', onExportStartDateChange);
     elements.exportRangeSelect?.addEventListener('change', renderUteSheetPreview);
 
     // Các nút thao tác trong modal Excel
@@ -11408,11 +11408,33 @@ window.dispatchEvent(new CustomEvent('ts:data-changed', { detail: { keys: [STORA
   function syncExportControlsToMonth() {
     const span = getExportMonthSpan();
     const input = elements.exportStartDate;
+    let snapped = false;
     if (span && input) {
       const v = String(input.value || '');
-      if (!v || v < span.startIso || v > span.endIso) input.value = span.startIso;
+      if (!v || v < span.startIso || v > span.endIso) {
+        snapped = Boolean(v) && v !== span.startIso;
+        input.value = span.startIso;
+      }
     }
     syncExcelRangeOptions();
+    return snapped;
+  }
+
+  /**
+   * Người dùng gõ ngày bắt đầu: ngày ngoài kỳ đang xem bị generateUteExportData
+   * bỏ qua, nên ô nhập phải được kéo về ngày trực đầu kỳ NGAY lúc đó (và báo),
+   * để ô nhập và bảng xuất luôn nói cùng một ngày.
+   */
+  function onExportStartDateChange() {
+    if (syncExportControlsToMonth()) {
+      const m = state.currentMonth || 10;
+      const y = state.currentYear || 2026;
+      showToast(
+        `Ngày bắt đầu nằm ngoài kỳ ${String(m).padStart(2, '0')}/${y} — đã đưa về ngày trực đầu kỳ`,
+        'info'
+      );
+    }
+    renderUteSheetPreview();
   }
 
   function openExcelModal() {
