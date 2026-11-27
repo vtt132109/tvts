@@ -42,6 +42,7 @@ const suites = [
   { name: 'Cổng Sinh Viên: Năm Tuần Cuối, Lịch Tháng Trước & A11y Modal (Portal Bug Guards)', script: 'student_portal_bugs.test.js' },
   { name: 'Cổng Sinh Viên: Tháng 5 Tuần, Ngày Nghỉ Lễ & Lịch Đã Lưu (Student Five Weeks)', script: 'student_five_weeks.test.js' },
   { name: 'Cổng Sinh Viên: Bộ Bước Tuần Cùng Hàng Tiêu Đề (Student Week Row Layout)', script: 'student_week_row.test.js' },
+  { name: 'Cổng Sinh Viên: Chốt Chặn D4, Tuần Mở Đầu Sau Cloud & Tra Cứu Tháng Hiện Tại (Student D4 & Week Guards)', script: 'student_d4_week_guards.test.js' },
   { name: 'Giao Tuyến Giữa Các Module Của Tháng 4|5 Tuần (Five Weeks Integration)', script: 'fiveweek_integration.test.js' },
   { name: 'Vá Lỗi Lõi Tháng 4|5 Tuần: Lịch, Sổ Tay Gán Tay & Công Bằng (Five Weeks Core Fixes)', script: 'fiveweek_core_fixes.test.js' },
   { name: 'Hồi Quy: Chống Tái Phát Các Bug Đã Sửa (Regression Guard)', script: 'regression_guard.test.js' },

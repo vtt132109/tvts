@@ -15711,9 +15711,14 @@ input.admin-checkbox:focus-visible::before,
 
 /* Nút biên: mờ đi là KÊNH PHỤ. Kênh chính là chữ — #student-week-label nói
    thẳng "tuần đầu có lịch" / "tuần cuối có lịch" — cộng với thuộc tính
-   disabled + aria-disabled cho bàn phím và trình đọc màn hình. */
-.sv-tt-weekstep:disabled {
-  opacity: 0.55;
+   disabled + aria-disabled cho bàn phím và trình đọc màn hình.
+   Selector phải THẮNG `.filter-group > .filter-btn:disabled` (0,3,0), vốn trả
+   chữ về đúng màu của nút thường và đặt opacity: 1 — trước đây quy tắc
+   `.sv-tt-weekstep:disabled` (0,2,0) thua nên nút biên trông y hệt nút bấm
+   được. Đổi MÀU chữ sang --m3-outline (vẫn >= 3:1 trên rãnh surface-c-high),
+   không hạ opacity của chữ (§3.4). */
+.filter-group > .filter-btn.sv-tt-weekstep:disabled {
+  color: var(--m3-outline);
   cursor: not-allowed;
 }
 
@@ -16093,7 +16098,11 @@ input.admin-checkbox:focus-visible::before,
   display: none;
 }
 
-@media (max-width: 599.98px) {
+/* Gập hai hàng tới 639.98px chứ không dừng ở 599.98px: từ 600px mỗi thẻ lấy
+   lại min-width 88px, sáu thẻ cần 6×88 + 5×3 + 6 = 549px trong khi thanh chỉ
+   rộng 518px ở 600px (vừa từ ~634px) — thẻ "Cả Tháng" bị cắt và thanh cuộn
+   ngang âm thầm. Tháng 4 tuần không vào khối này. */
+@media (max-width: 639.98px) {
   .student-page .sv-week-tabs[data-week-count="5"] {
     flex-wrap: wrap;
   }
