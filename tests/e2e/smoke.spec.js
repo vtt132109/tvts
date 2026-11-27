@@ -681,6 +681,31 @@ test('admin: tag vai trò ở quản lý/thống kê CTV, kết quả ưu tiên 
   }));
   expect(scrollState.tabindex).toBe(scrollState.scrollable ? '0' : '-1');
   expect(scrollState.label.includes('cuộn ngang được')).toBe(scrollState.scrollable);
+  // Rê chuột KHÔNG được xoá nền trạng thái của hàng "chưa được xếp". Quy tắc
+  // .data-table tbody tr:hover > td có độ ưu tiên (0,2,3), cao hơn quy tắc tô
+  // nền hàng (0,2,1), nên trước khi gộp nó nuốt sạch nền đỏ và hàng người dùng
+  // đang trỏ vào trông y hệt hàng bình thường. Kiểm bằng kênh ĐỎ so với kênh
+  // XANH LAM: nền hệ error luôn đỏ trội, nền xám của hover thì ba kênh bằng nhau.
+  const unassignedHover = statsTable.locator('tbody tr.stats-row--unassigned').first();
+  if (await unassignedHover.count()) {
+    const readRed = () => unassignedHover.evaluate((row) => {
+      const cs = getComputedStyle(row.children[1] || row.children[0]);
+      const m = cs.backgroundColor.match(/[\d.]+/g).map(Number);
+      // color-mix trả về dạng color(srgb r g b) với r,g,b trong [0,1]
+      const scale = m[0] <= 1 && m[1] <= 1 && m[2] <= 1 ? 255 : 1;
+      return { r: m[0] * scale, g: m[1] * scale, b: m[2] * scale };
+    });
+    await page.mouse.move(2, 2);
+    const resting = await readRed();
+    await unassignedHover.hover();
+    const hovered = await readRed();
+    // đỏ phải trội hơn lam rõ rệt ở CẢ hai trạng thái
+    expect(resting.r - resting.b).toBeGreaterThan(20);
+    expect(hovered.r - hovered.b).toBeGreaterThan(20);
+    // và rê chuột vẫn phải đổi màu (có phản hồi), chỉ là đổi trong hệ đỏ
+    expect(Math.round(hovered.r) !== Math.round(resting.r)
+      || Math.round(hovered.g) !== Math.round(resting.g)).toBe(true);
+  }
   // Dòng giải thích các cột phải nằm NGOÀI hộp cuộn (trong <caption> nó bị cắt
   // cụt từ 768px tới 1366px) và bảng phải trỏ tới nó.
   await expect(page.locator('#fairness-list-old > p.stats-table-note')).toHaveCount(1);

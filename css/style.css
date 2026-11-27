@@ -15779,6 +15779,43 @@ input.admin-checkbox:focus-visible::before,
   }
 }
 
+
+/* ==========================================================================
+   GĐ5b  SỬA SAU KHI GỘP — RÊ CHUỘT KHÔNG ĐƯỢC XOÁ NỀN TRẠNG THÁI
+   --------------------------------------------------------------------------
+   Phát hiện khi soi ảnh chụp bước gộp: trong bảng Thống Kê Số Ca, hàng "chưa
+   được xếp" đang tô nền --m3-error-container, nhưng chỉ cần rê chuột lên là
+   nền đó BIẾN MẤT và hàng trông y hệt mọi hàng bình thường.
+
+   Nguyên nhân là độ ưu tiên, không phải thứ tự:
+     .data-table tbody tr:hover > td                    -> (0,2,3)
+     .fairness-stats-table .stats-row--unassigned > td  -> (0,2,1)
+   Quy tắc rê chuột có sẵn từ khối A10 thắng, dù quy tắc hàng "chưa được xếp"
+   nằm sau nó trong file. Đo thật ở 1440px (cả hai chế độ):
+     sáng  không rê: rgb(255,218,213) -> có rê: rgb(237,237,237)
+     tối   không rê: rgb(147,0,26)    -> có rê: rgb(33,30,37)
+
+   Vạch đỏ bên trái (inset box-shadow) và chip chữ "Chưa được xếp" vẫn còn nên
+   WCAG 1.4.1 không bị vi phạm; nhưng mất nền đúng ở hàng người dùng đang trỏ
+   vào là sai về mặt trình bày. Ở đây TÔ ĐẬM thêm một bậc thay vì chỉ giữ
+   nguyên, để hàng vẫn phản hồi việc rê chuột như mọi hàng khác.
+
+   Độ ưu tiên của quy tắc dưới đây là (0,3,3) nên thắng mà KHÔNG cần !important.
+   ========================================================================== */
+.fairness-stats-table tbody tr.stats-row--unassigned:hover > td,
+.fairness-stats-table tbody tr.stats-row--unassigned:focus-within > td {
+  background-color: color-mix(in srgb,
+    var(--m3-on-error-container) var(--m3-state-hover), var(--m3-error-container));
+  color: var(--m3-on-error-container);
+}
+
+/* Vạch đỏ bên trái cũng phải sống qua lúc rê chuột (cùng lý do độ ưu tiên). */
+.fairness-stats-table tbody tr.stats-row--unassigned:hover > td:first-child,
+.fairness-stats-table tbody tr.stats-row--unassigned:focus-within > td:first-child {
+  box-shadow: inset 3px 0 0 var(--m3-error);
+}
+
+
 /* ==========================================================================
    08  PRINT — ĐẶT LẠI VAI TRÒ M3 VỀ BẢNG SÁNG (bước 2.3, mượn B1)
    --------------------------------------------------------------------------
