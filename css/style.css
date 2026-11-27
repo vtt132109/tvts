@@ -15639,6 +15639,63 @@ input.admin-checkbox:focus-visible::before,
   white-space: nowrap;
 }
 
+/* Bộ bước tuần LUÔN cùng hàng với tiêu đề thẻ ở màn rộng (>= 900px).
+   Trước đây .card-header là flex-wrap: cả cụm bên phải (ba nút + nhãn tuần +
+   pill) chỉ là MỘT khối, nên khi nhãn dài ("... · hôm nay ngoài Tháng
+   12/2026") cụm đó rộng hơn chỗ trống và rớt nguyên khối xuống hàng hai, còn
+   nhãn ngắn ("Tuần 2 · 07/12 – 11/12/2026") thì vừa và nằm bên phải tiêu đề —
+   bấm Tuần sau là bộ nút nhảy lên nhảy xuống. Đo thật ở 1440px: nhãn dài đẩy
+   bộ nút xuống 63px dưới tiêu đề, nhãn ngắn thì cùng hàng.
+   Giờ header là lưới HAI CỘT không gãy: bộ nút luôn ở trên cùng bên phải;
+   nhãn tuần + pill xuống dòng BÊN TRONG cột phải, ngay dưới bộ nút.
+     - Cột trái minmax(16rem, max-content): tiêu đề giữ đủ một dòng khi còn
+       chỗ, chỉ co khi cột phải đã về sát bộ nút, và không hẹp hơn 16rem.
+     - Cột phải 1fr với min-width: min-content: không bao giờ hẹp hơn bộ ba
+       nút (nút không gãy dòng), nên bộ nút không tràn ra ngoài thẻ.
+   (Không dùng flex nowrap: bề rộng max-content của một flex container nhiều
+   dòng là tổng MỌI mục trên một dòng, nên tiêu đề vẫn bị co hụt 1px và gãy
+   dòng ở 1440px dù còn thừa chỗ.) Dưới 900px giữ nguyên hành vi cũ. */
+@media (min-width: 900px) {
+  #section-student-timetable > .sv-tt-header {
+    display: grid;
+    grid-template-columns: minmax(16rem, max-content) 1fr;
+    align-items: start;
+  }
+
+  .sv-tt-head-main {
+    min-width: 0;
+  }
+
+  #section-student-timetable .sv-tt-toolbar {
+    min-width: min-content;
+    justify-content: flex-end;
+    row-gap: 0;
+  }
+
+  /* Bộ nút đứng riêng hàng đầu của cụm phải, giữ ĐÚNG bề rộng của nó (kéo
+     giãn thì nền rãnh segmented của .filter-group thành một dải xám dài).
+     Một mục rỗng cao 0, rộng 100% xen giữa bộ nút và nhãn để ép xuống dòng:
+     nhãn và pill luôn nằm dưới, bất kể nhãn dài hay ngắn. */
+  #section-student-timetable .sv-tt-weeknav {
+    order: -1;
+  }
+
+  #section-student-timetable .sv-tt-toolbar::before {
+    content: "";
+    flex: 0 0 100%;
+    height: 0;
+  }
+
+  #section-student-timetable .sv-tt-week-label,
+  #section-student-timetable #schedule-status-banner {
+    margin-top: var(--sp-2);
+  }
+
+  #section-student-timetable .sv-tt-week-label {
+    text-align: end;
+  }
+}
+
 /* Nút biên: mờ đi là KÊNH PHỤ. Kênh chính là chữ — #student-week-label nói
    thẳng "tuần đầu có lịch" / "tuần cuối có lịch" — cộng với thuộc tính
    disabled + aria-disabled cho bàn phím và trình đọc màn hình. */
