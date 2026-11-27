@@ -227,12 +227,21 @@
   /**
    * Nhân một danh sách ca rảnh "mọi tuần như nhau" ra đủ {1..N} tuần của tháng
    * đang mở. Dùng cho file danh sách CTV (không ghi theo tuần như Google Form).
+   * Ca của ngày NGHỈ LỄ (T6_S/T6_C tuần 5 của 12/2026 = 01/01) bị bỏ, giống
+   * bảng tick của admin: nhân thẳng thì bộ đếm cộng 2 ca không tồn tại cho
+   * mỗi người và dữ liệu rác đó được lưu + đẩy lên Cloud.
    */
   function cloneShiftsToEveryWeek(shifts, month, year) {
     const list = Array.isArray(shifts) ? shifts : [];
-    const n = getWeekCount(month ?? state.currentMonth, year ?? state.currentYear);
+    const m = month ?? state.currentMonth;
+    const y = year ?? state.currentYear;
+    const n = getWeekCount(m, y);
+    const weeks = getCalendarWeeks(m, y);
     const shape = {};
-    for (let w = 1; w <= n; w++) shape[w] = [...list];
+    for (let w = 1; w <= n; w++) {
+      const closed = getClosedShiftIds(weeks[w - 1]);
+      shape[w] = list.filter(id => !closed.includes(id));
+    }
     return shape;
   }
 
@@ -3969,6 +3978,9 @@ function resetAvailabilityIfNewMonth(month, year) {
     if (hadAny) cleared += 1;
     s.availableShifts = [];
     s.monthlyAvailableShifts = { 1: [], 2: [], 3: [], 4: [] };
+    // Dấu "biểu mẫu có mấy tuần" thuộc về lần đăng ký vừa bị xoá; giữ lại thì
+    // tháng mới báo sai "đăng ký thiếu tuần" (xem findMissingWeekRegistrations).
+    delete s.registeredWeekCount;
     // Tháng 5 tuần: bổ sung khoá tuần còn lại (khoá tuần thiếu nghĩa là 0 ca,
     // nhưng để thiếu thì bảng tick của tuần 5 và lịch tháng lệch nhau).
     for (let w = 5; w <= resetWeekCount; w++) s.monthlyAvailableShifts[w] = [];
@@ -4716,6 +4728,7 @@ elements.btnBulkClearShifts?.addEventListener('click', async () => {
         if (selectedIds.includes(s.id)) {
           s.availableShifts = [];
           s.monthlyAvailableShifts = emptyWeeklyShapeForMonth();
+          delete s.registeredWeekCount;
           s.updatedAt = Date.now();
         }
       });
@@ -5024,11 +5037,15 @@ function findMissingWeekRegistrations(students, weekCount) {
     // cloud_sync đóng vào giữ lại số tuần THẬT của biểu mẫu đã gửi.
     const declared = parseInt(s.registeredWeekCount, 10);
     const formWeeks = (Number.isFinite(declared) && declared > 0) ? declared : n;
+    // Tuần ngoài biểu mẫu chỉ bị coi là thiếu khi nó THẬT SỰ trống: đã có ca
+    // trong tuần đó (admin tick bù, nhập lại file đủ tuần) thì người này đã
+    // đăng ký tuần đó, dù dấu số tuần còn là của một lần gửi cũ.
     let missing = false;
     for (let w = 1; w <= n; w++) {
       const hasKey = Object.prototype.hasOwnProperty.call(weekly, w)
         || Object.prototype.hasOwnProperty.call(weekly, String(w));
-      if (!hasKey || w > formWeeks) { missing = true; missingWeeks.add(w); }
+      const filled = hasKey && Array.isArray(weekly[w]) && weekly[w].length > 0;
+      if (!hasKey || (w > formWeeks && !filled)) { missing = true; missingWeeks.add(w); }
     }
     if (missing) names.push(String(s.fullName || s.studentId || ''));
   });
@@ -5369,12 +5386,18 @@ function approvePendingClaim(mssv) {
     ? claim.shifts
     : { 1: [], 2: [], 3: [], 4: [] };
   const available = Array.isArray(claim.availableShifts) ? claim.availableShifts : [];
+  // Số tuần của biểu mẫu đã gửi đi cùng chính lần gửi này (cloud_sync đóng
+  // lên yêu cầu chờ duyệt); bỏ rơi nó thì mục "đăng ký thiếu tuần" mù với
+  // mọi CTV được duyệt, còn giữ dấu cũ thì báo sai.
+  const claimWeeks = parseInt(claim.registeredWeekCount, 10);
   if (existing) {
     existing.monthlyAvailableShifts = shifts;
     existing.availableShifts = available;
+    if (claimWeeks > 0) existing.registeredWeekCount = claimWeeks;
+    else delete existing.registeredWeekCount;
     existing.updatedAt = Date.now();
   } else {
-    state.students.push({
+    const added = {
       id: 'claim_' + Date.now(),
       studentId: key,
       fullName: claim.fullName || ('CTV ' + key),
@@ -5382,7 +5405,9 @@ function approvePendingClaim(mssv) {
       availableShifts: available,
       monthlyAvailableShifts: shifts,
       updatedAt: Date.now()
-    });
+    };
+    if (claimWeeks > 0) added.registeredWeekCount = claimWeeks;
+    state.students.push(added);
   }
   writePendingClaims(claims.filter(c => String(c.mssv) !== key));
   saveStudents();
@@ -6873,6 +6898,10 @@ function renderStudentTable() {
           monthlyAvailableShifts: weeklyShifts,
           updatedAt: Date.now()
         };
+        // Admin vừa tick lại ĐỦ N tuần của tháng: dấu số tuần của lần gửi
+        // trước không còn mô tả bản ghi này nữa ("Sửa → tick bù" phải gỡ được
+        // cảnh báo "đăng ký thiếu tuần").
+        delete state.students[idx].registeredWeekCount;
         showToast(`Đã cập nhật sinh viên ${fullName}!`, 'success');
         auditLog('STUDENT_UPDATE', `Cập nhật CTV "${fullName}" (${studentId})`);
       }
@@ -6919,6 +6948,7 @@ window.adminClearStudentShifts = async function(studentId) {
       if (dcclrOne) {
       student.availableShifts = [];
       student.monthlyAvailableShifts = emptyWeeklyShapeForMonth();
+      delete student.registeredWeekCount;
       student.updatedAt = Date.now();
       saveStudents();
       runFullSchedule();
@@ -7484,6 +7514,10 @@ window.adminDeleteStudent = async function(studentId) {
 
   function openImportModal(mode) {
     state.importMode = mode === 'google_form' ? 'google_form' : 'roster';
+    // Chế độ admin CHỌN khi mở hộp; state.importMode chỉ là kết quả của file
+    // vừa đọc. Gộp làm một thì một file form tự nhận dạng xong là hộp "dính"
+    // chế độ form và file danh sách chọn tiếp bị chặn.
+    state.importModeRequested = state.importMode;
     state.importedCandidates = [];
     if (elements.importPreviewSection) elements.importPreviewSection.style.display = 'none';
     if (elements.importPreviewTbody) elements.importPreviewTbody.innerHTML = '';
@@ -7690,12 +7724,41 @@ window.adminDeleteStudent = async function(studentId) {
         // "Ngày … — Chọn các buổi" hoặc mẫu mới "Đăng ký ca: Tuần N (…)")
         // hoặc file danh sách CTV thông thường. Nút "Nhập Google Form" chỉ
         // gợi ý trước; nội dung file vẫn là yếu tố quyết định.
-        const useForm = state.importMode === 'google_form' || isGoogleFormResponseCsv(text);
+        const detectedForm = isGoogleFormResponseCsv(text);
+        const useForm = detectedForm || state.importModeRequested === 'google_form';
         const report = useForm
           ? analyzeGoogleFormCsv(text, { month: state.currentMonth, year: state.currentYear })
           : analyzeStudentsCsv(text);
         report.mode = useForm ? 'google_form' : 'roster';
         state.importMode = report.mode;
+        if (useForm && !detectedForm && report.errors.length > 0) {
+          report.errors.push('File này không giống phản hồi Google Form (có thể là file danh sách CTV). '
+            + 'Nếu đúng là danh sách, đóng hộp này và dùng nút “Nhập CSV danh sách”.');
+        }
+        // Ca rảnh trên máy thuộc một tháng MỚI HƠN tháng đang xem: nhập form
+        // sẽ đè ca của tháng mới bằng ánh xạ của tháng cũ và kéo lùi khoá
+        // tháng; chuyển lại tháng mới là resetAvailabilityIfNewMonth xoá sạch
+        // ca rảnh của MỌI CTV. Danh sách CTV thì chỉ cập nhật tên/SĐT/vai trò.
+        const aheadKey = getAvailabilityMonthAheadOfView();
+        if (aheadKey) {
+          const aheadLabel = formatAvailabilityMonthLabel(aheadKey);
+          const viewLabel = `${String(state.currentMonth || 10).padStart(2, '0')}/${state.currentYear || 2026}`;
+          if (useForm) {
+            report.errors.push(`Ca rảnh hiện thuộc tháng ${aheadLabel}, mới hơn tháng đang xem ${viewLabel}. `
+              + `Không thể nhập Google Form cho tháng cũ — chuyển sang tháng ${aheadLabel} để nhập.`);
+          } else {
+            report.warnings.push(`Đang xem tháng ${viewLabel} nhưng ca rảnh hiện thuộc tháng ${aheadLabel}: `
+              + 'chỉ cập nhật Họ tên, SĐT, Vai trò; ca rảnh trong file KHÔNG được nhập và ca rảnh đang có được giữ nguyên.');
+          }
+        }
+        const replaceRadio = document.getElementById('import-mode-replace');
+        if (replaceRadio) {
+          replaceRadio.disabled = useForm;
+          if (useForm && replaceRadio.checked) {
+            const mergeRadio = document.getElementById('import-mode-merge');
+            if (mergeRadio) mergeRadio.checked = true;
+          }
+        }
         renderImportValidation(report);
 
         if (report.errors.length > 0) {
@@ -7724,6 +7787,22 @@ window.adminDeleteStudent = async function(studentId) {
       }
     };
     reader.readAsText(file, 'UTF-8');
+  }
+
+  /**
+   * Khoá 'YYYY-MM' của ca rảnh khi nó MỚI HƠN tháng đang xem, '' nếu không.
+   * (Xem lại tháng đã qua thì ca rảnh trên máy vẫn là của tháng mới.)
+   */
+  function getAvailabilityMonthAheadOfView() {
+    const stored = readAvailabilityMonthKey();
+    const viewed = monthKeyOf(state.currentMonth || 10, state.currentYear || 2026);
+    return (/^\d{4}-\d{2}$/.test(stored || '') && stored > viewed) ? stored : '';
+  }
+
+  /** '2026-12' → '12/2026'. */
+  function formatAvailabilityMonthLabel(key) {
+    const m = /^(\d{4})-(\d{2})$/.exec(String(key || ''));
+    return m ? `${m[2]}/${m[1]}` : String(key || '');
   }
 
   // Bộ phân tích CSV nằm ở js/csv_import.js. Khởi tạo lười để các test nạp
@@ -7759,9 +7838,17 @@ window.adminDeleteStudent = async function(studentId) {
     }
 
     elements.importPreviewTbody.innerHTML = candidates.map((c, idx) => {
-      const statusBadge = c.isExisting
+      let statusBadge = c.isExisting
         ? `<span class="badge" style="background:#fef3c7; color:#92400e;">🔄 Ghi đè</span>`
         : `<span class="badge" style="background:#d1fae5; color:#065f46;">🌱 Thêm mới</span>`;
+      if (c.clearAvailability) {
+        statusBadge = '<span class="badge import-badge-clear">🧹 Xoá ca rảnh</span>';
+      }
+      // Tên trong form khác tên trong danh sách: hiện CẢ HAI để admin bắt
+      // được MSSV gõ nhầm sang người khác trước khi xác nhận.
+      const formNameNote = c.nameMismatch && c.formFullName
+        ? `<span class="import-form-name">Tên trong form: ${escapeHtml(c.formFullName)}</span>`
+        : '';
       let shiftCell = `<strong style="color:var(--primary);">${c.availableShifts.length}</strong> ca`;
       if (isForm && c.monthlyAvailableShifts && previewWeekNums.length > 0) {
         const perWeek = previewWeekNums
@@ -7774,7 +7861,7 @@ window.adminDeleteStudent = async function(studentId) {
       return `
         <tr>
           <td>${idx + 1}</td>
-          <td><strong>${escapeHtml(c.fullName)}</strong></td>
+          <td><strong>${escapeHtml(c.fullName)}</strong>${formNameNote}</td>
           <td><code>${escapeHtml(c.studentId)}</code></td>
           <td>${escapeHtml(c.phone || '-')}</td>
           <td>${shiftCell}</td>
@@ -7799,6 +7886,17 @@ window.adminDeleteStudent = async function(studentId) {
     const isFormImport = state.importMode === 'google_form';
     const modeRadio = document.querySelector('input[name="importMode"]:checked');
     const isReplace = !isFormImport && modeRadio && modeRadio.value === 'replace';
+
+    // Đang xem tháng CŨ hơn tháng của ca rảnh (vd ca rảnh 12/2026 đã thu, admin
+    // lùi về 11/2026): KHÔNG đụng ca rảnh và KHÔNG kéo lùi khoá tháng — kéo lùi
+    // là lần chuyển lại tháng mới xoá sạch ca rảnh của mọi CTV.
+    const availabilityAheadKey = getAvailabilityMonthAheadOfView();
+    const keepAvailability = Boolean(availabilityAheadKey);
+    if (keepAvailability && isFormImport) {
+      showToast(`Ca rảnh hiện thuộc tháng ${formatAvailabilityMonthLabel(availabilityAheadKey)}. `
+        + 'Không thể nhập Google Form khi đang xem tháng cũ hơn.', 'error', 8000);
+      return;
+    }
 
     if (isReplace) {
       const ok = await confirmDangerAction({
@@ -7825,15 +7923,30 @@ window.adminDeleteStudent = async function(studentId) {
       const monthlyShifts = c.monthlyAvailableShifts || cloneShiftsToEveryWeek(c.availableShifts);
 
       if (existingIdx !== -1) {
-        state.students[existingIdx] = {
-          ...state.students[existingIdx],
+        const prev = state.students[existingIdx];
+        const next = {
+          ...prev,
           fullName: c.fullName,
-          phone: c.phone || state.students[existingIdx].phone || '',
-          role: c.role || state.students[existingIdx].role || 'old',
-          availableShifts: c.availableShifts.length > 0 ? c.availableShifts : (state.students[existingIdx].availableShifts || []),
-          monthlyAvailableShifts: c.availableShifts.length > 0 ? monthlyShifts : (state.students[existingIdx].monthlyAvailableShifts || monthlyShifts),
+          phone: c.phone || prev.phone || '',
+          role: c.role || prev.role || 'old',
           updatedAt: Date.now()
         };
+        if (!keepAvailability) {
+          // Phản hồi mới nhất 0 ca (xem analyzeGoogleFormCsv): XOÁ ca rảnh đang có
+          // thay vì lặng lẽ giữ ca người đó đã rút lại.
+          const replaces = c.clearAvailability === true || c.availableShifts.length > 0;
+          next.availableShifts = c.clearAvailability === true ? []
+            : (c.availableShifts.length > 0 ? c.availableShifts : (prev.availableShifts || []));
+          next.monthlyAvailableShifts = c.clearAvailability === true ? emptyWeeklyShapeForMonth()
+            : (c.availableShifts.length > 0 ? monthlyShifts : (prev.monthlyAvailableShifts || monthlyShifts));
+          // Dấu số tuần của biểu mẫu thuộc về ĐÚNG lần nhập đã thay ca rảnh:
+          // Google Form đóng số cột tuần của file, danh sách CTV (ca như nhau
+          // mọi tuần) và lệnh xoá thì gỡ dấu cũ.
+          const formWeeks = parseInt(c.registeredWeekCount, 10);
+          if (isFormImport && !c.clearAvailability && formWeeks > 0) next.registeredWeekCount = formWeeks;
+          else if (replaces) delete next.registeredWeekCount;
+        }
+        state.students[existingIdx] = next;
         updatedCount++;
       } else {
         state.students.push({
@@ -7842,8 +7955,12 @@ window.adminDeleteStudent = async function(studentId) {
           studentId: c.studentId,
           phone: c.phone || '',
           role: c.role || 'new',
-          availableShifts: c.availableShifts,
-          monthlyAvailableShifts: monthlyShifts,
+          // Đang xem tháng cũ: ca rảnh trên máy là của tháng mới hơn, nên CTV
+          // mới vào với khung trống của tháng đó (ca trong file không nhập).
+          availableShifts: keepAvailability ? [] : c.availableShifts,
+          monthlyAvailableShifts: keepAvailability
+            ? emptyWeeklyShapeForMonth(Number(availabilityAheadKey.slice(5, 7)), Number(availabilityAheadKey.slice(0, 4)))
+            : monthlyShifts,
           createdAt: Date.now(),
           // Bắt buộc: nếu thiếu updatedAt, lần F5/kéo Cloud sau có thể bị
           // request cũ ghi đè ca rảnh vừa nhập.
@@ -7856,12 +7973,18 @@ window.adminDeleteStudent = async function(studentId) {
     // Mọi file nhập đều gắn ca rảnh với tháng đang mở. Nếu chỉ đặt khoá này
     // cho Google Form, lần F5 sau khi nhập CSV danh sách có thể bị
     // resetAvailabilityIfNewMonth xoá sạch ca vừa nhập.
-    writeAvailabilityMonthKey(
-      `${state.currentYear || 2026}-${String(state.currentMonth || 10).padStart(2, '0')}`
-    );
+    // NGOẠI LỆ: đang xem tháng cũ thì ca rảnh không đổi, khoá giữ nguyên —
+    // không bao giờ kéo lùi khoá tháng.
+    if (!keepAvailability) {
+      writeAvailabilityMonthKey(
+        `${state.currentYear || 2026}-${String(state.currentMonth || 10).padStart(2, '0')}`
+      );
+    }
 
     saveStudents(true);
-    if (!isFormImport) {
+    // Đang xem tháng cũ: ca rảnh không đổi, và xếp lại lịch tháng cũ bằng ca
+    // rảnh của tháng mới là sai — không xếp lại.
+    if (!isFormImport && !keepAvailability) {
       // File danh sách CTV có thể đổi vai trò/ca rảnh -> cần xếp lại.
       runFullSchedule();
     }
@@ -9952,7 +10075,14 @@ async function handleDeleteEvent(id) {
     parseStudentsCsv,
     analyzeStudentsCsv,
     isGoogleFormResponseCsv,
-    analyzeGoogleFormCsv
+    analyzeGoogleFormCsv,
+    // Luồng hộp nhập (mở → chọn file → xác nhận) cho kiểm thử hồi quy.
+    openImportModal,
+    handleImportFileSelect,
+    renderImportPreview,
+    confirmImportStudents,
+    cloneShiftsToEveryWeek,
+    getAvailabilityMonthAheadOfView
   };
 
   window.EventManager = EventManager;
