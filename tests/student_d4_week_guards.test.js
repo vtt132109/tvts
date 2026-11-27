@@ -533,6 +533,41 @@ runTest('3.2: MSSV không có ca -> câu "không tìm thấy" không còn bảo 
   assert.ok(!/tháng khác/i.test(res), `Bộ chọn tháng đã bỏ, không được nhắc "đổi sang tháng khác": ${res}`);
 });
 
+runTest('3.3: Đang tô MSSV, Cloud chuyển sang 01/2027 chưa có lịch -> "Chưa có lịch trực công bố", bỏ treo MSSV', () => {
+  const p = bootPortal({
+    store: Object.assign({}, BASE, {
+      [KEY.ACTIVE]: active(12, 2026),
+      [KEY.MONTH]: JSON.stringify(monthSchedule(12, 2026))
+    })
+  });
+  const before = p.lookup('90000001');
+  assert.ok(before.includes('50 ca'), `Tiền đề: MSSV có ca trong 12/2026: ${before}`);
+  assert.strictEqual(p.helper.getTimetableView().lookupMssv, '90000001');
+
+  // Cloud đổi kỳ sang 01/2027, lịch tháng trên máy vẫn là 12/2026 (01/2027 chưa công bố).
+  p.cloudPull({ [KEY.ACTIVE]: active(1, 2027) });
+
+  assert.ok(p.grid().includes(EMPTY_TITLE), 'Tiền đề: bảng ở trạng thái "đang tổng hợp lịch"');
+  const res = p.el('lookup-result').innerHTML;
+  assert.ok(res.includes('Chưa có lịch trực công bố'), `Phải nói chưa công bố, thực tế: ${res}`);
+  assert.ok(!res.includes('Không tìm thấy'), `Không được báo "không tìm thấy ca": ${res}`);
+  assert.strictEqual(p.helper.getTimetableView().lookupMssv, '', 'Không được treo MSSV tra cứu');
+
+  // Sự kiện storage (Admin ở tab khác chuyển kỳ) đi cùng một đường.
+  const q = bootPortal({
+    store: Object.assign({}, BASE, {
+      [KEY.ACTIVE]: active(12, 2026),
+      [KEY.MONTH]: JSON.stringify(monthSchedule(12, 2026))
+    })
+  });
+  q.lookup('90000001');
+  q.store[KEY.ACTIVE] = active(1, 2027);
+  q.fireWindow('storage', { key: KEY.ACTIVE });
+  const res2 = q.el('lookup-result').innerHTML;
+  assert.ok(res2.includes('Chưa có lịch trực công bố'), `storage: phải nói chưa công bố: ${res2}`);
+  assert.strictEqual(q.helper.getTimetableView().lookupMssv, '');
+});
+
 // ===========================================================================
 console.log('\n▶ [NHÓM 4] aria-labelledby của panel đăng ký trỏ tới tab đang chọn (ui-05)');
 // ===========================================================================
@@ -623,6 +658,17 @@ runTest('5.2: Thanh tab tháng 5 tuần gập hai hàng cho tới khi sáu thẻ
   assert.ok(Number(wrapBlock[1]) >= needViewport,
     `Khối gập dừng ở ${wrapBlock[1]}px nhưng một hàng chỉ vừa từ ~${needViewport}px: `
     + 'giữa hai mốc thẻ "Cả Tháng" bị cắt và thanh cuộn ngang âm thầm');
+});
+
+runTest('5.3: Ghi chú bộ bước tuần trong index.html không còn tả đường sang tháng trước / tab tháng', () => {
+  const html = fs.readFileSync(path.resolve(__dirname, '..', 'index.html'), 'utf8');
+  const navAt = html.indexOf('id="student-week-selector"');
+  assert.ok(navAt > 0, 'Thiếu #student-week-selector');
+  const commentStart = html.lastIndexOf('<!--', navAt);
+  const comment = html.slice(commentStart, html.indexOf('-->', commentStart));
+  assert.ok(!/tháng liền trước|hai tab tháng/.test(comment),
+    `Ghi chú cũ vẫn tả bộ bước nhảy sang tháng trước: ${comment}`);
+  assert.ok(/Tuần 1/.test(comment), 'Ghi chú phải nói Tuần 1 là mép trái cứng');
 });
 
 // ===========================================================================

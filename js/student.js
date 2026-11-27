@@ -3105,8 +3105,29 @@ function paintSlotAvailability() {
     if (!lookupMssv) return;
     // Trang sinh viên chỉ xem tháng đang áp dụng (bộ chọn tháng đã bỏ).
     const sched = currentPublishedSchedule();
+    if (!sched) {
+      // Tháng đang áp dụng vừa đổi sang tháng CHƯA công bố lịch (hoặc lịch bị
+      // chốt chặn D4 loại): không có gì để tô, và câu "không tìm thấy ca ...
+      // Kiểm tra lại MSSV" sẽ đổ lỗi sai cho người tra cứu. Dọn MSSV đang treo
+      // rồi nói đúng như khi bấm "Tra cứu" lúc chưa công bố.
+      lookupMssv = '';
+      lookupMssvRaw = '';
+      currentLookupShifts = [];
+      renderCommonSchedule();
+      renderLookupNotPublished();
+      return;
+    }
     currentLookupShifts = extractStudentShiftsFromSchedule(lookupMssv, sched);
     renderCommonSchedule();
+  }
+
+  /** Dòng kết quả tra cứu khi tháng đang áp dụng chưa có lịch công bố. */
+  function renderLookupNotPublished() {
+    renderLookupStatus(
+      `${svIcon('warn')}<span><strong>Chưa có lịch trực công bố:</strong> Ban điều hành đang`
+      + ' hoàn thiện phân công ca trực. Vui lòng quay lại sau!</span>',
+      'warn'
+    );
   }
 
   /**
@@ -3298,11 +3319,7 @@ function paintSlotAvailability() {
       lookupMssv = '';
       lookupMssvRaw = '';
       currentLookupShifts = [];
-      renderLookupStatus(
-        `${svIcon('warn')}<span><strong>Chưa có lịch trực công bố:</strong> Ban điều hành đang`
-        + ' hoàn thiện phân công ca trực. Vui lòng quay lại sau!</span>',
-        'warn'
-      );
+      renderLookupNotPublished();
       return;
     }
 
