@@ -745,29 +745,23 @@ runTest('Tuần: hôm nay ngoài tháng đang áp dụng thì nhãn KHÔNG nói 
   }
 });
 
-runTest('Tuần: tháng trước KHÔNG có lịch lưu trữ -> vẫn bước về được tháng hiện tại', () => {
+runTest('Tuần: Tuần 1 tháng hiện tại là biên trái — không lùi sang tháng trước', () => {
   const helper = global.window.studentTestHelper;
   const btnPrev = elementsMap['btn-student-week-prev'];
   const btnNext = elementsMap['btn-student-week-next'];
-  const label = elementsMap['student-week-label'];
 
-  // Máy này chưa từng lưu lịch tháng 09/2026.
-  elementsMap['btn-month-prev'].dispatchEvent({ type: 'click' });
-  assert.strictEqual(helper.getTimetableView().month, 'prev');
-  assert.strictEqual(btnNext.disabled, false,
-    'Phải còn đường ra: "Tuần sau" đưa về Tuần 1 tháng hiện tại');
-  assert.strictEqual(btnPrev.disabled, true,
-    'Không có dữ liệu nào trước đó thì "Tuần trước" tắt');
-  assert.ok(!label.textContent.includes('tuần đầu có lịch'),
-    'Tháng không có lịch thì không được nói "tuần đầu có lịch": ' + label.textContent);
-  assert.ok(label.textContent.includes('chưa có lịch lưu trữ'),
-    'Phải nói thẳng là chưa có lịch lưu trữ: ' + label.textContent);
+  // Bộ chọn "Tháng trước" đã bỏ: không còn nút nào trong DOM.
+  assert.strictEqual(elementsMap['btn-month-prev'] || null, null,
+    'Không còn nút "Tháng trước"');
 
-  helper.stepTimetableWeek(1);
+  helper.goToTodayWeek();
+  for (let i = 0; i < 8; i++) helper.stepTimetableWeek(-1);
   assert.deepStrictEqual(
     { month: helper.getTimetableView().month, week: helper.getTimetableView().week },
     { month: 'current', week: 1 },
-    '"Tuần sau" từ tháng trống phải quay về Tuần 1 tháng hiện tại');
+    'Lùi hết cỡ phải dừng ở Tuần 1 của tháng đang áp dụng, không sang tháng trước');
+  assert.strictEqual(btnPrev.disabled, true, 'Ở Tuần 1 thì "Tuần trước" phải tắt');
+  assert.strictEqual(btnNext.disabled, false, '"Tuần sau" vẫn bấm được');
 });
 
 runTest('Tra cứu: dữ liệu đổi ở NỀN thì tô lại theo state, không đọc ô nhập', () => {

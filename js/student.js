@@ -779,10 +779,6 @@ function paintSlotAvailability() {
       btnClearCurrentWeek: document.getElementById('btn-clear-current-week'),
       btnClearAllShifts: document.getElementById('btn-clear-all-shifts'),
 
-      // Month Selector Tabs (Task 4)
-      studentMonthSelector: document.getElementById('student-month-selector'),
-      btnMonthCurrent: document.getElementById('btn-month-current'),
-      btnMonthPrev: document.getElementById('btn-month-prev'),
       regTitleMonth: document.getElementById('reg-month-title'),
       regMatrixMonthLabel: document.getElementById('reg-matrix-month-label'),
 
@@ -946,9 +942,7 @@ function paintSlotAvailability() {
    */
   function syncMonthLabelsUI() {
     const curM = getActiveMonth();
-    const prevM = getPrevActiveMonth();
     const curLabel = formatMonthLabel(curM.month, curM.year);
-    const prevLabel = formatMonthLabel(prevM.month, prevM.year);
     const weeks = getCurrentMonthWeeksConfig();
 
     // Tiêu đề card đăng ký ca rảnh
@@ -957,17 +951,6 @@ function paintSlotAvailability() {
     }
     if (elements.regMatrixMonthLabel) {
       elements.regMatrixMonthLabel.textContent = `Ca trực ${curLabel}`;
-    }
-
-    // Tab chuyển tháng xem lịch chung. Dùng innerHTML thay cho textContent để
-    // gắn icon sprite (2.8) thay hai emoji 📅 / ⏮️; nhãn tháng luôn đi qua
-    // escapeHtml, và icon mang aria-hidden nên chữ vẫn là nguồn thông tin duy
-    // nhất cho trình đọc màn hình.
-    if (elements.btnMonthCurrent) {
-      elements.btnMonthCurrent.innerHTML = `${svIcon('calendar')}<span>${escapeHtml(curLabel)} (Hiện tại)</span>`;
-    }
-    if (elements.btnMonthPrev) {
-      elements.btnMonthPrev.innerHTML = `${svIcon('chev-left')}<span>${escapeHtml(prevLabel)} (Tháng trước)</span>`;
     }
 
     // Ngày trên từng tab tuần + ngày trên từng cột ma trận
@@ -1250,28 +1233,6 @@ function paintSlotAvailability() {
     elements.btnClearAllShifts?.addEventListener('click', (e) => {
       e.preventDefault();
       clearAllMonthlyShifts();
-    });
-
-    // Chuyển Đổi Tháng Xem Lịch: Tháng 10/2026 (Hiện tại) vs Tháng 09/2026 (Tháng trước) (Task 4)
-    //
-    // Đổi tháng thì phải chọn lại tuần cho hợp nghĩa, nếu không người xem nhảy
-    // sang tháng khác mà vẫn đứng ở "Tuần 4" của tháng cũ:
-    //   • Tháng hiện tại -> tuần chứa hôm nay (hôm nay ngoài tháng thì Tuần 1);
-    //   • Tháng trước    -> Tuần 1 của tháng đó (đọc lịch lưu trữ từ đầu tháng).
-    elements.btnMonthCurrent?.addEventListener('click', () => {
-      selectedMonth = 'current';
-      const resolved = resolveTodayWeek(getCurrentMonthWeeksConfig(), new Date());
-      const wanted = (resolved.position === 'before' || resolved.position === 'after') ? 1 : resolved.week;
-      viewWeek = clampViewWeek(wanted, 'current');
-      updateMonthSwitcherUI();
-      renderCommonSchedule();
-    });
-
-    elements.btnMonthPrev?.addEventListener('click', () => {
-      selectedMonth = 'prev';
-      viewWeek = 1;
-      updateMonthSwitcherUI();
-      renderCommonSchedule();
     });
 
     // Gửi Form Đăng Ký (Hỗ trợ cả 2 nút Submit trên màn hình)
@@ -1885,10 +1846,9 @@ function paintSlotAvailability() {
   /**
    * Cập nhật giao diện nút chọn tháng (Task 4)
    */
-  function updateMonthSwitcherUI() {
-    if (elements.btnMonthCurrent) elements.btnMonthCurrent.classList.toggle('active', selectedMonth === 'current');
-    if (elements.btnMonthPrev) elements.btnMonthPrev.classList.toggle('active', selectedMonth === 'prev');
-  }
+  // Bộ chọn tháng đã bỏ (chỉ xem tháng đang áp dụng). Giữ hàm rỗng vì nhiều
+  // luồng vẽ lại vẫn gọi nó; không còn nút nào để đánh dấu.
+  function updateMonthSwitcherUI() {}
 
   function handleShiftCheckboxToggle(cb) {
     // Ca của ngày nghỉ lễ không bao giờ được ghi vào ca rảnh, kể cả khi ô bị
@@ -2493,24 +2453,10 @@ function paintSlotAvailability() {
     // Danh sách tuần theo ĐÚNG lịch đã lưu của từng tháng (D3): tháng 5 tuần
     // cho 5 mốc, tháng lưu trữ 4 tuần chỉ cho 4 mốc — bước tuần không bao giờ
     // đi tới một tuần mà bản lưu không có.
+    //
+    // Trang sinh viên chỉ xem THÁNG ĐANG ÁP DỤNG (bộ chọn "Tháng trước" đã bỏ):
+    // chuỗi chỉ gồm các tuần của tháng hiện tại, Tuần 1 là biên trái.
     const curCfg = weeksConfigOfMonthView('current');
-    const hasPrevData = !!getPrevMonthSchedule();
-
-    if (hasPrevData) {
-      return buildTimetableWeekSequence(weeksConfigOfMonthView('prev'), curCfg, true);
-    }
-
-    // Máy KHÔNG có lịch lưu trữ tháng trước nhưng người xem vẫn bấm được tab
-    // "Tháng trước" (tab đó luôn mở, nó chính là chỗ báo "chưa có lịch lưu
-    // trữ"). Nếu chuỗi bỏ hẳn tháng trước thì mốc đang xem không nằm trong
-    // chuỗi, stepWeekSequence trả null cả hai chiều → CẢ HAI nút bước tuần bị
-    // tắt và người xem mắc kẹt ở một tháng trống. Cho đúng MỘT mốc (tuần đang
-    // xem) vào chuỗi: "Tuần trước" vẫn tắt (không có dữ liệu nào trước đó),
-    // còn "Tuần sau" quay về Tuần 1 tháng hiện tại — đúng điều spec yêu cầu.
-    if (selectedMonth === 'prev') {
-      return buildTimetableWeekSequence([{ weekNumber: viewWeek }], curCfg, true);
-    }
-
     return buildTimetableWeekSequence([], curCfg, false);
   }
 

@@ -2334,7 +2334,9 @@
         };
       }
 
-      const applyRes = applyPublicPayload(data, { fullSnapshot: true });
+      // `{}` không phải ảnh chụp thật của nhánh (Firebase trả null khi rỗng):
+      // không coi là "đủ" để xoá bảng sự kiện đang lưu trên máy.
+      const applyRes = applyPublicPayload(data, { fullSnapshot: Object.keys(data).length > 0 });
       if (!applyRes.success) throw new Error(applyRes.error);
       return {
         success: true,

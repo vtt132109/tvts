@@ -172,8 +172,10 @@ runTest('1.5: index.html không hardcode tháng trong nhãn hiển thị', () =>
   );
   assert.ok(indexHtml.includes('id="reg-month-title"'), 'Thiếu hook #reg-month-title để JS cập nhật động');
   assert.ok(indexHtml.includes('id="reg-matrix-month-label"'), 'Thiếu hook #reg-matrix-month-label');
-  assert.ok(indexHtml.includes('id="btn-month-current"'), 'Thiếu nút chuyển tháng');
-  assert.ok(indexHtml.includes('id="btn-month-prev"'), 'Thiếu nút chuyển tháng trước');
+  // Bộ chọn "Tháng hiện tại / Tháng trước" đã bỏ theo yêu cầu: trang sinh viên
+  // chỉ xem tháng đang áp dụng.
+  assert.ok(!indexHtml.includes('id="btn-month-prev"'), 'Nút "Tháng trước" phải đã bỏ');
+  assert.ok(!indexHtml.includes('id="student-month-selector"'), 'Bộ chọn tháng phải đã bỏ');
 });
 
 runTest('1.6: student.js lắng nghe ACTIVE_MONTH để vẽ lại nhãn', () => {

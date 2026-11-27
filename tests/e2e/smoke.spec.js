@@ -331,22 +331,20 @@ test('student: tra cứu MSSV tô đỏ ca của mình, giữ nguyên khi đổi
   expect(await page.inputValue('#input-lookup-mssv')).toBe('');
 });
 
-// Máy chưa từng lưu lịch tháng trước: tab "Tháng trước" vẫn bấm được, nên
-// stepper KHÔNG được khoá cả hai chiều ở đó (trước đây người xem mắc kẹt) và
-// nhãn không được khoe "tuần đầu/cuối có lịch" cho một tháng trống trơn.
-test('student: tab Tháng trước không có lịch lưu trữ vẫn bước về được tháng hiện tại', async ({ page }) => {
+// Bộ chọn "Tháng hiện tại / Tháng trước" đã bỏ: sinh viên chỉ xem tháng đang
+// áp dụng, và lùi tuần dừng ở Tuần 1 thay vì sang tháng trước.
+test('student: không còn chọn tháng trước, lùi tuần dừng ở Tuần 1', async ({ page }) => {
   await seed(page, { local: regConfigLocal(true), session: {}, testFlag: false });
   await page.goto('/index.html');
 
-  await page.click('#btn-month-prev');
-  await expect(page.locator('#student-week-label')).toContainText('chưa có lịch lưu trữ');
-  await expect(page.locator('#student-week-label')).not.toContainText('tuần đầu có lịch');
-  await expect(page.locator('#btn-student-week-prev')).toBeDisabled();
-  await expect(page.locator('#btn-student-week-next')).toBeEnabled();
+  await expect(page.locator('#student-month-selector')).toHaveCount(0);
+  await expect(page.locator('#btn-month-prev')).toHaveCount(0);
 
-  await page.click('#btn-student-week-next');
+  const prev = page.locator('#btn-student-week-prev');
+  for (let i = 0; i < 8 && await prev.isEnabled(); i++) await prev.click();
+  await expect(prev).toBeDisabled();
   await expect(page.locator('#student-week-label')).toContainText('Tuần 1');
-  await expect(page.locator('#btn-month-current')).toHaveClass(/active/);
+  await expect(page.locator('#btn-student-week-next')).toBeEnabled();
   await expect(page.locator('#student-timetable-grid .grid-cell')).not.toHaveCount(0);
 });
 

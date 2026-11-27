@@ -16,7 +16,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   
   <!-- CSS Stylesheet -->
-  <link rel="stylesheet" href="css/style.css?v=20261127_5tuan">
+  <link rel="stylesheet" href="css/style.css?v=20261128_sukien">
   <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🏛️</text></svg>">
 
   <!-- Bước S1: CSS của bộ chuyển Sáng/Tối đã chuyển sang css/style.css
@@ -693,13 +693,11 @@
       </div>
       <div class="card-body sv-tt-body">
 
-        <!-- Bộ Chuyển Đổi Tháng: tháng đang áp dụng vs tháng liền trước (nhãn cập nhật động bởi JS) -->
-        <div class="month-selector-tabs sv-tt-month" id="student-month-selector">
-          <button type="button" class="month-sel-btn active" data-month="current" id="btn-month-current"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-calendar"/></svg><span>Tháng hiện tại</span></button>
-          <button type="button" class="month-sel-btn" data-month="prev" id="btn-month-prev"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-chev-left"/></svg><span>Tháng trước</span></button>
-        </div>
+        <!-- Trang sinh viên chỉ xem lịch THÁNG ĐANG ÁP DỤNG: bộ chọn
+             "Tháng hiện tại / Tháng trước" đã bỏ theo yêu cầu, và bộ bước tuần
+             cũng không lùi sang tháng trước nữa. -->
 
-        <!-- Hàng TRA CỨU MSSV (nằm ngang, ngay dưới bộ chọn tháng).
+        <!-- Hàng TRA CỨU MSSV (nằm ngang, đầu thân thẻ lịch trực).
              Nhập MSSV rồi bấm Tra Cứu (hoặc Enter) -> mọi ca của MSSV đó
              trong bảng và trong agenda điện thoại được tô đỏ kèm chữ
              "Ca của bạn"; nút "Bỏ tô" chỉ hiện khi đang có tô đỏ. -->
@@ -849,16 +847,16 @@
   <div class="toast-container" id="toast-container" aria-live="polite" role="status" aria-atomic="true"></div>
 
   <!-- Scripts -->
-  <script src="js/a11y_modal.js?v=20261127_5tuan"></script>
+  <script src="js/a11y_modal.js?v=20261128_sukien"></script>
   <!-- Firebase Auth: sinh viên dùng phiên ẨN DANH (không hiện giao diện đăng nhập) -->
   <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-auth-compat.js"></script>
-  <script src="js/cloud_sync.js?v=20261127_5tuan"></script>
-  <script src="js/month_calendar.js?v=20261127_5tuan"></script>
-  <script src="js/scheduler.js?v=20261127_5tuan"></script>
-  <script src="js/roster.js?v=20261127_5tuan"></script>
-  <script src="js/common.js?v=20261127_5tuan"></script>
-  <script src="js/event_board.js?v=20261127_5tuan"></script>
-  <script src="js/student.js?v=20261127_5tuan"></script>
+  <script src="js/cloud_sync.js?v=20261128_sukien"></script>
+  <script src="js/month_calendar.js?v=20261128_sukien"></script>
+  <script src="js/scheduler.js?v=20261128_sukien"></script>
+  <script src="js/roster.js?v=20261128_sukien"></script>
+  <script src="js/common.js?v=20261128_sukien"></script>
+  <script src="js/event_board.js?v=20261128_sukien"></script>
+  <script src="js/student.js?v=20261128_sukien"></script>
 </body>
 </html>

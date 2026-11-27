@@ -503,6 +503,7 @@ async function runCloudTests() {
     ['HTTP 401', async () => ({ ok: false, status: 401, statusText: 'Unauthorized', text: async () => 'Permission denied' })],
     ['200 + {error: Permission denied}', async () => jsonResponse({ error: 'Permission denied' })],
     ['Cloud rỗng (null)', async () => jsonResponse(null)],
+    ['đối tượng rỗng {}', async () => jsonResponse({})],
     ['mất mạng (fetch ném lỗi)', async () => { throw new Error('Failed to fetch'); }]
   ];
   for (let i = 0; i < failures.length; i++) {
@@ -517,7 +518,7 @@ async function runCloudTests() {
     });
   }
 
-  await runTest('3.8: applyPublicPayload từng phần (không phải bản chụp đầy đủ) → không xoá bảng', async () => {
+  await runTest('3.9: applyPublicPayload từng phần (không phải bản chụp đầy đủ) → không xoá bảng', async () => {
     const env = createCloudEnv({ role: 'student' });
     seedStudentBoard(env);
     const res = env.csm.applyPublicPayload({ availabilityMonth: '2026-12' });
@@ -525,7 +526,7 @@ async function runCloudTests() {
     ok(JSON.stringify(boardOf(env)) === JSON.stringify(OLD_BOARD), 'bảng phải giữ nguyên');
   });
 
-  await runTest('3.9: Bảng đã rỗng sẵn → không ghi lại khoá (không phát sự kiện thừa)', async () => {
+  await runTest('3.10: Bảng đã rỗng sẵn → không ghi lại khoá (không phát sự kiện thừa)', async () => {
     const env = createCloudEnv({ role: 'student' });
     env.csm.saveConfig({ enabled: true, databaseUrl: 'https://gia-lap.firebaseio.test' });
     env.setFetch(async () => jsonResponse({ updatedAt: Date.now() }));
@@ -534,7 +535,7 @@ async function runCloudTests() {
     ok(!(res.keys || []).includes(BOARD_KEY), 'không có bảng cũ thì không cần ghi khoá bảng');
   });
 
-  await runTest('3.10: Bảng công khai cán bộ đẩy lên = null khi sự kiện cuối bị xoá', async () => {
+  await runTest('3.11: Bảng công khai cán bộ đẩy lên = null khi sự kiện cuối bị xoá', async () => {
     const env = createCloudEnv({ role: 'admin' });
     env.ls.setItem(EVENTS_KEY, JSON.stringify([]));
     ok(env.csm.buildPublicPayload().eventBoard === null,

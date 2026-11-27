@@ -142,6 +142,13 @@ async function mockFirebase(page, state) {
 
     if (path.indexOf('/tvts_requests/mssv_owner/') === 0) return ok('uid-e2e');
 
+    // Nhánh công khai như Firebase thật: có `eventBoard` đúng bằng bảng đã
+    // seed. Trang sinh viên coi GET này là ảnh chụp đầy đủ, nên nếu thiếu
+    // `eventBoard` nó sẽ (đúng) xoá bảng cũ trên máy.
+    if (path === '/tvts_public.json' && method === 'GET') {
+      return ok(state.publicBoard ? { eventBoard: state.publicBoard, updatedAt: 1 } : null);
+    }
+
     if (path === '/tvts_requests.json' && method === 'PATCH') {
       if (state.denyFirstPatch) {
         state.denyFirstPatch = false;
@@ -182,6 +189,7 @@ async function mockFirebase(page, state) {
 
 async function openStudentBoard(page, state, board) {
   await blockExternalRequests(page);
+  state.publicBoard = board;
   await mockFirebase(page, state);
   await seed(page, { local: studentLocalWithBoard(board, state.seats) });
   await page.goto('/index.html');
