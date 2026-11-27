@@ -15816,6 +15816,164 @@ input.admin-checkbox:focus-visible::before,
 }
 
 
+
+/* ==========================================================================
+   FIVEWEEK-ADMIN  —  THÁNG 5 TUẦN & NGÀY NGHỈ LỄ (bảng điều hành)
+   --------------------------------------------------------------------------
+   Từ 12/2026, một tuần T2–T6 thuộc tháng chứa ngày THỨ NĂM của nó, nên một
+   tháng có 4 HOẶC 5 tuần (12/2026 = 30/11 → 01/01/2027). Khối này lo phần
+   trình bày của con số đó trên trang quản trị:
+
+     1. Nút "Tuần 5" nằm sẵn trong admin.html nhưng mang `hidden`; js/admin.js
+        chỉ bỏ `hidden` ở tháng 5 tuần. `.filter-group > .filter-btn` đặt
+        `display: inline-flex` nên ĐÈ quy tắc `[hidden]` của trình duyệt —
+        phải tắt lại bằng một quy tắc của chính tác giả, nếu không nút Tuần 5
+        hiện ở mọi tháng.
+     2. Nhóm pill bo góc theo `:first-child/:last-child`. `:last-child` là quan
+        hệ CÂY, không quan tâm `display: none`, nên khi nút Tuần 5 bị ẩn thì
+        mép phải của nhóm mất góc tròn. `:has()` trả góc đó về cho nút Tuần 4.
+     3. Thẻ ca của NGÀY LỄ (01/01 — Tết Dương lịch) đóng hẳn: không nút gán,
+        không ai được xếp, không tính công. Đánh dấu bằng container "lạnh"
+        (surface-c-high) + chữ on-surface-variant, KHÔNG dùng màu cảnh báo:
+        nghỉ lễ là chuyện bình thường, không phải lỗi cần xử lý.
+     4. Bảng ca rảnh trong hộp thoại hồ sơ CTV: 5 thẻ tuần phải xếp được ở
+        390px mà `.modal-body` không cuộn ngang (H18).
+
+   Mọi màu đi qua token --m3-*; không `!important`, không hex trần (ratchet
+   tests/fixtures/ui_budget.json). Khối đặt TRƯỚC các khối @media print cuối
+   file nên không ảnh hưởng tới bản in.
+   ========================================================================== */
+
+/* 1. Nút tuần không dùng tới (Tuần 5 ở tháng 4 tuần) biến mất hẳn.
+      Quy tắc `.filter-group > .filter-btn { display: inline-flex }` ĐÈ quy tắc
+      `[hidden]` của trình duyệt, nên phải tắt lại ở đây. Cùng lý do cho mục
+      "việc cần xử lý" chỉ hiện khi có việc. */
+.filter-group > .filter-btn[hidden],
+.needs-action-item[hidden] {
+  display: none;
+}
+
+/* 2. Trả góc tròn mép phải cho nút cuối CÒN HIỆN của bộ chọn tuần. */
+#admin-week-selector:has(> #btn-admin-week-5[hidden]) > #btn-admin-week-4 {
+  border-radius: var(--m3-shape-sm) var(--m3-shape-full) var(--m3-shape-full) var(--m3-shape-sm);
+}
+
+#admin-week-selector:has(> #btn-admin-week-5[hidden]) > #btn-admin-week-4.active {
+  border-radius: var(--m3-shape-full);
+}
+
+/* Khoảng ngày trên nút tuần: trước đây là style inline trong js/admin.js. */
+.admin-week-tab-range {
+  margin-left: 3px;
+  font-size: var(--m3-label-m);
+  font-weight: 600;
+  opacity: 0.85;
+}
+
+/* 3a. Nhãn "Nghỉ lễ" trên ô tiêu đề ngày của lưới tuần / lưới cả tháng. */
+.day-holiday-tag {
+  display: inline-block;
+  margin-top: 2px;
+  padding: 1px 6px;
+  border-radius: var(--m3-shape-full);
+  background: var(--m3-surface-c-highest);
+  color: var(--m3-on-surface-variant);
+  font-size: var(--m3-label-s);
+  font-weight: 700;
+}
+
+.grid-cell.grid-header.is-holiday .day-name {
+  color: var(--m3-on-surface-variant);
+}
+
+/* 3b. Thẻ ca đóng vì nghỉ lễ. */
+.shift-duty-slot.is-holiday {
+  background: var(--m3-surface-c-high);
+  border-color: var(--m3-outline-variant);
+}
+
+.shift-status-pill.is-holiday {
+  background: var(--m3-surface-c-highest);
+  color: var(--m3-on-surface-variant);
+}
+
+.duty-holiday-card {
+  background: var(--m3-surface-c-highest);
+  border: 1px dashed var(--m3-outline-variant);
+  color: var(--m3-on-surface-variant);
+  justify-content: center;
+  text-align: center;
+}
+
+.duty-holiday-card .member-name {
+  color: var(--m3-on-surface-variant);
+  font-weight: 700;
+}
+
+.duty-holiday-card .member-mssv {
+  color: var(--m3-on-surface-variant);
+  font-weight: 500;
+}
+
+/* 3c. Ô tick ca rảnh của ngày lễ: vô hiệu và nói rõ vì sao. */
+.week-slot-cell--holiday {
+  background: var(--m3-surface-c-high);
+}
+
+.week-slot-cell--holiday .admin-slot-cb {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+
+.week-slot-holiday {
+  display: block;
+  color: var(--m3-on-surface-variant);
+  font-size: var(--m3-label-s);
+  font-weight: 700;
+  line-height: 1.1;
+}
+
+/* 4. Năm thẻ tuần: hai cột cố định để thẻ thứ 5 nằm một mình nửa bề rộng là
+      xấu và khó bấm. `auto-fit` cho 2 cột ở ≥ 560px, 1 cột ở màn hẹp, và thẻ
+      lẻ cuối cùng trùm cả hàng để nó rộng bằng các thẻ khác. */
+#weekly-availability-editor {
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+}
+
+#weekly-availability-editor > .week-slot-card:last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+}
+
+/* Tên tuần đã mang thêm khoảng ngày "(30/11 - 04/12)" nên phải xuống dòng
+   được, không đẩy chip "N ca" ra khỏi thẻ. */
+.week-slot-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.week-slot-count {
+  flex: 0 0 auto;
+}
+
+/* 5. Bảng Thống Kê Số Ca có thêm MỘT cột khi tháng 5 tuần (6 cột lõi + N tuần
+      + chênh lệch). Cột tuần chỉ chứa số một chữ số nên không cần nới
+      min-width của bảng; chỉ giữ con số trên MỘT dòng ở thân và hàng tổng.
+      CỐ Ý không đụng tới <th>: ô tiêu đề cần xuống dòng được để nút sắp xếp
+      vẫn cao ≥ 44px ở 390px (smoke.spec.js đo đúng chỗ này). */
+.fairness-stats-table tbody .stats-num,
+.fairness-stats-table tfoot .stats-num {
+  white-space: nowrap;
+}
+
+/* 6. Lưới "Toàn Cảnh 1 Tháng" cuộn ngang theo số tuần thật; với 5 tuần thanh
+      cuộn dài hơn nên gợi ý cuộn phải luôn thấy được ở màn hẹp. */
+@media (max-width: 767.98px) {
+  .master-nav-chips {
+    flex-wrap: wrap;
+  }
+}
+
+
 /* ==========================================================================
    08  PRINT — ĐẶT LẠI VAI TRÒ M3 VỀ BẢNG SÁNG (bước 2.3, mượn B1)
    --------------------------------------------------------------------------
