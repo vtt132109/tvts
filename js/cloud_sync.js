@@ -1740,6 +1740,14 @@
     'warnings'
   ]);
 
+  /**
+   * Dấu nội bộ của trang cán bộ, không phải dữ liệu cá nhân nhưng cũng không
+   * có việc gì ở nhánh công khai. `availabilityCalendar` (js/admin.js: ca rảnh
+   * đã được dời theo lịch 5 tuần) nằm trên bản ghi CTV, nên đi theo mọi object
+   * CTV mà kết quả xếp ca nhúng vào lịch (unassignedMembers, monthSnapshot…).
+   */
+  const PUBLIC_INTERNAL_KEYS = new Set(['availabilitycalendar']);
+
   function isPublicRoleKey(key) {
     const k = String(key || '').toLowerCase();
     if (!k) return false;
@@ -1830,6 +1838,7 @@
       if (isSensitivePublicKey(key)) return;
       if (isPublicRoleKey(key)) return;
       if (PUBLIC_NESTED_EVENT_KEYS.has(String(key).toLowerCase())) return;
+      if (PUBLIC_INTERNAL_KEYS.has(String(key).toLowerCase())) return;
       if (slot && key === 'members') return;
       if (key === 'monthSnapshot') {
         clean[key] = publicMonthSnapshot(value[key]);

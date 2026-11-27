@@ -956,10 +956,13 @@
      *
      * Việc cần làm cho một tháng đã có dữ liệu lưu trước khi đổi quy tắc:
      *   1. Dựng lại BỘ KHUNG lịch tháng theo lịch mới (lịch tự động phải xếp
-     *      lại — tháng chuyển kỳ chưa có đăng ký nào nên không mất gì).
+     *      lại; ca rảnh đã đăng ký theo lịch cũ được js/admin.js dời theo
+     *      ngày bằng remapWeeklyAvailability).
      *   2. GIỮ các ô "gán tay" theo NGÀY THẬT: (tuần cũ, mã ca) -> ngày thật
      *      trong lịch CŨ ĐÃ LƯU -> tuần MỚI chứa ngày đó. Ngày không còn nằm
      *      trong tháng, hoặc rơi vào ngày nghỉ lễ, bị bỏ và được báo cáo.
+     *      Nguồn gồm sổ tay của máy này VÀ cờ `manuallyEdited` trong chính lịch
+     *      đã lưu (harvestFlaggedSlots) — sổ tay không đi theo Cloud/sao lưu.
      *
      * Gọi lại lần hai KHÔNG đổi gì (idempotent): khi lịch đã lưu khớp lịch
      * hiện hành thì needed = false.
@@ -1019,9 +1022,31 @@
       });
       plan.manualSlots = align.slots;
       plan.manualChanged = align.changed;
-      plan.kept = align.kept;
       plan.moved = align.moved;
       plan.dropped = align.dropped;
+
+      // Ô gán tay CHỈ còn ở cờ `manuallyEdited` trong lịch đã lưu (máy thứ hai,
+      // trình duyệt vừa xoá dữ liệu, bản khôi phục): sổ tay không đi theo Cloud
+      // hay sao lưu, nên nếu chỉ dời sổ tay thì các ô này mất trắng khi khung
+      // được dựng lại. Thu chúng vào sổ tay theo NGÀY THẬT trước.
+      const harvest = this.harvestFlaggedSlots(schedule, plan.manualSlots, { month, year, weeks });
+      if (harvest.added > 0) {
+        plan.manualSlots = harvest.slots;
+        plan.manualChanged = true;
+        plan.moved = plan.moved.concat(harvest.moved);
+      }
+      // Trên máy bình thường, cùng một ô gán tay nằm Ở CẢ sổ tay lẫn cờ
+      // manuallyEdited: ô rơi vào ngày lễ bị bỏ hai lần (align + harvest) và
+      // thông báo đếm "2 ca đã bị bỏ" cho một ca. Chỉ giữ lần bỏ của sổ tay.
+      const dropKey = d => (d.fullDate
+        ? `${d.fullDate}|${String(d.shiftId).split('_')[1] || ''}`
+        : `w${d.week}|${d.shiftId}`);
+      const alreadyDropped = new Set(plan.dropped.map(dropKey));
+      plan.dropped = plan.dropped.concat(harvest.dropped.filter(d => !alreadyDropped.has(dropKey(d))));
+      // Số ca giữ lại = số bản ghi THẬT đang nằm trong sổ tay sau khi dời. Không
+      // lấy align.kept: sổ tay đã mang dấu lịch đích thì align trả kept = 0 dù
+      // mọi ô vẫn còn nguyên, và thông báo "0 ca đã được giữ" là sai.
+      plan.kept = this.countManualRecords(plan.manualSlots);
 
       // Bộ khung lịch mới: giữ tháng/năm + cấu hình, bỏ toàn bộ phân công tự
       // động (tháng phải được xếp lại), tuần rỗng để giao diện bồi đầy ô ca.
@@ -1053,6 +1078,173 @@
       plan.message = message;
 
       return plan;
+    },
+
+    /** Số bản ghi gán tay (mọi khoá tuần) trong một sổ tay tháng. */
+    countManualRecords(bucket) {
+      const src = (bucket && typeof bucket === 'object') ? bucket : {};
+      return Object.keys(src)
+        .filter(k => /^[0-9]+$/.test(String(k)))
+        .reduce((sum, k) => {
+          const slots = src[k];
+          return sum + ((slots && typeof slots === 'object') ? Object.keys(slots).length : 0);
+        }, 0);
+    },
+
+    /** { 'YYYY-MM-DD': { week, dayKey } } của một danh sách tuần. */
+    dateToWeekIndex(weeks) {
+      const index = {};
+      (Array.isArray(weeks) ? weeks : []).forEach(week => {
+        Object.keys((week && week.days) || {}).forEach(key => {
+          const day = week.days[key];
+          if (day && day.fullDate) {
+            index[day.fullDate] = { week: week.weekNumber, dayKey: day.dayKey || key };
+          }
+        });
+      });
+      return index;
+    },
+
+    /**
+     * Thu các ô `manuallyEdited` của một lịch ĐÃ LƯU (theo lịch của chính nó)
+     * vào sổ tay ĐÃ KHOÁ theo lịch đích, theo NGÀY THẬT. HÀM THUẦN.
+     *
+     * Ngày của ô đọc từ lịch đã lưu (D3), lùi về quy tắc cũ khi bản lưu không
+     * mang được ngày — KHÔNG lùi về lịch hiện hành, vì khoá tuần của lịch đã
+     * lưu nói theo lịch cũ. Bản ghi đã có trong sổ tay (máy này) luôn thắng.
+     *
+     * @param {object} schedule - lịch đã lưu (cũ)
+     * @param {object} bucket - sổ tay tháng, đã khoá theo `options.weeks`
+     * @param {object} options - month, year, weeks (lịch đích)
+     * @returns {{slots: object, added: number, moved: Array, dropped: Array}}
+     */
+    harvestFlaggedSlots(schedule, bucket, options) {
+      const opts = options || {};
+      const { month, year } = this.parseMonthYear(opts.month, opts.year);
+      const target = (Array.isArray(opts.weeks) && opts.weeks.length > 0)
+        ? opts.weeks
+        : this.getMonthWeeks(month, year);
+      const src = (bucket && typeof bucket === 'object') ? bucket : {};
+      const out = { slots: src, added: 0, moved: [], dropped: [] };
+      const weeksIn = (schedule && Array.isArray(schedule.weeks)) ? schedule.weeks : [];
+      if (weeksIn.length === 0) return out;
+
+      const storedWeeks = this.getStoredWeeks(schedule);
+      const legacyWeeks = this.getLegacyMonthWeeks(month, year);
+      const dateToWeek = this.dateToWeekIndex(target);
+      const next = Object.assign({}, src);
+      const idOf = member => (member && member.id ? member.id : null);
+
+      weeksIn.forEach((week, idx) => {
+        const table = week && week.scheduleTable;
+        if (!table || typeof table !== 'object') return;
+        const oldWeekNo = idx + 1;
+        Object.keys(table).forEach(shiftId => {
+          const slot = table[shiftId];
+          if (!slot || slot.manuallyEdited !== true) return;
+          const dayKey = String(shiftId).split('_')[0].toUpperCase();
+          const period = String(shiftId).split('_')[1] || '';
+          const fullDate = this.dateInWeekList(storedWeeks, oldWeekNo, dayKey)
+            || this.dateInWeekList(legacyWeeks, oldWeekNo, dayKey);
+          const drop = cause => out.dropped.push({
+            week: oldWeekNo, shiftId, fullDate: fullDate || '', cause, fromSchedule: true
+          });
+          if (!fullDate) { drop('no-date'); return; }
+          if (this.isHoliday(fullDate)) { drop('holiday'); return; }
+          const hit = dateToWeek[fullDate];
+          if (!hit) { drop('outside-month'); return; }
+          const newShiftId = period ? `${hit.dayKey}_${period}` : hit.dayKey;
+          if (next[hit.week] && next[hit.week][newShiftId]) return;
+          next[hit.week] = Object.assign({}, next[hit.week]);
+          next[hit.week][newShiftId] = {
+            oldId: idOf(slot.oldMember),
+            newId: idOf(slot.newMember),
+            thirdId: idOf(slot.thirdMember),
+            fullDate,
+            fromSchedule: true
+          };
+          out.added++;
+          if (hit.week !== oldWeekNo || newShiftId !== shiftId) {
+            out.moved.push({
+              fromWeek: oldWeekNo, toWeek: hit.week,
+              fromShiftId: shiftId, toShiftId: newShiftId, fullDate
+            });
+          }
+        });
+      });
+
+      if (out.added > 0) {
+        const stamp = this.calendarStampOf(target);
+        if (stamp) next[this.MANUAL_STAMP_KEY] = stamp;
+        out.slots = next;
+      }
+      return out;
+    },
+
+    /**
+     * Dời ca rảnh theo tuần (monthlyAvailableShifts) từ lịch NGUỒN sang lịch
+     * ĐÍCH theo NGÀY THẬT. HÀM THUẦN.
+     *
+     * Vì sao: khoá tuần của ca rảnh đổi nghĩa khi lịch của tháng đổi (12/2026:
+     * tuần 1 cũ = 07/12, tuần 1 mới = 30/11). Giữ nguyên khoá là xếp mọi CTV
+     * sớm một tuần — vào những ngày họ không hề đăng ký.
+     *
+     * @param {object} weekly - { 1: ['T2_S'], ... }
+     * @param {object} options - month, year, weeks (lịch đích, mặc định lịch
+     *   hiện hành), sourceWeeks (lịch nguồn, mặc định quy tắc cũ)
+     * @returns {{weekly: object, kept: number, moved: number,
+     *            dropped: Array<object>, uncoveredWeeks: number[]}}
+     *   `weekly` luôn đủ khoá 1..N của lịch đích (tuần không ai phủ = []).
+     */
+    remapWeeklyAvailability(weekly, options) {
+      const opts = options || {};
+      const { month, year } = this.parseMonthYear(opts.month, opts.year);
+      const target = (Array.isArray(opts.weeks) && opts.weeks.length > 0)
+        ? opts.weeks
+        : this.getMonthWeeks(month, year);
+      const source = (Array.isArray(opts.sourceWeeks) && opts.sourceWeeks.length > 0)
+        ? opts.sourceWeeks
+        : this.getLegacyMonthWeeks(month, year);
+      const dateToWeek = this.dateToWeekIndex(target);
+      const out = {
+        weekly: this.emptyWeeklyShape(target.length),
+        kept: 0, moved: 0, dropped: [], uncoveredWeeks: []
+      };
+
+      // Tuần ĐÍCH không có ngày nào nằm trong lịch nguồn: không ai có thể đã
+      // đăng ký tuần đó (12/2026: tuần 1 = 30/11–04/12).
+      const sourceDates = new Set(Object.keys(this.dateToWeekIndex(source)));
+      target.forEach(week => {
+        const days = Object.keys((week && week.days) || {}).map(k => week.days[k] && week.days[k].fullDate);
+        if (!days.some(d => d && sourceDates.has(d))) out.uncoveredWeeks.push(Number(week.weekNumber));
+      });
+
+      const src = (weekly && typeof weekly === 'object') ? weekly : {};
+      Object.keys(src)
+        .filter(k => /^[0-9]+$/.test(String(k)))
+        .sort((a, b) => Number(a) - Number(b))
+        .forEach(rawWeek => {
+          const oldWeekNo = Number(rawWeek);
+          (Array.isArray(src[rawWeek]) ? src[rawWeek] : []).forEach(raw => {
+            if (typeof raw !== 'string' || !raw.trim()) return;
+            const shiftId = raw.trim();
+            const dayKey = shiftId.split('_')[0].toUpperCase();
+            const period = shiftId.split('_')[1] || '';
+            const fullDate = this.dateInWeekList(source, oldWeekNo, dayKey);
+            const drop = cause => out.dropped.push({ week: oldWeekNo, shiftId, fullDate: fullDate || '', cause });
+            if (!fullDate) { drop('no-date'); return; }
+            if (this.isHoliday(fullDate)) { drop('holiday'); return; }
+            const hit = dateToWeek[fullDate];
+            if (!hit) { drop('outside-month'); return; }
+            const newShiftId = period ? `${hit.dayKey}_${period}` : hit.dayKey;
+            const list = out.weekly[hit.week];
+            if (!Array.isArray(list) || list.indexOf(newShiftId) !== -1) return;
+            list.push(newShiftId);
+            out.kept++;
+            if (hit.week !== oldWeekNo) out.moved++;
+          });
+        });
+      return out;
     },
 
     /**

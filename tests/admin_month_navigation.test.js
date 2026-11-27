@@ -387,7 +387,10 @@ runTest('2.6: Tháng mới chưa cấu hình tự xếp 2 người/ca, không k�
   const decSingle = {
     month: 12,
     year: 2026,
-    weeks: [1, 2, 3, 4].map(w => ({ weekNumber: w, scheduleTable: makeSlots() }))
+    // 12/2026 có 5 tuần theo lịch mới. Bản 4 tuần ở đây từng chỉ "sống sót" vì
+    // kho tháng đã có bản 5 tuần nên lịch đang mở bị bỏ qua khi chuyển kỳ —
+    // đúng lỗi đã sửa (lịch đang mở lệch lịch phải được chuyển kỳ).
+    weeks: [1, 2, 3, 4, 5].map(w => ({ weekNumber: w, scheduleTable: makeSlots() }))
   };
   mockLocalStorage.setItem('ts_scheduler_month_result', JSON.stringify(decSingle));
   window.adminTestHelper.loadData();
