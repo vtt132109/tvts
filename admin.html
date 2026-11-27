@@ -885,29 +885,23 @@
       <!-- Khu vực Thống Kê Độ Công Bằng (Fairness Analytics) -->
       <div class="fairness-section">
         
-        <div class="card" style="grid-column: 1 / -1;">
+        <!-- Thống kê số ca là một BẢNG thật (caption / thead / tbody / tfoot)
+             do js/admin.js vẽ vào #fairness-list-old, không còn là danh sách
+             thẻ có thanh tiến độ. Bề rộng tràn khung được xử lý bằng vùng cuộn
+             ngang role="region" tabindex="0" nên cuộn được bằng bàn phím; ở
+             ≤767,98px bảng tự xếp thành thẻ nhờ .table-as-cards (khối A10.5).
+             Thẻ "Thống Kê Số Ca" thứ hai (#fairness-list-new) đã nghỉ hưu. -->
+        <div class="card fairness-stats-card">
           <div class="card-header">
             <div>
               <h3 class="card-title">📊 Thống Kê Số Ca: Tất Cả CTV</h3>
-              <p class="card-desc">Số ca đã xếp trong cả tháng và số ca đã đăng ký. Dòng đỏ = có đăng ký ca rảnh nhưng chưa được xếp ca nào.</p>
+              <p class="card-desc">Bấm tên cột để sắp xếp. Chi tiết từng cột xem dòng mô tả ngay trên bảng.</p>
             </div>
           </div>
           <div class="card-body">
-            <div class="fairness-list" id="fairness-list-old">
-              <!-- Render số ca của tất cả CTV -->
+            <div id="fairness-list-old">
+              <!-- Render bảng thống kê số ca của tất cả CTV -->
             </div>
-          </div>
-        </div>
-
-        <div class="card" style="display: none;">
-          <div class="card-header">
-            <div>
-              <h3 class="card-title">Thống Kê Số Ca</h3>
-              <p class="card-desc">Đã gộp vào danh sách chung</p>
-            </div>
-          </div>
-          <div class="card-body">
-            <div class="fairness-list" id="fairness-list-new"></div>
           </div>
         </div>
 

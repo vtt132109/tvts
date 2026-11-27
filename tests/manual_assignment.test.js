@@ -1074,6 +1074,17 @@ runTest('Khoá tháng ca rảnh bị JSON bọc ngoặc kép không được xo�
     'Khoá tháng phải được tự chữa về chuỗi thô YYYY-MM');
 });
 
+/**
+ * Cắt phần <tbody> của bảng Thống Kê Số Ca thành từng hàng CTV.
+ * Hàng tổng nằm ở <tfoot> nên không lẫn vào đây.
+ */
+function statsRowChunks(html) {
+  const body = html.split('<tbody>')[1] || '';
+  return body.split('</tbody>')[0]
+    .split(/(?=<tr class="stats-row)/)
+    .filter(chunk => chunk.includes('<td'));
+}
+
 runTest('Thống kê số ca: tính đủ cả tháng, không chỉ tuần đang xem', () => {
   seed();
   const s1 = { id: 's_1', studentId: '2102001', fullName: 'Nguyen Van A' };
@@ -1096,10 +1107,10 @@ runTest('Thống kê số ca: tính đủ cả tháng, không chỉ tuần đang
 
   const html = els['fairness-list-old'].innerHTML;
   const counts = {};
-  html.split(/(?=<div class="fairness-item(?: |"))/).slice(1).forEach(chunk => {
+  statsRowChunks(html).forEach(chunk => {
     const name = chunk.includes('Nguyen Van A') ? 's1'
       : chunk.includes('Tran Thi B') ? 's2' : null;
-    const m = chunk.match(/class="fairness-assigned[^"]*">(\d+) ca</);
+    const m = chunk.match(/data-label="Ca được xếp \(tháng\)">(\d+)/);
     if (name && m) counts[name] = Number(m[1]);
   });
   assert.strictEqual(counts.s1, 3, 'Phải cộng dồn tuần 1 + tuần 2 = 3 ca, thực tế: ' + JSON.stringify(counts));
@@ -1131,17 +1142,121 @@ runTest('Thống kê số ca: hiện ca đăng ký và tô đỏ người có đ
   H.renderFairness();
 
   const html = els['fairness-list-old'].innerHTML;
-  const chunks = html.split(/(?=<div class="fairness-item(?: |"))/);
+  const chunks = statsRowChunks(html);
   const s1 = chunks.find(c => c.includes('Nguyen Van A'));
   const s2 = chunks.find(c => c.includes('Tran Thi B'));
 
-  assert.ok(s1 && !s1.includes('fairness-item--alert'),
+  assert.ok(s1 && !s1.includes('stats-row--unassigned'),
     's_1 đã được xếp ca thì không được tô đỏ');
-  assert.ok(s2 && s2.includes('fairness-item--alert'),
+  assert.ok(s2 && s2.includes('stats-row--unassigned'),
     's_2 có đăng ký nhưng chưa được xếp ca phải tô đỏ. HTML: ' + s2);
-  assert.ok(s2 && s2.includes('Chưa xếp ca nào'), 'Phải có nhãn giải thích chưa xếp ca');
-  assert.ok(s2 && /Đăng ký\s*<strong[^>]*>1 ca<\/strong>/.test(s2),
+  assert.ok(s2 && s2.includes('Chưa được xếp'),
+    'Trạng thái không được chỉ nói bằng màu: phải có chip CHỮ "Chưa được xếp"');
+  assert.ok(s2 && /data-label="Ca rảnh đăng ký">1</.test(s2),
     'Phải hiện số ca đăng ký của s_2, thực tế: ' + s2);
+});
+
+runTest('Thống kê số ca: là một <table> thật có caption, thead scope, tfoot và vùng cuộn a11y', () => {
+  seed();
+  LS.setItem('ts_scheduler_availability_month_v1', '2026-10');
+  H.loadData();
+  H.renderFairness();
+
+  const html = els['fairness-list-old'].innerHTML;
+  assert.ok(/<div class="data-table-container stats-table-scroll" role="region" aria-label="[^"]+" tabindex="0">/.test(html),
+    'Bảng phải nằm trong vùng cuộn role="region" có aria-label và tabindex="0". HTML: ' + html.slice(0, 200));
+  assert.ok(html.includes('<table class="data-table table-as-cards fairness-stats-table">'),
+    'Phải là <table> thật, có .table-as-cards để xếp thẻ ở màn hẹp');
+  assert.ok(/<caption class="stats-caption">/.test(html), 'Phải có <caption>');
+  assert.ok(html.includes('<thead>') && html.includes('<tbody>') && html.includes('<tfoot>'),
+    'Phải có đủ thead / tbody / tfoot');
+  // Mọi ô tiêu đề cột đều phải có scope="col".
+  const headHtml = html.split('<thead>')[1].split('</thead>')[0];
+  const headCells = headHtml.match(/<th[^>]*>/g) || [];
+  assert.strictEqual(headCells.length, 11,
+    '6 cột lõi + 4 tuần + chênh lệch = 11 cột, thực tế: ' + headCells.length);
+  assert.strictEqual(headCells.filter(th => th.includes('scope="col"')).length, 11,
+    'Mỗi <th> của thead phải có scope="col"');
+  ['Họ tên', 'MSSV', 'Nhóm', 'Ca rảnh đăng ký', 'Ca được xếp (tháng)', 'Tuần 1', 'Tuần 4',
+    'Chênh lệch so với trung bình'].forEach(label => {
+    assert.ok(headHtml.includes(label), `Thiếu cột "${label}"`);
+  });
+  // Sáu cột sắp xếp được, mỗi cột là một NÚT và mang aria-sort.
+  assert.strictEqual((headHtml.match(/aria-sort="/g) || []).length, 6,
+    'Đúng 6 cột sắp xếp được phải mang aria-sort');
+  assert.strictEqual((headHtml.match(/data-stats-sort="/g) || []).length, 6,
+    'Mỗi cột sắp xếp được phải là một <button data-stats-sort>');
+  // Hàng tổng: ô nhãn là th[scope="row"] và có trung bình.
+  const footHtml = html.split('<tfoot>')[1].split('</tfoot>')[0];
+  assert.ok(footHtml.includes('<th scope="row" colspan="4"'), 'Hàng tổng phải có th[scope="row"]');
+  assert.ok(/Tổng cộng · 2 CTV/.test(footHtml), 'Hàng tổng phải nói số CTV, thực tế: ' + footHtml);
+  assert.ok(/TB 0 ca\/người/.test(footHtml), 'Hàng tổng phải có trung bình ca được xếp');
+  // Mỗi ô dữ liệu phải có data-label để dạng thẻ ở ≤767,98px còn tên cột.
+  statsRowChunks(html).forEach(chunk => {
+    const cells = chunk.match(/<td[^>]*>/g) || [];
+    assert.strictEqual(cells.filter(td => td.includes('data-label="')).length, cells.length,
+      'Mọi <td> phải có data-label (dạng thẻ ở màn hẹp). Hàng: ' + chunk.slice(0, 120));
+  });
+});
+
+runTest('Thống kê số ca: escape tên và MSSV có ký tự HTML', () => {
+  seed();
+  LS.setItem('ts_scheduler_students', JSON.stringify([
+    { id: 's_x', studentId: '21<b>9</b>', fullName: '<img src=x onerror=alert(1)>Le Thi C', role: 'new', availableShifts: [], monthlyAvailableShifts: {} }
+  ]));
+  H.loadData();
+  H.renderFairness();
+
+  const html = els['fairness-list-old'].innerHTML;
+  assert.ok(!html.includes('<img src=x'), 'Tên phải được escape, không được chèn thẻ thật');
+  assert.ok(html.includes('&lt;img src=x'), 'Tên phải hiện ra dưới dạng thực thể HTML');
+  assert.ok(html.includes('21&lt;b&gt;9&lt;/b&gt;'), 'MSSV cũng phải được escape');
+});
+
+runTest('Thống kê số ca: bấm tiêu đề cột đổi chiều sắp xếp và trạng thái sống qua lần vẽ lại', () => {
+  seed();
+  H.loadData();
+  H.renderFairness();
+
+  const host = els['fairness-list-old'];
+  // Giả lập bấm nút "Họ tên": uỷ quyền sự kiện trên thẻ bọc.
+  const clickSort = (key) => host.dispatchEvent({
+    type: 'click',
+    target: {
+      closest: (sel) => (sel === '[data-stats-sort]'
+        ? { getAttribute: () => key }
+        : null)
+    }
+  });
+
+  clickSort('assigned');
+  assert.deepStrictEqual(H.getState().fairnessSort, { key: 'assigned', dir: 'asc' },
+    'Bấm lần đầu phải sắp xếp tăng dần');
+  clickSort('assigned');
+  assert.deepStrictEqual(H.getState().fairnessSort, { key: 'assigned', dir: 'desc' },
+    'Bấm lại cùng cột phải đảo chiều');
+  clickSort('name');
+  assert.deepStrictEqual(H.getState().fairnessSort, { key: 'name', dir: 'asc' },
+    'Chuyển sang cột khác phải quay về tăng dần');
+
+  // Vẽ lại (như sau khi xếp tự động) KHÔNG được xoá trạng thái sắp xếp.
+  H.renderFairness();
+  assert.deepStrictEqual(H.getState().fairnessSort, { key: 'name', dir: 'asc' },
+    'Trạng thái sắp xếp phải sống qua lần vẽ lại');
+  const headHtml = host.innerHTML.split('<thead>')[1].split('</thead>')[0];
+  assert.ok(/aria-sort="ascending"/.test(headHtml),
+    'Cột đang sắp xếp phải mang aria-sort="ascending"');
+  assert.strictEqual((headHtml.match(/aria-sort="none"/g) || []).length, 5,
+    'Năm cột còn lại phải mang aria-sort="none"');
+  assert.ok(headHtml.includes('đang sắp xếp tăng dần'),
+    'Trạng thái sắp xếp phải có bản chữ .sr-only, không chỉ mũi chevron');
+
+  // Dọn trạng thái để các test sau chạy trên thứ tự mặc định.
+  // getState() là bản copy NÔNG nên sửa tại chỗ chính là sửa state thật.
+  const live = H.getState().fairnessSort;
+  live.key = '';
+  live.dir = 'asc';
+  H.renderFairness();
 });
 
 runTest('Yêu cầu MSSV mới: chờ duyệt, duyệt thì thêm CTV và xóa khỏi hàng chờ', () => {
@@ -1674,6 +1789,120 @@ runTest('Giao diện: admin.html có công tắc công bằng 3 tháng và dòng
   assert.ok(js.includes('buildHistoricalShiftCounts'), 'admin.js phải dựng bản đồ lịch sử');
   assert.ok(js.includes('historicalCounts: history.counts'),
     'admin.js phải truyền bản đồ lịch sử xuống bộ xếp ca');
+});
+
+// ============================================================================
+// BỘ DỰNG DỮ LIỆU BẢNG THỐNG KÊ SỐ CA (hàm thuần, không cần DOM)
+// Tên trong dữ liệu mẫu là tên GIẢ, không lấy từ danh sách thật.
+// ============================================================================
+
+const STATS_PEOPLE = [
+  { id: 'a', studentId: '2200001', fullName: 'An Bình', role: 'old', monthlyAvailableShifts: { 1: ['T2_S', 'T3_S'], 2: ['T2_S'] } },
+  { id: 'b', studentId: '2200002', fullName: 'Bảo Châu', role: 'new', monthlyAvailableShifts: { 1: ['T4_S'] } },
+  { id: 'c', studentId: '2200003', fullName: 'Cát Duyên', role: 'new', monthlyAvailableShifts: { 1: ['T5_S'] } },
+  { id: 'd', studentId: '2200004', fullName: 'Dạ Hương', role: 'old', monthlyAvailableShifts: {} }
+];
+
+function statsSlot(a, b) {
+  return { capacity: 2, oldMember: a ? { id: a } : null, newMember: b ? { id: b } : null, thirdMember: null };
+}
+
+/** 2 tuần: a có 3 ca (2 tuần 1 + 1 tuần 2), b có 1 ca, c và d chưa có ca nào. */
+const STATS_WEEKS = [
+  { weekNumber: 1, scheduleTable: { T2_S: statsSlot('a', 'b'), T3_S: statsSlot('a') } },
+  { weekNumber: 2, scheduleTable: { T2_S: statsSlot('a') } }
+];
+
+runTest('Bảng thống kê: cột tuần đếm đúng từng tuần và tổng tháng = tổng các tuần', () => {
+  const weekly = H.computeWeeklyAssignedCounts(STATS_WEEKS);
+  assert.deepStrictEqual(weekly.weekNumbers, [1, 2]);
+  assert.deepStrictEqual(weekly.byStudent.a, { 1: 2, 2: 1 });
+  assert.deepStrictEqual(weekly.byStudent.b, { 1: 1 });
+  assert.strictEqual(weekly.byStudent.c, undefined);
+
+  const model = H.buildFairnessStatsModel(STATS_PEOPLE, STATS_WEEKS);
+  assert.deepStrictEqual(model.weekNumbers, [1, 2]);
+  const a = model.rows.find(r => r.id === 'a');
+  assert.deepStrictEqual(a.weekCounts, [2, 1]);
+  assert.strictEqual(a.assigned, 3, 'Tổng tháng phải bằng tổng các cột tuần');
+  assert.strictEqual(model.rows.find(r => r.id === 'c').assigned, 0);
+});
+
+runTest('Bảng thống kê: một người đứng hai vị trí trong CÙNG một ca vẫn chỉ là 1 ca', () => {
+  const weeks = [{ weekNumber: 1, scheduleTable: { T2_S: statsSlot('a', 'a') } }];
+  const weekly = H.computeWeeklyAssignedCounts(weeks);
+  assert.deepStrictEqual(weekly.byStudent.a, { 1: 1 });
+});
+
+runTest('Bảng thống kê: chưa có lịch nào thì vẫn dựng đủ 4 cột tuần', () => {
+  const model = H.buildFairnessStatsModel(STATS_PEOPLE, []);
+  assert.deepStrictEqual(model.weekNumbers, [1, 2, 3, 4]);
+  assert.deepStrictEqual(model.rows[0].weekCounts, [0, 0, 0, 0]);
+  assert.strictEqual(model.totals.assigned, 0);
+  assert.strictEqual(model.totals.averageAssigned, 0);
+});
+
+runTest('Bảng thống kê: tổng, trung bình và chênh lệch có dấu (tối đa 1 số lẻ)', () => {
+  const model = H.buildFairnessStatsModel(STATS_PEOPLE, STATS_WEEKS);
+  // Đăng ký: a 3, b 1, c 1, d 0 = 5. Xếp: a 3, b 1, c 0, d 0 = 4.
+  assert.strictEqual(model.totals.people, 4);
+  assert.strictEqual(model.totals.registered, 5);
+  assert.strictEqual(model.totals.assigned, 4);
+  assert.deepStrictEqual(model.totals.weekCounts, [3, 1]);
+  assert.strictEqual(model.totals.averageAssigned, 1, '4 ca / 4 người = 1 ca mỗi người');
+
+  const byId = {};
+  model.rows.forEach(r => { byId[r.id] = r; });
+  assert.strictEqual(byId.a.deviation, 2);
+  assert.strictEqual(byId.b.deviation, 0);
+  assert.strictEqual(byId.c.deviation, -1);
+  assert.strictEqual(H.formatSignedCount(byId.a.deviation), '+2');
+  assert.strictEqual(H.formatSignedCount(byId.b.deviation), '0');
+  assert.strictEqual(H.formatSignedCount(byId.c.deviation), '−1', 'Phải dùng dấu trừ thật U+2212');
+
+  // Trung bình lẻ: 3 người, 4 ca -> 1,3 và chênh lệch 1 số lẻ.
+  const odd = H.buildFairnessStatsModel(STATS_PEOPLE.slice(0, 3), STATS_WEEKS);
+  assert.strictEqual(odd.totals.averageAssigned, 1.3);
+  assert.strictEqual(H.formatDecimalCount(odd.totals.averageAssigned), '1,3');
+  assert.strictEqual(H.formatSignedCount(odd.rows.find(r => r.id === 'c').deviation), '−1,3');
+});
+
+runTest('Bảng thống kê: cờ "chưa được xếp" chỉ bật khi CÓ đăng ký mà xếp 0 ca', () => {
+  const model = H.buildFairnessStatsModel(STATS_PEOPLE, STATS_WEEKS);
+  const byId = {};
+  model.rows.forEach(r => { byId[r.id] = r; });
+  assert.strictEqual(byId.a.unassigned, false, 'Đã được xếp 3 ca');
+  assert.strictEqual(byId.c.unassigned, true, 'Có đăng ký 1 ca rảnh mà chưa được xếp');
+  assert.strictEqual(byId.d.unassigned, false, 'Không đăng ký gì thì không phải việc cần xử lý');
+  assert.strictEqual(model.totals.unassigned, 1);
+
+  // Ca rảnh của tháng khác: coi như chưa đăng ký -> không ai bị báo đỏ.
+  const other = H.buildFairnessStatsModel(STATS_PEOPLE, STATS_WEEKS, { hasMonthData: false });
+  assert.strictEqual(other.totals.registered, 0);
+  assert.strictEqual(other.totals.unassigned, 0);
+});
+
+runTest('Bảng thống kê: sắp xếp theo từng cột, đảo chiều và ỔN ĐỊNH', () => {
+  const model = H.buildFairnessStatsModel(STATS_PEOPLE, STATS_WEEKS);
+  const ids = (sort) => H.sortFairnessStatsRows(model.rows, sort).map(r => r.id);
+
+  assert.deepStrictEqual(ids(null), ['a', 'b', 'c', 'd'], 'Không có khoá thì giữ thứ tự mặc định');
+  assert.deepStrictEqual(ids({ key: 'assigned', dir: 'asc' }), ['c', 'd', 'b', 'a']);
+  assert.deepStrictEqual(ids({ key: 'assigned', dir: 'desc' }), ['a', 'b', 'c', 'd']);
+  assert.deepStrictEqual(ids({ key: 'registered', dir: 'desc' }), ['a', 'b', 'c', 'd']);
+  assert.deepStrictEqual(ids({ key: 'deviation', dir: 'asc' }), ['c', 'd', 'b', 'a']);
+  assert.deepStrictEqual(ids({ key: 'mssv', dir: 'desc' }), ['d', 'c', 'b', 'a']);
+  assert.deepStrictEqual(ids({ key: 'role', dir: 'asc' }), ['a', 'd', 'b', 'c'],
+    'Nhóm Cũ trước Mới, trong cùng nhóm giữ thứ tự gốc');
+  assert.deepStrictEqual(ids({ key: 'name', dir: 'asc' }), ['a', 'b', 'c', 'd']);
+  assert.deepStrictEqual(ids({ key: 'name', dir: 'desc' }), ['d', 'c', 'b', 'a']);
+  // Ổn định: b và c bằng nhau ở cột "Ca rảnh đăng ký" (1 ca) nên không được đổi
+  // chỗ nhau khi đảo chiều.
+  assert.deepStrictEqual(ids({ key: 'registered', dir: 'asc' }), ['d', 'b', 'c', 'a']);
+  // Không được sửa mảng gốc.
+  assert.deepStrictEqual(model.rows.map(r => r.id), ['a', 'b', 'c', 'd']);
+  // Khoá lạ thì bỏ qua, không rơi vào thứ tự ngẫu nhiên.
+  assert.deepStrictEqual(ids({ key: 'khong-co', dir: 'asc' }), ['a', 'b', 'c', 'd']);
 });
 
 // ============================================================================

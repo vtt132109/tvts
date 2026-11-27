@@ -490,10 +490,45 @@ test('admin: tag vai trò ở quản lý/thống kê CTV, kết quả ưu tiên 
   await summary.scrollIntoViewIfNeeded();
   await page.screenshot({ path: 'test-results/priority-coverage-summary.png' });
   await expect(page.locator('#admin-timetable-grid .student-role-badge')).toHaveCount(0);
+  // Thống kê số ca là một BẢNG thật, không còn là danh sách thẻ (GĐ5).
+  const statsTable = page.locator('#fairness-list-old table.fairness-stats-table');
+  await expect(statsTable).toHaveCount(1);
+  await expect(statsTable.locator('caption')).toContainText('Số ca rảnh đã đăng ký');
+  await expect(statsTable.locator('tbody tr.stats-row')).toHaveCount(58);
+  // 6 cột lõi + 4 cột tuần + cột chênh lệch.
+  await expect(statsTable.locator('thead th')).toHaveCount(11);
+  await expect(statsTable.locator('thead th[aria-sort]')).toHaveCount(6);
+  await expect(statsTable.locator('tfoot tr')).toHaveCount(1);
+  await expect(statsTable.locator('tfoot th[scope="row"]')).toContainText('58 CTV');
+  // Tổng cột "Ca được xếp (tháng)" phải bằng 40 chỗ trực của tháng.
+  const assignedTotal = await statsTable
+    .locator('tfoot td[data-label="Tổng ca được xếp"]').innerText();
+  expect(Number(assignedTotal)).toBe(40);
   await expect(page.locator('#fairness-list-old [data-student-role="old"]')).toHaveCount(28);
   await expect(page.locator('#fairness-list-old [data-student-role="new"]')).toHaveCount(30);
   await page.locator('#fairness-list-old .student-role-badge').first().scrollIntoViewIfNeeded();
   await page.screenshot({ path: 'test-results/fairness-role-tags-desktop.png' });
+
+  // Vùng cuộn ngang phải tới được bằng bàn phím, và sắp xếp phải đổi thứ tự.
+  const scrollRegion = page.locator('#fairness-list-old .stats-table-scroll');
+  await expect(scrollRegion).toHaveAttribute('role', 'region');
+  await expect(scrollRegion).toHaveAttribute('tabindex', '0');
+  const firstName = () => statsTable.locator('tbody tr.stats-row').first()
+    .locator('.stats-name').innerText();
+  const defaultFirst = await firstName();
+  const sortAssigned = statsTable.locator('thead [data-stats-sort="assigned"]');
+  await sortAssigned.click();
+  await expect(statsTable.locator('thead th[aria-sort="ascending"]')).toHaveCount(1);
+  const ascFirst = await firstName();
+  await sortAssigned.click();
+  await expect(statsTable.locator('thead th[aria-sort="descending"]')).toHaveCount(1);
+  const descFirst = await firstName();
+  expect(ascFirst).not.toBe(descFirst);
+  // Sắp xếp phải SỐNG QUA lần vẽ lại sau khi xếp tự động.
+  await page.click('#btn-admin-auto-schedule');
+  await expect(page.locator('#btn-admin-auto-schedule')).toBeEnabled();
+  await expect(statsTable.locator('thead th[aria-sort="descending"]')).toHaveCount(1);
+  expect(defaultFirst).toBeTruthy();
   await page.click('#btn-tab-students');
   await expect(page.locator('#admin-student-table-body [data-student-role="old"]')).toHaveCount(28);
   await expect(page.locator('#admin-student-table-body [data-student-role="new"]')).toHaveCount(30);
