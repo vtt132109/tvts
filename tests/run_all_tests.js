@@ -3,7 +3,7 @@
  * MASTER TEST RUNNER - HỆ THỐNG BAN TUYỂN SINH HCM-UTE
  * ==========================================================================
  * Thực thi tuần tự toàn bộ các bộ kiểm thử tự động của hệ thống:
- * 1. Thuật toán xếp ca Bipartite Matching & Luân phiên 4 tuần (Scheduler)
+ * 1. Thuật toán xếp ca Bipartite Matching & Luân phiên 4|5 tuần (Scheduler)
  * 2. Xác thực cán bộ, mã PIN & Bảo mật XSS escapeHtml (Auth & Security)
  * 3. Đóng/mở cổng, cờ publishSchedule & Tra cứu MSSV (Portal Visibility & Lookup)
  * 4. Quản lý sao lưu web 6 tháng & Auto-Pruning (Web Backup Manager)
@@ -27,6 +27,7 @@ const suites = [
   { name: 'Gán Ca Thủ Công & Xếp Tự Động Phải Né (Manual Assignment)', script: 'manual_assignment.test.js' },
   { name: 'Quản Lý Sao Lưu Web 6 Tháng (Web Backup Manager)', script: 'backup.test.js' },
   { name: 'Quản Lý Sự Kiện & Bảng Chấm Công Tháng (Payroll & Events)', script: 'payroll_events.test.js' },
+  { name: 'Lịch Tháng 4|5 Tuần, Ngày Lễ & Chuyển Kỳ (Month Calendar Foundation)', script: 'month_calendar_five_weeks.test.js' },
   { name: 'Đăng Ký Ca Rảnh Trọn Tháng & Hiển Thị Ngày (Monthly Registration)', script: 'monthly_registration.test.js' },
   { name: 'Đồng Bộ Đám Mây Đa Thiết Bị & Khắc Phục Tab Ẩn Danh (Cloud Sync Engine)', script: 'cloud_sync.test.js' },
   { name: 'Xác Thực MSSV Nghiêm Ngặt & Bảo Toàn Danh Sách 30 CTV (Strict MSSV Validation)', script: 'student_strict_validation.test.js' },
@@ -34,7 +35,7 @@ const suites = [
   { name: 'Điều Hướng Tháng, Hiển Thị Ngày & Tự Động Sao Lưu (Admin Month Navigation & Auto-Backup)', script: 'admin_month_navigation.test.js' },
   { name: 'Đồng Bộ Tài Khoản Cán Bộ Giữa Hai Máy (Credential Sync E2E)', script: 'credential_sync_e2e.test.js' },
   { name: 'Nhập CSV, Trùng MSSV & Cảnh Báo Vai Trò (CSV Import Validation)', script: 'csv_import.test.js' },
-  { name: 'Cổng Sinh Viên: Năm Tuần 4, Lịch Tháng Trước & A11y Modal (Portal Bug Guards)', script: 'student_portal_bugs.test.js' },
+  { name: 'Cổng Sinh Viên: Năm Tuần Cuối, Lịch Tháng Trước & A11y Modal (Portal Bug Guards)', script: 'student_portal_bugs.test.js' },
   { name: 'Hồi Quy: Chống Tái Phát Các Bug Đã Sửa (Regression Guard)', script: 'regression_guard.test.js' },
   { name: 'Danh Sách File Deploy Khớp Thẻ Script & Stylesheet (Deploy Manifest Guard)', script: 'deploy_manifest.test.js' },
   { name: 'Hợp Đồng Giao Diện & Ratchet Ngân Sách UI (UI Contract Guard)', script: 'ui_contract.test.js' },

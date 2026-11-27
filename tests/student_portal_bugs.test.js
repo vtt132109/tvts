@@ -189,22 +189,24 @@ function bootStudentPortal(options = {}) {
 // ===========================================================================
 // TEST 1: Tuần 4 tháng 12/2026 vắt qua năm mới -> năm kết thúc phải là 2027
 // ===========================================================================
-runTest('Tuần 4 tháng 12/2026 in fullRange 28/12/2026 - 01/01/2027', () => {
+runTest('Tuần CUỐI tháng 12/2026 in fullRange 28/12/2026 - 01/01/2027', () => {
   const { window: w } = bootStudentPortal();
   assert.strictEqual(typeof w.studentTestHelper.getMonthWeeksConfig, 'function',
     'studentTestHelper phải export getMonthWeeksConfig để test gọi được');
 
+  // 12/2026 có 5 tuần (quy tắc "tuần thuộc tháng chứa ngày thứ Năm"), nên
+  // tuần vắt sang năm mới là tuần 5 chứ không còn là tuần 4.
   const weeks = w.studentTestHelper.getMonthWeeksConfig(12, 2026);
-  assert.strictEqual(weeks.length, 4, 'Phải có đúng 4 tuần');
+  assert.strictEqual(weeks.length, 5, 'Phải có đúng 5 tuần');
 
-  const week4 = weeks[3];
-  assert.strictEqual(week4.weekNumber, 4, 'Tuần thứ 4 phải có weekNumber = 4');
-  assert.strictEqual(week4.startDateStr, '28/12', `Ngày bắt đầu tuần 4 phải là 28/12, thực tế ${week4.startDateStr}`);
-  assert.strictEqual(week4.endDateStr, '01/01', `Ngày kết thúc tuần 4 phải là 01/01, thực tế ${week4.endDateStr}`);
-  assert.strictEqual(week4.fullRange, '28/12/2026 - 01/01/2027',
-    `fullRange phải vắt đúng sang năm 2027, thực tế "${week4.fullRange}"`);
-  assert.ok(!week4.fullRange.endsWith('/2026'),
-    `Năm kết thúc KHÔNG được là 2026: "${week4.fullRange}"`);
+  const weekLast = weeks[weeks.length - 1];
+  assert.strictEqual(weekLast.weekNumber, 5, 'Tuần cuối phải có weekNumber = 5');
+  assert.strictEqual(weekLast.startDateStr, '28/12', `Ngày bắt đầu tuần cuối phải là 28/12, thực tế ${weekLast.startDateStr}`);
+  assert.strictEqual(weekLast.endDateStr, '01/01', `Ngày kết thúc tuần cuối phải là 01/01, thực tế ${weekLast.endDateStr}`);
+  assert.strictEqual(weekLast.fullRange, '28/12/2026 - 01/01/2027',
+    `fullRange phải vắt đúng sang năm 2027, thực tế "${weekLast.fullRange}"`);
+  assert.ok(!weekLast.fullRange.endsWith('/2026'),
+    `Năm kết thúc KHÔNG được là 2026: "${weekLast.fullRange}"`);
 });
 
 // ===========================================================================
