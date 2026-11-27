@@ -344,9 +344,16 @@
      * nào" và phần còn lại thành một dòng rác.
      *
      * Dòng trống vẫn được giữ thành bản ghi rỗng để số thứ tự dòng trong thông
-     * báo lỗi khớp file khi không có ô nhiều dòng. Ngoặc kép mở mà không bao
-     * giờ đóng (ký tự lạc) thì quay về tách theo dòng như cũ — không để một
-     * dấu " lạc nuốt cả phần còn lại của file.
+     * báo lỗi khớp file khi không có ô nhiều dòng.
+     *
+     * Theo đúng luật CSV, dấu " chỉ MỞ ô trích dẫn khi nó đứng ĐẦU ô (đầu
+     * file, sau dấu phẩy hoặc xuống dòng, cho phép khoảng trắng đứng trước);
+     * dấu " nằm giữa chữ (Mau "A) là ký tự thường. Đảo trạng thái ở MỌI dấu "
+     * thì hai dấu lạc trên hai dòng khác nhau gộp mọi dòng ở giữa thành một
+     * bản ghi: CTV hợp lệ mất im lặng và tên người khác chui vào một ô tên.
+     * Ngoặc kép mở mà không bao giờ đóng, hoặc ô nhiều dòng đóng ngoặc rồi
+     * còn dính chữ (không phải dấu phẩy/xuống dòng) — dấu hiệu dấu " lạc —
+     * thì quay về tách theo dòng như cũ.
      */
     function splitCsvRecords(csvText) {
       const text = String(csvText || '').replace(/^﻿/, '')
@@ -354,18 +361,48 @@
       const records = [];
       let current = '';
       let inQuotes = false;
+      let fieldStart = true;
+      let quotedHasNewline = false;
+      let malformedMultiLine = false;
       for (let i = 0; i < text.length; i++) {
         const ch = text[i];
-        if (ch === '"') inQuotes = !inQuotes;
-        if (ch === '\n' && !inQuotes) {
+        if (inQuotes) {
+          current += ch;
+          if (ch === '\n') {
+            quotedHasNewline = true;
+          } else if (ch === '"') {
+            if (text[i + 1] === '"') {
+              current += '"';
+              i++;
+            } else {
+              inQuotes = false;
+              const next = text[i + 1];
+              if (quotedHasNewline && next !== undefined && next !== ',' && next !== '\n') {
+                malformedMultiLine = true;
+              }
+            }
+          }
+          continue;
+        }
+        if (ch === '\n') {
           records.push(current);
           current = '';
-        } else {
-          current += ch;
+          fieldStart = true;
+          continue;
+        }
+        current += ch;
+        if (ch === '"' && fieldStart) {
+          inQuotes = true;
+          quotedHasNewline = false;
+          fieldStart = false;
+        } else if (ch === ',') {
+          fieldStart = true;
+        } else if (ch !== ' ' && ch !== '\t') {
+          fieldStart = false;
         }
       }
       records.push(current);
-      if (inQuotes) return text.split('\n');
+      if (inQuotes || malformedMultiLine) return text.split('\n');
       return records;
     }
 
@@ -402,16 +439,43 @@
         .trim();
     }
 
+    const TIMESTAMP_DAY_MONTH_RE = /^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})(?:[ T,]+(\d{1,2}):(\d{2})(?::(\d{2}))?\s*(SA|CH|AM|PM)?)?/i;
+
+    /**
+     * Thứ tự ngày/tháng của cột dấu thời gian dạng "nn/nn/yyyy", quyết định
+     * MỘT LẦN cho cả file: có dòng số đầu > 12 → 'dmy' (locale VN); có dòng
+     * số thứ hai > 12 → 'mdy' (locale US). Không dòng nào phân định được, hoặc
+     * cả hai kiểu cùng xuất hiện → '' (không đọc được, dùng thứ tự dòng).
+     */
+    function detectTimestampFieldOrder(rawValues) {
+      let dayFirst = false;
+      let monthFirst = false;
+      (rawValues || []).forEach(raw => {
+        const m = String(raw || '').trim().match(TIMESTAMP_DAY_MONTH_RE);
+        if (!m) return;
+        const a = parseInt(m[1], 10);
+        const b = parseInt(m[2], 10);
+        if (a > 12 && b <= 12) dayFirst = true;
+        if (b > 12 && a <= 12) monthFirst = true;
+      });
+      if (dayFirst === monthFirst) return '';
+      return dayFirst ? 'dmy' : 'mdy';
+    }
+
     /**
      * Đọc mốc thời gian phản hồi Google Form, 0 nếu không đọc được.
      *  - tải thẳng từ Google Forms : "2026/10/16 9:50:18 CH GMT+7" (năm trước)
-     *  - tải từ Google Sheets liên kết (locale VN): "21/11/2026 9:00:00" (ngày
-     *    trước); locale US "11/21/2026 9:00:00" chỉ được nhận là tháng-trước
-     *    khi số thứ hai > 12 (không thể là tháng).
+     *  - tải từ Google Sheets liên kết: locale VN "21/11/2026 9:00:00" (ngày
+     *    trước) hoặc locale US "11/21/2026 9:00:00" (tháng trước).
+     * Thứ tự ngày/tháng của dạng thứ hai do `fieldOrder` quyết định — một lần
+     * cho CẢ FILE (xem detectTimestampFieldOrder): 'dmy', 'mdy', hoặc rỗng khi
+     * file không tự phân định được → trả 0 để rơi về "dòng nằm sau thắng" kèm
+     * cảnh báo. Đoán theo TỪNG DÒNG thì trong file US "11/12/2026" thành 11/12
+     * còn "11/20/2026" thành 20/11 → mốc trong một file không so được với nhau.
      * Trước đây chỉ hiểu dạng năm-trước: file Sheets cho mọi dòng mốc 0 và
      * "phản hồi mới nhất thắng" lặng lẽ thành "dòng nằm sau thắng".
      */
-    function parseGoogleFormTimestamp(raw) {
+    function parseGoogleFormTimestamp(raw, fieldOrder) {
       const s = String(raw || '').trim();
       const toHour = (hourText, markerText) => {
         let hour = parseInt(hourText || 0, 10);
@@ -437,11 +501,12 @@
           toHour(ymd[4], ymd[7]), parseInt(ymd[5], 10), parseInt(ymd[6] || 0, 10)
         );
       }
-      const dmy = s.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})(?:[ T,]+(\d{1,2}):(\d{2})(?::(\d{2}))?\s*(SA|CH|AM|PM)?)?/i);
+      const dmy = s.match(TIMESTAMP_DAY_MONTH_RE);
       if (dmy) {
+        if (fieldOrder !== 'dmy' && fieldOrder !== 'mdy') return 0;
         const a = parseInt(dmy[1], 10);
         const b = parseInt(dmy[2], 10);
-        const monthFirst = b > 12 && a <= 12;
+        const monthFirst = fieldOrder === 'mdy';
         return build(
           parseInt(dmy[3], 10), monthFirst ? a : b, monthFirst ? b : a,
           toHour(dmy[4], dmy[7]), parseInt(dmy[5] || 0, 10), parseInt(dmy[6] || 0, 10)
@@ -722,6 +787,14 @@
       const byMssv = new Map();
       let orderFallbackRows = 0;
       const orderFallbackIds = new Set();
+      // Lựa chọn (cả file) trúng một NGÀY của tháng đích, kể cả ngày nghỉ lễ:
+      // bằng chứng file này đúng là của tháng đang nhập. Xem nhánh xoá ca rảnh.
+      let inMonthSelections = 0;
+      const timestampOrder = header.tsIdx >= 0
+        ? detectTimestampFieldOrder(lines.slice(header.row + 1).map(
+          line => (line.trim() ? (parseCsvRowSimple(line)[header.tsIdx] || '') : '')
+        ))
+        : '';
 
       for (let r = header.row + 1; r < lines.length; r++) {
         if (!lines[r].trim()) continue;
@@ -760,6 +833,7 @@
               report.stats.outOfMonthSelections++;
               return;
             }
+            inMonthSelections++;
             if (info.holiday) {
               report.stats.holidaySelections++;
               holidayHits++;
@@ -770,7 +844,7 @@
           });
         });
 
-        const stamp = parseGoogleFormTimestamp(tsRaw);
+        const stamp = parseGoogleFormTimestamp(tsRaw, timestampOrder);
         // Khoá theo MSSV đã hạ chữ thường — đúng như lúc tra danh sách CTV và
         // lúc confirmImportStudents ghi. Khoá thô để "sv32" và "SV32" thành hai
         // ứng viên cùng trúng một CTV, rồi phản hồi CŨ HƠN đè phản hồi mới.
@@ -867,7 +941,11 @@
           // vẫn còn và vẫn được xếp. Phát một ứng viên XOÁ ca rảnh (bảng xem
           // trước ghi rõ "Xoá ca rảnh"). KHÔNG làm vậy với lựa chọn không đọc
           // được — đó có thể là lỗi định dạng, xoá theo thì mất dữ liệu thật.
-          if (withdrawn && hasAnyAvailability(student)) {
+          // Và CHỈ khi file có ít nhất một lựa chọn trúng ngày của tháng đích:
+          // file của tháng KHÁC (chọn nhầm file tháng 11 khi đang ở tháng 12)
+          // mà có một người để trống sẽ không được biến thành lệnh xoá ca rảnh
+          // tháng 12 — lỗi chặn "Không có CTV nào có ca rảnh…" phải còn nguyên.
+          if (withdrawn && inMonthSelections > 0 && hasAnyAvailability(student)) {
             const empty = {};
             weekNums.forEach(week => { empty[week] = []; });
             cleared.push(entry.studentId);

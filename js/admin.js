@@ -7751,10 +7751,14 @@ window.adminDeleteStudent = async function(studentId) {
               + 'chỉ cập nhật Họ tên, SĐT, Vai trò; ca rảnh trong file KHÔNG được nhập và ca rảnh đang có được giữ nguyên.');
           }
         }
+        // "Thay thế" xoá cả danh sách lẫn ca rảnh — trái với lời hứa "ca rảnh
+        // được giữ nguyên" ở trên khi ca rảnh thuộc tháng mới hơn: tắt luôn.
         const replaceRadio = document.getElementById('import-mode-replace');
         if (replaceRadio) {
-          replaceRadio.disabled = useForm;
-          if (useForm && replaceRadio.checked) {
+          const blockReplace = useForm || Boolean(aheadKey);
+          replaceRadio.disabled = blockReplace;
+          if (blockReplace && replaceRadio.checked) {
+            replaceRadio.checked = false;
             const mergeRadio = document.getElementById('import-mode-merge');
             if (mergeRadio) mergeRadio.checked = true;
           }
@@ -7895,6 +7899,12 @@ window.adminDeleteStudent = async function(studentId) {
     if (keepAvailability && isFormImport) {
       showToast(`Ca rảnh hiện thuộc tháng ${formatAvailabilityMonthLabel(availabilityAheadKey)}. `
         + 'Không thể nhập Google Form khi đang xem tháng cũ hơn.', 'error', 8000);
+      return;
+    }
+    if (keepAvailability && isReplace) {
+      showToast(`Ca rảnh hiện thuộc tháng ${formatAvailabilityMonthLabel(availabilityAheadKey)}. `
+        + 'Không thể THAY THẾ danh sách khi đang xem tháng cũ hơn (ca rảnh sẽ mất) — '
+        + `chọn “Gộp thêm / Cập nhật” hoặc chuyển sang tháng ${formatAvailabilityMonthLabel(availabilityAheadKey)} trước.`, 'error', 8000);
       return;
     }
 

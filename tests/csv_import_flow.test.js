@@ -14,6 +14,9 @@
  *  - csv-import-08  chế độ nhập không "dính" sau khi tự nhận dạng form
  *  - csv-import-09  ô nhiều dòng trong ngoặc kép không cắt đôi bản ghi
  *  - csv-import-10  MSSV khớp nhưng tên lệch: giữ tên danh sách và cảnh báo
+ *  - vòng 2: file form sai tháng không thành lệnh xoá ca rảnh; thứ tự
+ *    ngày/tháng của dấu thời gian quyết định một lần cho cả file; dấu " lạc
+ *    giữa ô không gộp dòng; xem tháng cũ thì không cho "Thay thế toàn bộ"
  *
  * CHỈ dùng dữ liệu giả lập dựng ngay trong file (MSSV dải 990007xx), không đọc
  * bất kỳ file .csv nào và không gọi mạng.
@@ -566,6 +569,141 @@ runTest('csv-import-10: MSSV khớp nhưng tên trong form khác — giữ tên 
 
   const same = csv.analyzeGoogleFormCsv(buildCsv(FORM5_HEADER, [['2026/11/25 9:00:00 SA', 'mau ten that', '99000801', 'Thứ Hai (30/11) - Ca Sáng', '', '', '', '']]), { month: 12, year: 2026 });
   assert.ok(!same.warnings.some(w => w.includes('KHÁC tên')), 'Khác dấu/hoa thường không phải tên lệch');
+});
+
+// ---------------------------------------------------------------------------
+// Vòng rà soát 2 của làn CSV
+// ---------------------------------------------------------------------------
+const NOV_OLD_HEADER = [
+  'Dấu thời gian', 'Họ và tên', 'Mã số sinh viên',
+  'Ngày 2–6/11/2026 — Chọn các buổi có thể làm',
+  'Ngày 9–13/11/2026 — Chọn các buổi có thể làm',
+  'Ngày 16–20/11/2026 — Chọn các buổi có thể làm',
+  'Ngày 23–27/11/2026 — Chọn các buổi có thể làm'
+];
+
+runTest('csv-import-04 (vòng 2): file Google Form của THÁNG KHÁC có một người để trống vẫn bị chặn, không xoá ca rảnh', async () => {
+  seed({
+    month: 12,
+    year: 2026,
+    availabilityKey: '2026-12',
+    students: [
+      student('99000911', 'Mẫu Nhầm Tháng Một', DEC_FULL()),
+      student('99000912', 'Mẫu Nhầm Tháng Hai', DEC_FULL())
+    ]
+  });
+  const text = buildCsv(NOV_OLD_HEADER, [
+    ['2026/10/30 9:00:00 SA', 'Mẫu Nhầm Tháng Một', '99000911', '2/11 (Thứ Hai) — Sáng', '', '', ''],
+    ['2026/10/30 9:05:00 SA', 'Mẫu Nhầm Tháng Hai', '99000912', '', '', '', '']
+  ]);
+  const report = csv.analyzeGoogleFormCsv(text, { month: 12, year: 2026 });
+  assert.ok(report.errors.some(e => e.includes('Không có CTV nào có ca rảnh trong tháng 12/2026')),
+    'File tháng 11 phải bị chặn bằng lỗi "Không có CTV nào có ca rảnh"');
+  assert.strictEqual(report.candidates.length, 0, 'Không được phát ứng viên XOÁ ca rảnh cho file sai tháng');
+
+  csv.openImportModal('google_form');
+  pickFile(text);
+  assert.strictEqual(admin.getState().importedCandidates.length, 0, 'Không có gì để xác nhận');
+  await csv.confirmImportStudents();
+  assert.deepStrictEqual(findStudent('99000912').monthlyAvailableShifts, DEC_FULL(),
+    'Ca rảnh tháng 12 phải còn nguyên');
+  assert.deepStrictEqual(findStudent('99000911').monthlyAvailableShifts, DEC_FULL());
+});
+
+runTest('csv-import-06 (vòng 2): dấu thời gian locale US được đọc tháng-trước cho CẢ FILE', async () => {
+  seed({
+    month: 12,
+    year: 2026,
+    availabilityKey: '2026-12',
+    students: [student('99000931', 'Mẫu Mỹ Một', {}), student('99000932', 'Mẫu Mỹ Hai', {})]
+  });
+  const report = csv.analyzeGoogleFormCsv(buildCsv(FORM5_HEADER, [
+    ['11/12/2026 9:00:00', 'Mẫu Mỹ Một', '99000931', 'Thứ Hai (30/11) - Ca Sáng', '', '', '', ''],
+    ['11/20/2026 9:00:00', 'Mẫu Mỹ Một', '99000931', 'Thứ Tư (02/12) - Ca Chiều', '', '', '', ''],
+    ['10/30/2026 9:00:00', 'Mẫu Mỹ Hai', '99000932', 'Thứ Hai (30/11) - Ca Sáng', '', '', '', ''],
+    ['11/2/2026 9:00:00', 'Mẫu Mỹ Hai', '99000932', 'Thứ Tư (02/12) - Ca Chiều', '', '', '', '']
+  ]), { month: 12, year: 2026 });
+  const byId = id => report.candidates.find(c => c.studentId === id);
+  assert.deepStrictEqual(byId('99000931').monthlyAvailableShifts[1], ['T4_C'], '20/11 mới hơn 12/11');
+  assert.deepStrictEqual(byId('99000932').monthlyAvailableShifts[1], ['T4_C'], '02/11 mới hơn 30/10');
+});
+
+runTest('csv-import-06 (vòng 2): file không phân định được ngày/tháng thì dùng thứ tự dòng và nói rõ', async () => {
+  seed({ month: 12, year: 2026, availabilityKey: '2026-12', students: [student('99000933', 'Mẫu Mơ Hồ', {})] });
+  const report = csv.analyzeGoogleFormCsv(buildCsv(FORM5_HEADER, [
+    ['11/05/2026 9:00:00', 'Mẫu Mơ Hồ', '99000933', 'Thứ Hai (30/11) - Ca Sáng', '', '', '', ''],
+    ['10/06/2026 9:00:00', 'Mẫu Mơ Hồ', '99000933', 'Thứ Tư (02/12) - Ca Chiều', '', '', '', '']
+  ]), { month: 12, year: 2026 });
+  assert.deepStrictEqual(report.candidates[0].monthlyAvailableShifts[1], ['T4_C'], 'Dòng sau cùng thắng');
+  assert.ok(!report.warnings.some(w => w.includes('đã dùng phản hồi mới nhất')),
+    'Không được khẳng định "mới nhất" khi không biết ngày hay tháng đứng trước');
+  assert.ok(report.warnings.some(w => w.includes('SAU CÙNG trong file') && w.includes('99000933')));
+});
+
+runTest('csv-import-09 (vòng 2): hai dấu " lạc trên hai dòng không gộp các dòng ở giữa', async () => {
+  seed({ month: 12, year: 2026, availabilityKey: '2026-12', students: [] });
+  const body = [
+    'Mau B,99000922,,CTV cũ,T2_S',
+    'Mau C,99000923,,CTV cũ,T2_S'
+  ];
+  const variants = [
+    ['Mau "A,99000921,,CTV cũ,T2_S', ...body, 'Mau "D,99000924,,CTV cũ,T2_S', 'Mau E,99000925,,CTV cũ,T2_S'],
+    ['"Mau A,99000921,,CTV cũ,T2_S', ...body, 'Mau "D,99000924,,CTV cũ,T2_S', 'Mau E,99000925,,CTV cũ,T2_S']
+  ];
+  variants.forEach((rows, idx) => {
+    const report = csv.analyzeStudentsCsv(['Họ và tên,MSSV,SĐT,Vai trò,Các ca rảnh', ...rows].join('\n'));
+    const ids = report.candidates.map(c => c.studentId);
+    ['99000922', '99000923', '99000925'].forEach(id => {
+      assert.ok(ids.includes(id), `Biến thể ${idx + 1}: CTV hợp lệ ${id} không được mất`);
+    });
+    assert.ok(!report.candidates.some(c => /\n|9900092\d/.test(c.fullName)),
+      `Biến thể ${idx + 1}: không được có Họ tên chứa dòng/MSSV của người khác`);
+  });
+  // Ô trích dẫn hợp lệ (đứng đầu ô) vẫn được phép xuống dòng.
+  const ok = csv.analyzeStudentsCsv('Họ và tên,MSSV,Ghi chú,Các ca rảnh\nMẫu Hợp Lệ,99000926, "a\nb",T2_S');
+  assert.strictEqual(ok.candidates.length, 1);
+  assert.deepStrictEqual(ok.candidates[0].availableShifts, ['T2_S']);
+});
+
+runTest('csv-import-01 (vòng 2): xem tháng cũ hơn tháng ca rảnh thì không cho "Thay thế toàn bộ"', async () => {
+  seed({
+    month: 11,
+    year: 2026,
+    availabilityKey: '2026-12',
+    students: [
+      student('99000941', 'Mẫu Thay Thế Một', DEC_FULL()),
+      student('99000942', 'Mẫu Thay Thế Hai', DEC_FULL())
+    ]
+  });
+  csv.openImportModal('roster');
+  const replaceRadio = document.getElementById('import-mode-replace');
+  const mergeRadio = document.getElementById('import-mode-merge');
+  mergeRadio.checked = false;
+  replaceRadio.checked = true;
+  pickFile('Họ và tên,MSSV,SĐT,Vai trò,Các ca rảnh\nMẫu Thay Thế Một,99000941,,CTV cũ,T2_S\nMẫu Thay Thế Hai,99000942,,CTV cũ,T2_S');
+  assert.ok(/được giữ nguyên/.test(validationText()), 'Tiền đề: hộp kiểm tra hứa giữ nguyên ca rảnh');
+  assert.strictEqual(replaceRadio.disabled, true, '"Thay thế" phải bị tắt');
+  assert.strictEqual(replaceRadio.checked, false, '"Thay thế" đang chọn phải bị bỏ chọn');
+  assert.strictEqual(mergeRadio.checked, true, 'Chuyển về "Gộp"');
+
+  // Lớp chặn thứ hai: radio "Thay thế" vẫn được đọc là đang chọn lúc xác nhận.
+  const origQuery = document.querySelector;
+  document.querySelector = (sel) => (sel === 'input[name="importMode"]:checked' ? { value: 'replace' } : null);
+  try {
+    let timer;
+    const result = await Promise.race([
+      csv.confirmImportStudents().then(() => 'done'),
+      new Promise(resolve => { timer = setTimeout(() => resolve('timeout'), 2000); })
+    ]);
+    clearTimeout(timer);
+    assert.strictEqual(result, 'done', 'Xác nhận phải kết thúc (bị từ chối), không treo');
+  } finally {
+    document.querySelector = origQuery;
+  }
+  assert.deepStrictEqual(findStudent('99000941').monthlyAvailableShifts, DEC_FULL(),
+    'Ca rảnh tháng 12 không được bị xoá bởi "Thay thế"');
+  assert.deepStrictEqual(findStudent('99000942').monthlyAvailableShifts, DEC_FULL());
+  assert.strictEqual(mockLocalStorage.getItem(KEY_AVAIL), '2026-12');
 });
 
 // ---------------------------------------------------------------------------
