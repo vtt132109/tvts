@@ -45,7 +45,8 @@ const suites = [
   { name: 'Danh Sách File Deploy Khớp Thẻ Script & Stylesheet (Deploy Manifest Guard)', script: 'deploy_manifest.test.js' },
   { name: 'Hợp Đồng Giao Diện & Ratchet Ngân Sách UI (UI Contract Guard)', script: 'ui_contract.test.js' },
   { name: 'Sơ Đồ Ghế & Bảng Sự Kiện Đăng Ký Trực Tuyến (Event Board)', script: 'event_board.test.js' },
-  { name: 'Xoá Sự Kiện Phải Biến Khỏi Trang Sinh Viên: Đẩy Cloud, Cờ Dirty & Bảng Rỗng (Event Delete Sync)', script: 'event_delete_sync.test.js' }
+  { name: 'Xoá Sự Kiện Phải Biến Khỏi Trang Sinh Viên: Đẩy Cloud, Cờ Dirty & Bảng Rỗng (Event Delete Sync)', script: 'event_delete_sync.test.js' },
+  { name: 'Đồng Bộ Sự Kiện: Riêng Tư tvts_public, Xoá Hết, Xung Đột & Đẩy Treo (Event Sync Hardening)', script: 'event_sync_hardening.test.js' }
 ];
 
 console.log('╔══════════════════════════════════════════════════════════════════╗');
