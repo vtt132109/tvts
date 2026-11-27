@@ -543,7 +543,7 @@
               <button class="btn btn-secondary" id="btn-toggle-publish-schedule"><span id="btn-publish-schedule-icon">📢</span> <span id="btn-publish-schedule-text">Công Bố Lịch Cho SV</span></button>
               <button class="btn btn-secondary" id="btn-quick-copy-sheet"><span>📋 Copy (Ctrl+V)</span></button>
               <button class="btn btn-secondary btn-sm" id="btn-export-csv"><span>📥 CSV</span></button>
-              <button class="btn btn-secondary btn-sm" id="btn-print-schedule" title="Tự chụp bản sao lưu, chuyển sang xem cả 4 tuần rồi mới in"><span>🖨️ In Lịch (Cả Tháng)</span></button>
+              <button class="btn btn-secondary btn-sm" id="btn-print-schedule" title="Tự chụp bản sao lưu, chuyển sang xem cả tháng rồi mới in"><span>🖨️ In Lịch (Cả Tháng)</span></button>
             </div>
           </section>
 
@@ -630,6 +630,26 @@
                 bị khoá (muốn mở lại thì bỏ công bố); SV cần đổi ca thì dùng mục Đổi Ca.
               </p>
               <p class="needs-action-count" id="need-reg-deadline-text" hidden></p>
+            </div>
+          </li>
+
+          <!-- 4 · Đăng ký thiếu tuần so với số tuần của tháng.
+               Khác ba mục trên, CẢ MỤC này mang `hidden` chứ không chỉ ô số:
+               tháng nào cũng hiện thì panel dài thêm một dòng vĩnh viễn cho
+               một việc hầu như không bao giờ có. js/admin.js bỏ `hidden` khi
+               thật sự có người đăng ký thiếu tuần. -->
+          <li class="needs-action-item" id="need-item-missing-week" hidden>
+            <span class="needs-action-icon" aria-hidden="true">🗓️</span>
+            <div class="needs-action-body">
+              <p class="needs-action-q">4. Ai đăng ký thiếu tuần của tháng này?</p>
+              <p class="needs-action-where">
+                Từ 12/2026, một tháng có thể có <strong>5 tuần</strong> (tuần thuộc tháng
+                chứa ngày thứ năm của nó). Đăng ký gửi theo mẫu cũ chỉ có 4 tuần nên
+                <strong>tuần cuối bị tính là 0 ca rảnh</strong> — người đó sẽ không bao giờ
+                được xếp vào tuần đó. Mở <strong>👥 Quản Lý Sinh Viên</strong> → <em>Sửa</em>
+                để tick bù, hoặc nhập lại file phản hồi Google Form đủ số cột tuần.
+              </p>
+              <p class="needs-action-count" id="need-count-missing-week" hidden></p>
             </div>
           </li>
         </ol>
@@ -810,12 +830,12 @@
               <button type="button" class="view-mode-btn active" data-mode="single" id="btn-view-single-week" title="Xem chi tiết từng tuần">
                 <span>📑 Từng Tuần</span>
               </button>
-              <button type="button" class="view-mode-btn" data-mode="master" id="btn-view-master-month" title="Xem toàn cảnh cả 4 tuần trong tháng (40 ca)">
+              <button type="button" class="view-mode-btn" data-mode="master" id="btn-view-master-month" title="Xem toàn cảnh tất cả các tuần trong tháng">
                 <span>🌐 Toàn Cảnh 1 Tháng</span>
               </button>
             </div>
 
-            <!-- Bộ chọn 4 Tuần Trong Tháng (chỉ hiển thị khi ở chế độ Xem Từng Tuần) -->
+            <!-- Bộ chọn tuần trong tháng: 4 hoặc 5 nút (chỉ hiện ở chế độ Xem Từng Tuần) -->
             <div id="admin-single-week-controls" class="grid-toolbar-group">
               <span class="grid-toolbar-label">🗓️ Tuần:</span>
               <div class="filter-group" id="admin-week-selector">
@@ -823,6 +843,11 @@
                 <button class="filter-btn" data-week="2" id="btn-admin-week-2">Tuần 2</button>
                 <button class="filter-btn" data-week="3" id="btn-admin-week-3">Tuần 3</button>
                 <button class="filter-btn" data-week="4" id="btn-admin-week-4">Tuần 4</button>
+                <!-- Tuần 5 chỉ tồn tại ở những tháng 5 tuần (quy tắc "tuần thuộc
+                     tháng chứa ngày thứ năm", áp từ 12/2026). Nút nằm sẵn trong
+                     HTML và được js/admin.js bỏ `hidden` khi tháng có 5 tuần:
+                     dựng bằng JS thì id sẽ mất khỏi ảnh chụp ui_ids.json. -->
+                <button class="filter-btn" data-week="5" id="btn-admin-week-5" hidden>Tuần 5</button>
               </div>
             </div>
 
@@ -836,7 +861,7 @@
             </div>
           </div>
 
-          <!-- Chế độ Xem Toàn Cảnh Cả Tháng (Render 4 tuần cùng lúc - Task 16) -->
+          <!-- Chế độ Xem Toàn Cảnh Cả Tháng (render mọi tuần của tháng - Task 16) -->
           <div id="admin-master-month-wrapper" class="master-month-wrapper" style="display: none;">
             <!-- Thanh điều hướng & Kéo trượt 1 Tháng -->
             <div class="master-month-nav-bar">
@@ -851,7 +876,7 @@
               </div>
 
               <div class="master-nav-right">
-                <span class="master-scroll-hint">💡 Cuộn ngang hoặc dùng nút mũi tên để xem 4 tuần</span>
+                <span class="master-scroll-hint">💡 Cuộn ngang hoặc dùng nút mũi tên để xem cả tháng</span>
                 <div class="master-arrow-btns">
                   <button type="button" class="btn btn-secondary btn-sm master-arrow-btn" id="btn-master-scroll-left" title="Cuộn sang trái (Tuần trước)">
                     <span>◀ Tuần Trước</span>
@@ -863,19 +888,19 @@
 
                 <!-- Đổi kiểu hiển thị: Cuộn Ngang ↔ Xếp Dọc -->
                 <div class="view-mode-toggle master-layout-toggle" id="master-layout-toggle">
-                  <button type="button" class="view-mode-btn active" id="btn-layout-horizontal" title="Hiển thị cuộn ngang 4 tuần liên tiếp">
+                  <button type="button" class="view-mode-btn active" id="btn-layout-horizontal" title="Hiển thị cuộn ngang các tuần liên tiếp">
                     <span>↔️ Cuộn Ngang</span>
                   </button>
-                  <button type="button" class="view-mode-btn" id="btn-layout-vertical" title="Hiển thị xếp dọc 4 tuần">
+                  <button type="button" class="view-mode-btn" id="btn-layout-vertical" title="Hiển thị xếp dọc các tuần">
                     <span>↕️ Xếp Dọc</span>
                   </button>
                 </div>
               </div>
             </div>
 
-            <!-- Container 4 tuần có hỗ trợ cuộn mượt và kéo chuột -->
+            <!-- Container các tuần của tháng, hỗ trợ cuộn mượt và kéo chuột -->
             <div id="admin-master-month-container" class="master-month-container layout-horizontal">
-              <!-- Render 4 tuần liên tiếp tại đây -->
+              <!-- Render các tuần liên tiếp tại đây -->
             </div>
           </div>
 
@@ -941,7 +966,7 @@
             <button class="btn btn-secondary btn-sm btn--tonal btn-import-form" id="btn-open-import-modal" aria-haspopup="dialog" title="Nhập hàng loạt sinh viên từ file Excel / CSV khảo sát">
               <span>📥 Nhập Từ Excel / CSV</span>
             </button>
-            <button class="btn btn-secondary btn-sm btn--tonal btn-import-form" id="btn-open-form-import" aria-haspopup="dialog" title="Nhập file CSV phản hồi Google Form (4 cột ngày) cho tháng đang mở">
+            <button class="btn btn-secondary btn-sm btn--tonal btn-import-form" id="btn-open-form-import" aria-haspopup="dialog" title="Nhập file CSV phản hồi Google Form (4 hoặc 5 cột tuần) cho tháng đang mở">
               <span>📥 Nhập Google Form</span>
             </button>
             <button class="btn btn-secondary btn-sm btn--tonal btn-import-form" id="btn-load-ute-preset" title="Nạp nhanh danh sách CTV chuẩn của Ban Tuyển Sinh HCM-UTE">
@@ -1172,7 +1197,7 @@
                 <div class="form-hint" id="student-shift-summary" style="font-size: 0.8rem; margin-top: 0.15rem;">Tháng này: 0 lượt ca</div>
               </div>
               <div style="display: flex; gap: 0.35rem; align-items: center;">
-                <button type="button" class="btn-chip" id="btn-admin-quick-all">Cả 4 tuần</button>
+                <button type="button" class="btn-chip" id="btn-admin-quick-all">Cả tháng</button>
                 <button type="button" class="btn-chip" id="btn-admin-quick-clear">Xóa hết</button>
                 <button type="button" class="btn btn-warning-outline btn-sm" id="btn-admin-modal-clear-shifts">🧹 Đưa về 0 ca</button>
               </div>
@@ -1350,12 +1375,14 @@
             <select id="export-range-select" class="form-input excel-select-range" aria-label="Phạm Vi Xuất Lịch">
               <option value="30days_month" selected>🗓️ Trọn Vẹn 1 Tháng (30 ngày liên tục có T7, CN chuẩn mẫu)</option>
               <option value="20days_4weeks">🗓️ 4 Tuần Hành Chính (20 ngày Thứ 2 đến Thứ 6)</option>
+              <option value="25days_5weeks">🗓️ 5 Tuần Hành Chính (25 ngày Thứ 2 đến Thứ 6)</option>
               <option value="14days_full">14 ngày liên tục (2 tuần có T7, CN)</option>
               <option value="10days_2weeks">10 ngày hành chính (2 tuần T2 - T6)</option>
               <option value="5days_w1">5 ngày hành chính (Tuần 1: Thứ 2 đến Thứ 6)</option>
               <option value="5days_w2">5 ngày hành chính (Tuần 2: Thứ 2 đến Thứ 6)</option>
               <option value="5days_w3">5 ngày hành chính (Tuần 3: Thứ 2 đến Thứ 6)</option>
               <option value="5days_w4">5 ngày hành chính (Tuần 4: Thứ 2 đến Thứ 6)</option>
+              <option value="5days_w5">5 ngày hành chính (Tuần 5: Thứ 2 đến Thứ 6 — chỉ tháng 5 tuần)</option>
             </select>
           </div>
 
@@ -1685,14 +1712,14 @@
 
           <!-- Hộp hướng dẫn & gợi ý -->
           <div class="backup-tips">
-            💡 <em><strong>Mẹo an toàn:</strong> Khi bạn bấm "Khôi Phục Nhanh", toàn bộ hệ thống (danh sách sinh viên, lịch phân công 4 tuần, cấu hình cổng và tài khoản cán bộ) sẽ được đưa về chính xác trạng thái của thời điểm sao lưu đó. Khi bạn bấm "Khởi Tạo Lịch Tháng Mới", hệ thống cũng sẽ tự động lưu 1 snapshot vào danh sách này.</em>
+            💡 <em><strong>Mẹo an toàn:</strong> Khi bạn bấm "Khôi Phục Nhanh", toàn bộ hệ thống (danh sách sinh viên, lịch phân công cả tháng, cấu hình cổng và tài khoản cán bộ) sẽ được đưa về chính xác trạng thái của thời điểm sao lưu đó. Khi bạn bấm "Khởi Tạo Lịch Tháng Mới", hệ thống cũng sẽ tự động lưu 1 snapshot vào danh sách này.</em>
           </div>
         </div>
 
         <!-- Tab 1: Xuất Bản Sao Lưu -->
         <div class="backup-tab-content" id="tab-export-backup" style="display: none;">
           <p class="modal-lead">
-            Tải về toàn bộ cơ sở dữ liệu hệ thống (Danh sách sinh viên, Cấu hình cổng, Bảng phân công 4 tuần, Đề xuất đổi ca và Tài khoản cán bộ) thành 1 file <code>.json</code> an toàn để lưu trữ dự phòng định kỳ.
+            Tải về toàn bộ cơ sở dữ liệu hệ thống (Danh sách sinh viên, Cấu hình cổng, Bảng phân công cả tháng, Đề xuất đổi ca và Tài khoản cán bộ) thành 1 file <code>.json</code> an toàn để lưu trữ dự phòng định kỳ.
           </p>
 
           <div class="backup-stat-grid" id="backup-current-stats">
@@ -1701,7 +1728,7 @@
               <div class="backup-stat-label">Sinh Viên Đăng Ký</div>
             </div>
             <div class="backup-stat-card">
-              <div class="backup-stat-num" id="backup-stat-weeks">4</div>
+              <div class="backup-stat-num" id="backup-stat-weeks">—</div>
               <div class="backup-stat-label">Tuần Lịch Trực</div>
             </div>
             <div class="backup-stat-card">
@@ -1761,7 +1788,7 @@
         <!-- Tab 3: Khởi Tạo Tháng Mới -->
         <div class="backup-tab-content" id="tab-new-month-reset" style="display: none;">
           <p class="modal-lead">
-            Khi bước sang kỳ tuyển sinh tháng mới, bạn có thể lưu trữ lịch trực tháng cũ và làm sạch bảng 4 tuần để chuẩn bị phân công mới, <strong>trong khi vẫn bảo tồn 100% danh sách sinh viên đăng ký</strong>.
+            Khi bước sang kỳ tuyển sinh tháng mới, bạn có thể lưu trữ lịch trực tháng cũ và làm sạch bảng phân công cả tháng để chuẩn bị phân công mới, <strong>trong khi vẫn bảo tồn 100% danh sách sinh viên đăng ký</strong>.
           </p>
 
           <div class="tonal-banner tonal-banner--warn">
@@ -1770,7 +1797,7 @@
             </h4>
             <ul class="backup-danger-list">
               <li>Tự động tạo 1 bản sao lưu dự phòng kỳ cũ trước khi đặt lại.</li>
-              <li>Xóa sạch lịch phân công 4 tuần để xếp ca từ đầu.</li>
+              <li>Xóa sạch lịch phân công cả tháng để xếp ca từ đầu.</li>
               <li>Xóa các đề xuất đổi ca của kỳ cũ.</li>
               <li><strong>Giữ nguyên:</strong> Toàn bộ danh sách CTV đã đăng ký và cấu hình tài khoản Admin.</li>
             </ul>
@@ -1792,7 +1819,7 @@
 
   <!-- ====================================================================
        MODAL 6: BẢNG CHẤM CÔNG CTV THEO THÁNG (PAYROLL-01)
-       Tổng hợp ca trực văn phòng 4 tuần + các sự kiện ngoại kiểm đi tour
+       Tổng hợp ca trực văn phòng cả tháng + các sự kiện ngoại kiểm đi tour
        ==================================================================== -->
   <div class="modal-overlay modal-backdrop" id="modal-month-payroll" role="dialog" aria-modal="true" aria-labelledby="month-payroll-title" tabindex="-1" style="display: none;">
     <div class="modal-content payroll-modal-dialog modal-size-xl">
@@ -1808,7 +1835,7 @@
               📋 BẢNG CHẤM CÔNG CTV - THÁNG 10/2026
             </h3>
             <p class="modal-subtitle" id="month-payroll-subtitle">
-              Tổng hợp số ca trực văn phòng luân phiên 4 tuần của cộng tác viên tuyển sinh
+              Tổng hợp số ca trực văn phòng luân phiên cả tháng của cộng tác viên tuyển sinh
             </p>
           </div>
         </div>
@@ -1836,7 +1863,7 @@
               🏢
             </div>
             <div>
-              <div class="payroll-stat-label">Tổng Ca Trực VP (4 tuần)</div>
+              <div class="payroll-stat-label">Tổng Ca Trực VP (cả tháng)</div>
               <div class="stat-value" id="payroll-stat-office-shifts">0</div>
             </div>
           </div>
@@ -1949,7 +1976,7 @@
         
         <div class="payroll-detail-group">
           <div class="payroll-detail-head">
-            <span>🏢 Các Ca Trực Văn Phòng (4 Tuần):</span>
+            <span>🏢 Các Ca Trực Văn Phòng (Cả Tháng):</span>
             <span class="badge badge-office-count" id="payroll-detail-office-count">0 ca</span>
           </div>
           <ul class="payroll-detail-list" id="payroll-detail-office-list">
