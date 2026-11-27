@@ -679,6 +679,48 @@ function paintSlotAvailability() {
     return null;
   }
 
+  /**
+   * Máy này đã có dữ liệu THỜI KỲ THÁNG chưa (tháng áp dụng, lịch tháng, kho
+   * 2 tuần hoặc kho mọi tháng). Có rồi thì bảng 1 tuần kiểu cũ KHÔNG còn là
+   * nguồn lịch hợp lệ: nó không mang tháng/ngày nào, và nó luôn còn nằm trên
+   * máy sinh viên (bảng điều hành chép tuần đang xem vào khoá này, Cloud
+   * công bố nó, còn lần kéo về không bao giờ xoá khoá đó).
+   * Đọc lỗi thì coi như CÓ: thà "chưa công bố" còn hơn vẽ bảng không rõ tháng.
+   */
+  function hasMonthEraData() {
+    try {
+      return [
+        STORAGE_KEYS.ACTIVE_MONTH,
+        STORAGE_KEYS.MONTH_SCHEDULE,
+        STORAGE_KEYS.TWO_WEEK_SCHEDULE,
+        STORAGE_KEYS.ALL_MONTHS
+      ].some(key => !!localStorage.getItem(key));
+    } catch (e) {
+      return true;
+    }
+  }
+
+  /**
+   * Bảng 1 tuần kiểu cũ, CHỈ khi máy chưa có chút dữ liệu tháng nào.
+   *
+   * D4: readMonthScheduleStore() trả null cho bản công bố lệch lịch hoặc của
+   * tháng khác. Trước đây mọi chỗ đọc lịch rơi tiếp về khoá 1 tuần này, nên
+   * chốt chặn bị vượt: bảng của kỳ trước hiện dưới nhãn "Tuần 1 · 30/11 –
+   * 04/12/2026" kèm "đã công bố", tuần nào cũng cùng một bảng, tra cứu MSSV
+   * đếm ca và hộp Đổi Ca cho gửi đề xuất trỏ vào ngày sai.
+   */
+  function readLegacyWeekSchedule() {
+    return hasMonthEraData() ? null : readWeekScheduleStore();
+  }
+
+  /**
+   * Lịch ĐÃ CÔNG BỐ của tháng đang áp dụng — MỘT CỬA cho bảng lịch trực, nhãn
+   * biên tuần, tra cứu MSSV và hộp Đổi Ca, để chốt chặn D4 không bị vòng qua.
+   */
+  function currentPublishedSchedule() {
+    return readMonthScheduleStore() || readLegacyWeekSchedule();
+  }
+
   /** Lấy danh sách CTV từ store, không ghi đè dữ liệu đang có. */
   function loadAllStudents() {
     try {
@@ -697,6 +739,11 @@ function paintSlotAvailability() {
 
   // State
   let viewWeek = 1;
+  // Tháng áp dụng ("năm-tháng") mà `viewWeek` được chọn cho, và người xem đã
+  // tự bấm Tuần trước/Tuần sau hay chưa. Dữ liệu Cloud về sau lúc khởi tạo
+  // (đổi tháng, 5 -> 4 tuần) thì tuần mở đầu phải được chọn LẠI theo hôm nay.
+  let weekResolvedFor = '';
+  let userSteppedWeek = false;
   let regConfig = null;
   let isRegOpen = true;
   // Lịch tháng đã được Ban Điều Hành công bố hay chưa (regConfig.publishSchedule).
@@ -1054,6 +1101,7 @@ function paintSlotAvailability() {
         || e.key === STORAGE_KEYS.ACTIVE_MONTH
         || e.key === STORAGE_KEYS.STUDENTS) {
         syncMonthLabelsUI();
+        reResolveTimetableWeekIfStale();
         renderCommonSchedule();
         paintSlotAvailability();
         // Dữ liệu lịch vừa đổi: tính lại danh sách ca của MSSV ĐANG TÔ ĐỎ.
@@ -1075,6 +1123,7 @@ function paintSlotAvailability() {
         || touched(STORAGE_KEYS.TWO_WEEK_SCHEDULE) || touched(STORAGE_KEYS.STUDENTS)) {
         syncMonthLabelsUI();
         switchRegWeek(currentRegWeek);
+        reResolveTimetableWeekIfStale();
         renderCommonSchedule();
         refreshLookupAfterDataChange();
       }
@@ -1948,10 +1997,12 @@ function paintSlotAvailability() {
       // phải bấm Tab qua cả 5 tab mới tới được nội dung.
       tab.setAttribute('tabindex', isActive ? '0' : '-1');
       // aria-labelledby của panel phải trỏ tới tab ĐANG CHỌN, không phải
-      // tab tuần 1 cố định.
+      // tab tuần 1 cố định. Chỉ tab ĐANG CHỌN được ghi: ghi cho mọi tab thì
+      // tab cuối (Tuần 5, bị ẩn ở tháng 4 tuần) luôn thắng và panel bị đọc là
+      // "Tuần 5" cho một tuần không có trong tháng.
       const panelId = tab.getAttribute('aria-controls');
       const panel = panelId ? document.getElementById(panelId) : null;
-      if (panel && tab.id) panel.setAttribute('aria-labelledby', tab.id);
+      if (isActive && panel && tab.id) panel.setAttribute('aria-labelledby', tab.id);
     });
 
     if (week === 'all') {
@@ -2464,7 +2515,7 @@ function paintSlotAvailability() {
   function viewedMonthHasSchedule() {
     try {
       if (selectedMonth === 'prev') return !!getPrevMonthSchedule();
-      return !!(readMonthScheduleStore() || readWeekScheduleStore());
+      return !!currentPublishedSchedule();
     } catch (err) {
       return false;
     }
@@ -2523,8 +2574,7 @@ function paintSlotAvailability() {
 
   /** Mở lịch ở tuần chứa hôm nay (luôn thuộc tháng đang áp dụng). */
   function goToTodayWeek() {
-    selectedMonth = 'current';
-    viewWeek = clampViewWeek(todayWeekInfo().week, 'current');
+    initTimetableWeekSelection();
     updateMonthSwitcherUI();
     renderCommonSchedule();
   }
@@ -2535,17 +2585,42 @@ function paintSlotAvailability() {
     if (!next) return;
     selectedMonth = next.month;
     viewWeek = next.week;
+    userSteppedWeek = true;
     updateMonthSwitcherUI();
     renderCommonSchedule();
   }
 
+  /** Khoá "năm-tháng" của tháng đang áp dụng. */
+  function activeMonthKey() {
+    const cur = getActiveMonth();
+    return `${cur.year}-${cur.month}`;
+  }
+
   /**
    * Chọn tuần mở đầu: tuần chứa hôm nay của tháng đang áp dụng.
-   * Gọi MỘT lần lúc khởi tạo, trước lần vẽ lịch đầu tiên.
+   * Gọi lúc khởi tạo, khi bấm "Tuần hiện tại", và khi dữ liệu về làm tuần đã
+   * chọn hết đúng (xem reResolveTimetableWeekIfStale).
    */
   function initTimetableWeekSelection() {
     selectedMonth = 'current';
     viewWeek = clampViewWeek(todayWeekInfo().week, 'current');
+    weekResolvedFor = activeMonthKey();
+    userSteppedWeek = false;
+  }
+
+  /**
+   * Dữ liệu lịch vừa đổi (Cloud kéo về, Admin ở tab khác): chọn lại tuần mở
+   * đầu nếu tháng áp dụng đã khác tháng mà `viewWeek` được chọn cho, hoặc
+   * người xem chưa tự bước tuần. Trước đây tuần chỉ được chọn MỘT lần lúc
+   * khởi tạo theo tháng còn trong bộ nhớ: lần đầu vào trang (tháng dự phòng
+   * 10/2026) mở nhầm Tuần 4, còn sau chuyển kỳ 5 -> 4 tuần thì `viewWeek` = 5
+   * không tồn tại — bảng báo "đang tổng hợp lịch" dù lịch đã công bố và cả
+   * hai nút bước tuần cùng tắt.
+   */
+  function reResolveTimetableWeekIfStale() {
+    if (!userSteppedWeek || weekResolvedFor !== activeMonthKey()) {
+      initTimetableWeekSelection();
+    }
   }
 
   /**
@@ -2655,6 +2730,11 @@ function paintSlotAvailability() {
     // Nhãn tuần, trạng thái nút điều hướng và dòng kết quả tra cứu phải cập
     // nhật ở MỌI lần vẽ lại (đổi tuần, đổi tháng, dữ liệu từ Cloud về), nên
     // chúng được móc vào đây chứ không vá vào DOM sau mỗi chỗ gọi.
+    //
+    // Kẹp `viewWeek` NGAY TẠI ĐÂY để bảng, nhãn tuần, pill trạng thái và chuỗi
+    // bước tuần luôn nói về CÙNG một tuần có thật (tháng vừa đổi 5 -> 4 tuần
+    // không được để lại Tuần 5 ma).
+    viewWeek = clampViewWeek(viewWeek, selectedMonth);
     updateWeekNavUI();
     if (!elements.timetableGrid) {
       lookupViewWeekCount = 0;
@@ -2679,7 +2759,8 @@ function paintSlotAvailability() {
         if (month) {
           scheduleResult = weekResultOfSchedule(month, viewWeek);
         } else {
-          scheduleResult = readWeekScheduleStore();
+          // D4: bản tháng bị chốt chặn loại thì KHÔNG rơi về bảng 1 tuần cũ.
+          scheduleResult = readLegacyWeekSchedule();
         }
       }
     } catch (err) {
@@ -3022,9 +3103,8 @@ function paintSlotAvailability() {
    */
   function refreshLookupAfterDataChange() {
     if (!lookupMssv) return;
-    const sched = selectedMonth === 'prev'
-      ? getPrevMonthSchedule()
-      : (readMonthScheduleStore() || readWeekScheduleStore());
+    // Trang sinh viên chỉ xem tháng đang áp dụng (bộ chọn tháng đã bỏ).
+    const sched = currentPublishedSchedule();
     currentLookupShifts = extractStudentShiftsFromSchedule(lookupMssv, sched);
     renderCommonSchedule();
   }
@@ -3058,11 +3138,9 @@ function paintSlotAvailability() {
       return;
     }
 
-    const monthObj = selectedMonth === 'prev' ? getPrevActiveMonth() : getActiveMonth();
+    const monthObj = getActiveMonth();
     const monthLabel = formatMonthLabel(monthObj.month, monthObj.year);
-    const sched = selectedMonth === 'prev'
-      ? getPrevMonthSchedule()
-      : (readMonthScheduleStore() || readWeekScheduleStore());
+    const sched = currentPublishedSchedule();
     const counts = countLookupShifts(sched);
     // Số ca của BẢNG ĐANG XEM do renderCommonSchedule() đếm trên đúng bảng nó
     // vừa in ra (xem lookupViewWeekCount), nên không lệch với các ô đang đỏ.
@@ -3072,7 +3150,7 @@ function paintSlotAvailability() {
 
     if (counts.total === 0) {
       box.innerHTML = `${svIcon('info')}<span>Không tìm thấy ca trực của MSSV ${mssvHtml}`
-        + ` trong ${escapeHtml(monthLabel)}. Kiểm tra lại MSSV hoặc đổi sang tháng khác.</span>`;
+        + ` trong ${escapeHtml(monthLabel)}. Kiểm tra lại MSSV.</span>`;
       box.className = 'sv-tt-lookup-status sv-tt-lookup-status--empty';
     } else {
       box.innerHTML = `${svIcon('check-circle')}<span>MSSV ${mssvHtml} có`
@@ -3212,9 +3290,11 @@ function paintSlotAvailability() {
       return;
     }
 
-    // Chưa có lịch nào được công bố thì không có gì để tô.
-    const currentSched = readMonthScheduleStore() || readWeekScheduleStore();
-    if (!currentSched && !getPrevMonthSchedule()) {
+    // Chưa có lịch nào được công bố thì không có gì để tô. Chỉ xét THÁNG ĐANG
+    // ÁP DỤNG: lịch lưu trữ tháng trước không còn xem được trên trang này, nên
+    // nó không được làm tắt câu "chưa công bố" rồi báo sai "không tìm thấy".
+    const currentSched = currentPublishedSchedule();
+    if (!currentSched) {
       lookupMssv = '';
       lookupMssvRaw = '';
       currentLookupShifts = [];
@@ -3563,7 +3643,7 @@ function paintSlotAvailability() {
     let schedulePublished = false;
     try {
       const monthSched = readMonthScheduleStore();
-      const sched = monthSched || readWeekScheduleStore();
+      const sched = monthSched || readLegacyWeekSchedule();
       schedulePublished = !!sched;
       if (monthSched && Array.isArray(monthSched.weeks) && monthSched.weeks.length > 0) {
         // Giữ `weekNumber` của bản lưu: hộp thoại Đổi Ca gửi weekNum lên

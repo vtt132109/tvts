@@ -197,3 +197,53 @@ test('sinh viên: bản công bố 12/2026 theo lịch CŨ bị coi là chưa c�
   await expect(page.locator('#student-timetable-grid')).toContainText('Đang Tổng Hợp Lịch');
   await expect(page.locator('#student-timetable-grid')).not.toContainText('Nguyen Test Mot');
 });
+
+test('sinh viên: bản tháng bị chốt chặn + bảng 1 tuần cũ còn trên máy -> vẫn chưa công bố', async ({ page }) => {
+  // Bảng 1 tuần kiểu cũ luôn còn trên máy sinh viên (Cloud công bố
+  // scheduleResult). Trước đây bản tháng bị D4 loại thì cổng rơi về nó và
+  // in bảng của kỳ trước dưới nhãn 12/2026 kèm "đã công bố".
+  const local = localFor(12, 2026, { published: true });
+  local.ts_scheduler_month_result = JSON.stringify(makeSchedule(11, 2026));
+  local.ts_scheduler_schedule_result = JSON.stringify({
+    timestamp: Date.now(),
+    scheduleTable: makeSchedule(11, 2026).weeks[0].scheduleTable
+  });
+
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await openPortal(page, local);
+
+  await expect(page.locator('#student-timetable-grid')).toContainText('Đang Tổng Hợp Lịch');
+  await expect(page.locator('#student-timetable-grid')).not.toContainText('Nguyen Test Mot');
+  await expect(page.locator('#schedule-status-banner')).toContainText('Đang chờ xếp lịch');
+});
+
+test('sinh viên: nút bước tuần bị tắt trông khác nút bấm được', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await openPortal(page, localFor(12, 2026, { published: true }));
+  await page.evaluate(() => {
+    for (let i = 0; i < 8; i++) window.studentTestHelper.stepTimetableWeek(-1);
+  });
+
+  const prev = page.locator('#btn-student-week-prev');
+  const next = page.locator('#btn-student-week-next');
+  await expect(prev).toBeDisabled();
+  await expect(next).toBeEnabled();
+  // Đưa chuột ra chỗ khác để không đo nhầm trạng thái :hover.
+  await page.mouse.move(0, 0);
+  const look = (loc) => loc.evaluate(el => {
+    const cs = getComputedStyle(el);
+    return `${cs.color}|${cs.opacity}|${cs.backgroundColor}`;
+  });
+  expect(await look(prev)).not.toBe(await look(next));
+});
+
+for (const width of [600, 620, 635]) {
+  test(`sinh viên ${width}px: tháng 5 tuần không cuộn ngang thanh tab`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await openPortal(page, localFor(12, 2026, { published: false }));
+    const strip = page.locator('#reg-week-tabs');
+    await expect(strip).toHaveAttribute('data-week-count', '5');
+    const fits = await strip.evaluate(el => el.scrollWidth <= el.clientWidth + 1);
+    expect(fits).toBe(true);
+  });
+}

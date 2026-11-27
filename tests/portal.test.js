@@ -840,7 +840,13 @@ runTest('Tra cứu: MSSV lưu kèm khoảng trắng -> bảng tô đỏ và dòn
 
 runTest('Tra cứu: kho lưu kiểu cũ (một tuần) -> số ca "tuần đang xem" khớp ô đỏ', () => {
   const helper = global.window.studentTestHelper;
+  // Máy THUẦN kiểu cũ: không có chút dữ liệu tháng nào. Bảng 1 tuần chỉ còn
+  // được vẽ trong đúng trường hợp này (D4) — có ACTIVE_MONTH / lịch tháng /
+  // kho mọi tháng thì nó bị bỏ qua, xem tests/student_d4_week_guards.test.js.
   mockLocalStorage.removeItem('ts_scheduler_month_result');
+  mockLocalStorage.removeItem('ts_scheduler_two_week_result');
+  mockLocalStorage.removeItem('ts_scheduler_all_months_v1');
+  mockLocalStorage.removeItem('ts_scheduler_active_month_v1');
   mockLocalStorage.setItem('ts_scheduler_schedule_result', JSON.stringify({
     timestamp: Date.now(),
     scheduleTable: {
