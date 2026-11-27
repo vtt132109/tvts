@@ -593,7 +593,7 @@ runTest('3.2: Ô tick của ngày lễ bị vô hiệu hoá và nói CHỮ "Ngh�
     'Đổi sang tuần không có lễ phải mở lại ô Thứ Sáu');
   assert.strictEqual(p.cbOf('T6_S').getAttribute('aria-label'), 'Rảnh Sáng Thứ Sáu',
     'Nhãn gốc của ô phải được trả lại, không giữ mãi nhãn "Nghỉ lễ" của tuần trước');
-});
+});
 runTest('3.2b: Lần đánh giá cổng đăng ký định kỳ KHÔNG mở lại ô nghỉ lễ', () => {
   const p = bootPortal({ store: activeMonthStore(12, 2026) });
   p.helper.switchRegWeek(5);
@@ -896,6 +896,218 @@ runTest('6.3: Ma trận tháng 4 tuần không có ô nào bị vô hiệu hoá'
       assert.strictEqual(cb.disabled, false, `Tuần ${w}: ${cb.value} không được bị khoá`);
     });
   });
+});
+
+// ===========================================================================
+console.log('\n▶ [NHÓM 7] Những lỗ còn lại của D4: sai THÁNG, sai NĂM, hộp Đổi Ca, đổi N giữa phiên');
+// ===========================================================================
+
+runTest('7.1: Bản công bố của THÁNG KHÁC bị coi như chưa công bố (không vẽ 11/2026 dưới tiêu đề 12/2026)', () => {
+  const member = { id: 'sv-fake-1', studentId: '90000001', fullName: 'Nguyen Test Mot' };
+  // Lịch 11/2026 HOÀN TOÀN ĐÚNG quy tắc của chính nó, nên chốt chặn "lệch
+  // lịch" cho qua. Cửa sổ này mở ra thật lúc chuyển kỳ: D4 bỏ lịch tự động
+  // của tháng vừa thành 5 tuần, nên tháng áp dụng đã là 12/2026 trong khi
+  // monthSchedule còn là bản 11/2026.
+  const nov = fakeMonthSchedule(MonthCalendarHelper, 11, 2026, () => ({
+    T2_S: {
+      shiftId: 'T2_S', capacity: 1, status: 'full', members: [member],
+      shiftInfo: { dayName: 'Thứ 2', period: 'Sáng', time: '07:30 - 11:30' }
+    }
+  }));
+  const p = bootPortal({
+    store: Object.assign(activeMonthStore(12, 2026), {
+      ts_scheduler_month_result: JSON.stringify(nov),
+      ts_scheduler_students: JSON.stringify(FAKE_ROSTER)
+    })
+  });
+
+  assert.strictEqual(p.helper.isMonthScheduleCalendarStale(nov), false,
+    'Lịch 11/2026 không lệch quy tắc của chính nó — chốt chặn lịch KHÔNG bắt được ca này');
+  assert.strictEqual(p.helper.readMonthScheduleStore(), null,
+    'Bản công bố của tháng khác tháng áp dụng phải đọc ra null');
+
+  const grid = p.dom.byId['student-timetable-grid'].innerHTML;
+  assert.ok(grid.includes('Đang Tổng Hợp Lịch'),
+    `Phải hiện trạng thái chờ xếp lịch, thực tế: ${grid.slice(0, 200)}`);
+  assert.ok(!grid.includes('Nguyen Test Mot'),
+    'KHÔNG được vẽ một dòng nào của lịch tháng 11 dưới tiêu đề tháng 12');
+  const label = p.dom.byId['student-week-label'].textContent + p.dom.byId['student-week-label'].innerHTML;
+  assert.ok(!/0[26]\/11/.test(label),
+    `Nhãn tuần không được in ngày tháng 11 cạnh tên tháng 12: ${label}`);
+});
+
+runTest('7.2: Bản công bố ĐÚNG tháng, và bản không có ACTIVE_MONTH, vẫn đọc bình thường', () => {
+  const nov = fakeMonthSchedule(MonthCalendarHelper, 11, 2026, () => ({}));
+
+  const same = bootPortal({
+    store: Object.assign(activeMonthStore(11, 2026), {
+      ts_scheduler_month_result: JSON.stringify(nov)
+    })
+  });
+  const got = same.helper.readMonthScheduleStore();
+  assert.ok(got, 'Lịch đúng tháng áp dụng phải đọc được');
+  assert.strictEqual(parseInt(got.month, 10), 11);
+
+  // Admin chưa ghi ACTIVE_MONTH: getActiveMonth lấy tháng TỪ chính bản lưu,
+  // hai bên không thể lệch nên không được chặn.
+  const noActive = bootPortal({ store: { ts_scheduler_month_result: JSON.stringify(nov) } });
+  const got2 = noActive.helper.readMonthScheduleStore();
+  assert.ok(got2, 'Chưa có ACTIVE_MONTH thì không có gì để so — phải đọc được');
+  assert.strictEqual(parseInt(got2.month, 10), 11);
+
+  // Bản lệch tháng chỉ bị BỎ QUA, không làm dừng cả hàm: kho ALL_MONTHS có
+  // đúng lịch của tháng đang áp dụng thì phải vẽ lịch đó.
+  const dec = fakeMonthSchedule(MonthCalendarHelper, 12, 2026, () => ({}));
+  const withArchive = bootPortal({
+    store: Object.assign(activeMonthStore(12, 2026), {
+      ts_scheduler_month_result: JSON.stringify(nov),
+      ts_scheduler_all_months_v1: JSON.stringify({ '2026-12': dec })
+    })
+  });
+  const got3 = withArchive.helper.readMonthScheduleStore();
+  assert.ok(got3, 'Phải đi tiếp xuống kho ALL_MONTHS thay vì dừng ở bản lệch tháng');
+  assert.strictEqual(parseInt(got3.month, 10), 12);
+  assert.strictEqual(got3.weeks.length, 5);
+});
+
+runTest('7.3: Tuần lưu THIẾU ngày đầy đủ vẫn ra đúng NĂM ở cả hai đầu (01/2032 tuần 1 = 29/12/2031)', () => {
+  // Bản lưu bị cắt bớt (hoặc bản từ xa chỉ còn 'DD/MM'): getStoredWeeks trả
+  // nguyên xi, nên cấu hình phải tự suy năm. Suy theo số tháng chỉ đúng chiều
+  // "tuần kết thúc sang năm sau"; tuần 1 của 01/2032 bắt đầu TỪ NĂM TRƯỚC và
+  // trước đây lệch cả hai đầu (29/12/2032 - 02/01/2033).
+  const stripFullDates = (w) => {
+    const copy = JSON.parse(JSON.stringify(w));
+    delete copy.startFullDate;
+    delete copy.endFullDate;
+    DAY_KEYS.forEach(k => { if (copy.days && copy.days[k]) delete copy.days[k].fullDate; });
+    return copy;
+  };
+  const sched = fakeMonthSchedule(MonthCalendarHelper, 1, 2032, () => ({}));
+  sched.calendarWeeks = sched.calendarWeeks.map(stripFullDates);
+  sched.weeks = sched.weeks.map(w => {
+    const copy = JSON.parse(JSON.stringify(w));
+    copy.calendarInfo = stripFullDates(copy.calendarInfo);
+    return copy;
+  });
+
+  const p = bootPortal({ store: activeMonthStore(1, 2032) });
+  const cfg = plain(p.helper.getStoredWeeksConfig(sched, 1, 2032));
+
+  assert.strictEqual(cfg[0].fullRange, '29/12/2031 - 02/01/2032',
+    `Tuần 1 của 01/2032 vắt qua năm ở đầu BẮT ĐẦU. Thực tế: ${cfg[0].fullRange}`);
+  assert.strictEqual(cfg[0].startFullDate, '2031-12-29');
+  assert.strictEqual(cfg[0].endFullDate, '2032-01-02');
+  assert.strictEqual(cfg[0].days.T2.fullDate, '2031-12-29',
+    'Ngày của từng ô cũng phải mang đủ năm: resolveShiftDate ưu tiên fullDate');
+  assert.strictEqual(cfg[4].fullRange, '26/01/2032 - 30/01/2032',
+    'Các tuần không vắt năm phải giữ nguyên');
+
+  const date = p.helper.resolveShiftDate(2032, 1, 1, 'T2_S', sched);
+  // `date` do sandbox tạo nên không dùng chung prototype Date của realm này.
+  assert.ok(date && typeof date.getTime === 'function' && !isNaN(date.getTime()),
+    'Phải suy ra được ngày của ca');
+  assert.strictEqual(date.getFullYear(), 2031,
+    `Nhãn "✓ Đã qua / ⏳ Sắp tới" của lịch sử ca trực lệch một năm nếu năm sai. Thực tế: ${date.getFullYear()}`);
+  assert.strictEqual(date.getMonth() + 1, 12);
+  assert.strictEqual(date.getDate(), 29);
+
+  // Chiều ngược lại (tuần 5 của 12/2026 kết thúc 01/01/2027) không được hỏng.
+  const dec = plain(p.helper.getMonthWeeksConfig(12, 2026));
+  assert.strictEqual(dec[4].fullRange, '28/12/2026 - 01/01/2027');
+});
+
+runTest('7.4: Hộp thoại Đổi Ca đọc lịch qua đúng một cửa với bảng lịch trực', () => {
+  const members = [
+    { id: 'sv-fake-1', studentId: '90000001', fullName: 'Nguyen Test Mot' },
+    { id: 'sv-fake-2', studentId: '90000002', fullName: 'Tran Test Hai' }
+  ];
+  const shiftTable = () => ({
+    T2_S: {
+      shiftId: 'T2_S', capacity: 2, status: 'full', members,
+      shiftInfo: { dayName: 'Thứ 2', period: 'Sáng', time: '07:30 - 11:30' }
+    }
+  });
+
+  // (a) Bản 12/2026 công bố theo lịch CŨ 4 tuần: bảng lịch trực đã từ chối vẽ,
+  // hộp Đổi Ca cũng không được mở một ca nào — cặp (weekNum, shiftId) của bản
+  // lệch trỏ vào NGÀY KHÁC ngày thật (tuần 1 là 07/12 thay vì 30/11).
+  const legacy = MonthCalendarHelper.getLegacyMonthWeeks(12, 2026);
+  const stale = {
+    month: 12, year: 2026, totalWeeks: 4, calendarWeeks: legacy,
+    weeks: legacy.map(w => ({ weekNumber: w.weekNumber, calendarInfo: w, scheduleTable: shiftTable() }))
+  };
+  const bad = bootPortal({
+    store: Object.assign(activeMonthStore(12, 2026), {
+      ts_scheduler_month_result: JSON.stringify(stale),
+      ts_scheduler_students: JSON.stringify(FAKE_ROSTER)
+    })
+  });
+  assert.strictEqual(bad.helper.readMonthScheduleStore(), null, 'Bản lệch vẫn phải bị chặn');
+  const found = bad.helper.findStudentAndShiftsByMssv('90000001');
+  assert.strictEqual(found.schedulePublished, false,
+    'Không có lịch nào đọc được thì hộp Đổi Ca phải biết là CHƯA CÔNG BỐ');
+  assert.strictEqual(found.myShifts.length, 0,
+    `Không được nạp ca nào từ bản lệch. Thực tế: ${found.myShifts.length} ca`);
+
+  bad.window.studentOpenSwapDirectly('90000001');
+  const opts = bad.document.getElementById('select-my-shift').innerHTML;
+  assert.ok(opts.includes('chưa được công bố'),
+    `Danh sách ca phải nói rõ lịch chưa công bố. Thực tế: ${opts}`);
+  assert.ok(!/Tuần \d/.test(opts), `Không được liệt kê một ca nào: ${opts}`);
+  const status = bad.document.getElementById('swap-sender-status-msg').innerHTML;
+  assert.ok(status.includes('chưa được công bố'),
+    `Câu thông báo phải nói đúng lý do. Thực tế: ${status}`);
+
+  // (b) Cùng bản build, lịch 12/2026 ĐÚNG 5 tuần: hộp Đổi Ca chạy như thường,
+  // kể cả tuần 5.
+  const good = bootPortal({
+    store: Object.assign(activeMonthStore(12, 2026), {
+      ts_scheduler_month_result: JSON.stringify(
+        fakeMonthSchedule(MonthCalendarHelper, 12, 2026, () => shiftTable())
+      ),
+      ts_scheduler_students: JSON.stringify(FAKE_ROSTER)
+    })
+  });
+  const ok = good.helper.findStudentAndShiftsByMssv('90000001');
+  assert.strictEqual(ok.schedulePublished, true);
+  assert.deepStrictEqual(plain(ok.myShifts.map(s => s.weekNum)), [1, 2, 3, 4, 5],
+    'Lịch đúng phải nạp đủ 5 tuần, tuần 5 có tên tuần 5');
+  assert.strictEqual(ok.studentInfo.fullName, 'Nguyen Test Mot');
+});
+
+runTest('7.5: Đổi tháng 5 tuần -> 4 tuần giữa phiên: bộ đếm và bộ nhớ tuần phải theo ngay', () => {
+  const p = bootPortal({
+    store: Object.assign(activeMonthStore(12, 2026), {
+      ts_scheduler_students: JSON.stringify(FAKE_ROSTER)
+    })
+  });
+  p.helper.switchRegWeek(5);
+  p.tick('T2_S');
+  p.tick('T3_S');
+  assert.ok(p.dom.byId['selected-shift-count'].innerHTML.includes('T5: 2'),
+    'Tiền đề: hai ca của tuần 5 đã vào bộ đếm');
+
+  // Đúng hàm mà listener 'storage' gọi khi Admin chuyển kỳ ở tab khác.
+  p.store['ts_scheduler_active_month_v1'] = JSON.stringify({ month: 11, year: 2026 });
+  p.helper.syncMonthLabelsUI();
+
+  const counter = p.dom.byId['selected-shift-count'].innerHTML;
+  assert.ok(!counter.includes('T5'),
+    `Tháng 4 tuần không được còn cột T5 trong bộ đếm. Thực tế: ${counter}`);
+  assert.ok(counter.includes('<b>0</b> ca đã chọn'),
+    `Tổng phải đếm đúng những tuần CÒN trong tháng (nút Gửi chỉ lưu 1…N). Thực tế: ${counter}`);
+  assert.deepStrictEqual(Object.keys(plain(p.helper.getMonthlyShifts())).sort(), ['1', '2', '3', '4'],
+    'Khoá tuần 5 phải bị gỡ khỏi bộ nhớ, không chỉ bị ẩn trên màn hình');
+  assert.strictEqual(p.dom.byId['badge-week-count-5'].textContent, '',
+    'Huy hiệu của tab tuần 5 phải im lặng');
+  assert.strictEqual(p.tabOf(5).hidden, true);
+
+  // Và chiều ngược lại: 4 -> 5 tuần phải mở ra khoá tuần 5 rỗng, không ca nào.
+  p.store['ts_scheduler_active_month_v1'] = JSON.stringify({ month: 12, year: 2026 });
+  p.helper.syncMonthLabelsUI();
+  assert.deepStrictEqual(plain(p.helper.getMonthlyShifts())['5'], [],
+    'Quay lại tháng 5 tuần: tuần 5 phải rỗng, không hồi sinh ca cũ');
+  assert.ok(p.dom.byId['selected-shift-count'].innerHTML.includes('T5: 0'));
 });
 
 // ===========================================================================
