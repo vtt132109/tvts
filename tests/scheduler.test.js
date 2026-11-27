@@ -1196,6 +1196,459 @@ runTest('Giảm chấn: phần bù còn lại chảy sang tháng sau và khoản
 });
 
 console.log('\n================================================================');
+// ============================================================================
+// TEST GROUP: THÁNG 4 HOẶC 5 TUẦN, NGÀY NGHỈ LỄ & CÔNG BẰNG LIÊN THÁNG
+// ============================================================================
+// Luật lịch (từ 12/2026 trở đi): một tuần T2-T6 thuộc tháng chứa THỨ NĂM của
+// nó, nên tháng có 4 HOẶC 5 tuần. Bộ xếp ca KHÔNG được biết số tuần từ bất kỳ
+// nguồn nào khác ngoài lịch tháng (MonthCalendarHelper) — không từ hằng số,
+// không từ ngày hôm nay. 01/01 là ngày nghỉ lễ: ca của ngày đó không tồn tại.
+//
+// Mốc đã xác minh: 10/2026 và 11/2026 = 4 tuần (phải GIỮ NGUYÊN, đây là dữ
+// liệu đã chốt), 12/2026 = 5 tuần (30/11 -> 01/01/2027), 01/2027 = 4 tuần,
+// 04/2027 và 12/2027 = 5 tuần, 01/2032 = 5 tuần với 01/01 là THỨ NĂM.
+
+const CalHelper = window.SchedulerEngine.MonthCalendarHelper;
+const {
+  solveMultiWeekSchedule: solveMultiWeek,
+  normalizeMonthCountsPerFourWeeks,
+  FAIRNESS_BASE_WEEKS,
+  markClosedShifts
+} = window.SchedulerEngine;
+
+/** Danh sách CTV rảnh MỌI ca ở MỌI tuần của tháng N tuần (fixture giả). */
+function makeRosterForWeeks(countOld, countNew, totalWeeks) {
+  const monthly = {};
+  for (let w = 1; w <= totalWeeks; w++) monthly[w] = [...ALL_SHIFTS];
+  return [
+    ...Array.from({ length: countOld }, (_, i) => ({
+      id: `fo${i}`, studentId: `210900${i}`, fullName: `Cu Lich ${i}`, role: 'old',
+      availableShifts: [...ALL_SHIFTS], monthlyAvailableShifts: monthly
+    })),
+    ...Array.from({ length: countNew }, (_, i) => ({
+      id: `fn${i}`, studentId: `220900${i}`, fullName: `Moi Lich ${i}`, role: 'new',
+      availableShifts: [...ALL_SHIFTS], monthlyAvailableShifts: monthly
+    }))
+  ];
+}
+
+/** Mã các ca ĐÓNG CỬA của một tuần trong kết quả xếp lịch. */
+function closedIdsOf(week) {
+  return Object.entries(week.scheduleTable || {})
+    .filter(([, slot]) => slot.status === 'closed')
+    .map(([id]) => id)
+    .sort();
+}
+
+runTest('Lịch 5 tuần: runMonthSchedule tự lấy N = 5 từ lịch tháng 12/2026', () => {
+  const result = runMonthSchedule(sampleStudents, 2026, 12, { peoplePerShift: 2 });
+  assert.strictEqual(result.totalWeeks, 5, 'Tháng 12/2026 phải được xếp đủ 5 tuần');
+  assert.strictEqual(result.weeks.length, 5, 'Mảng weeks phải có đúng 5 tuần');
+  assert.strictEqual(result.calendarWeeks.length, 5, 'calendarWeeks phải có 5 tuần');
+  assert.deepStrictEqual(result.weeks.map(w => w.weekNumber), [1, 2, 3, 4, 5],
+    'weekNumber phải liền mạch 1..5');
+  // Ngày THẬT của từng tuần, kể cả hai biên vắt qua năm.
+  assert.deepStrictEqual(result.weeks.map(w => w.calendarInfo.startFullDate),
+    ['2026-11-30', '2026-12-07', '2026-12-14', '2026-12-21', '2026-12-28'],
+    'Tuần 1 phải bắt đầu 30/11/2026 (thứ Năm của nó thuộc tháng 12)');
+  assert.strictEqual(result.weeks[4].calendarInfo.endFullDate, '2027-01-01',
+    'Tuần 5 phải kết thúc đúng thứ Sáu 01/01/2027 (năm 2027, không phải 2026)');
+  assert.strictEqual(result.week5, result.weeks[4],
+    'Bí danh result.week5 phải trỏ đúng tuần 5 của tháng 5 tuần');
+});
+
+runTest('Lịch 5 tuần: xếp kín 48 ca mở của tháng 12/2026, mỗi ca 1 Cũ + 1 Mới', () => {
+  const result = runMonthSchedule(sampleStudents, 2026, 12, { peoplePerShift: 2 });
+  let open = 0;
+  let filled = 0;
+  result.weeks.forEach(week => {
+    Object.entries(week.scheduleTable).forEach(([shiftId, slot]) => {
+      if (slot.status === 'closed') return;
+      open++;
+      if (slot.oldMember && slot.newMember) filled++;
+      if (slot.oldMember) {
+        assert.strictEqual(slot.oldMember.role, 'old',
+          `Tuần ${week.weekNumber} ca ${shiftId}: ô Người Cũ phải là role="old"`);
+      }
+      if (slot.newMember) {
+        assert.strictEqual(slot.newMember.role, 'new',
+          `Tuần ${week.weekNumber} ca ${shiftId}: ô Người Mới phải là role="new"`);
+      }
+    });
+  });
+  assert.strictEqual(open, 48, '5 tuần × 10 ca − 2 ca nghỉ lễ = 48 ca mở');
+  assert.strictEqual(filled, 48, 'Toàn bộ 48 ca mở phải đủ 1 Cũ + 1 Mới');
+  assert.strictEqual(result.totalShiftsInMonth, 48,
+    'totalShiftsInMonth phải TRỪ ca nghỉ lễ, không phải 5 × 10');
+  assert.strictEqual(result.closedShiftsInMonth, 2, 'Tháng 12/2026 có đúng 2 ca đóng cửa');
+});
+
+runTest('Nghỉ lễ 01/01: ca thứ 6 tuần 5 đóng cửa, không ai bị xếp, KHÔNG bị báo là ca thiếu', () => {
+  const result = runMonthSchedule(sampleStudents, 2026, 12, { peoplePerShift: 2 });
+  const week5 = result.weeks[4];
+  assert.deepStrictEqual(closedIdsOf(week5), ['T6_C', 'T6_S'],
+    'Đúng hai ca của thứ Sáu 01/01/2027 phải ở trạng thái closed');
+  assert.deepStrictEqual(week5.closedShiftIds, ['T6_S', 'T6_C'],
+    'Tuần phải LƯU lại mã ca đóng cửa để tháng đã chốt hiển thị đúng về sau');
+  ['T6_S', 'T6_C'].forEach(shiftId => {
+    const slot = week5.scheduleTable[shiftId];
+    assert.strictEqual(slot.capacity, 0, `${shiftId}: số chỗ trực phải là 0`);
+    assert.strictEqual(slot.closed, true, `${shiftId}: phải được đánh dấu closed`);
+    assert.strictEqual(slot.closedReason, CalHelper.HOLIDAY_LABEL,
+      `${shiftId}: lý do đóng phải đúng chuỗi "${CalHelper.HOLIDAY_LABEL}"`);
+    assert.strictEqual(slot.oldMember, null, `${shiftId}: không được có Người Cũ`);
+    assert.strictEqual(slot.newMember, null, `${shiftId}: không được có Người Mới`);
+    assert.strictEqual(slot.thirdMember, null, `${shiftId}: không được có người thứ 3`);
+  });
+  assert.strictEqual(week5.summary.emptyShifts, 0,
+    'Ca nghỉ lễ KHÔNG được tính vào ca thiếu người (emptyShifts)');
+  assert.strictEqual(week5.summary.closedShifts, 2, 'summary phải đếm riêng 2 ca đóng cửa');
+  assert.strictEqual(week5.summary.totalShifts, 8,
+    'Tuần nghỉ lễ chỉ còn 8 ca thật, không phải 10');
+  // Không một cảnh báo nào được nói tuần 5 thiếu người vì ngày lễ.
+  const noisy = (result.warnings || []).filter(w => /T6|thứ 6|Thứ 6/i.test(w));
+  assert.deepStrictEqual(noisy, [],
+    `Không được cảnh báo về ca ngày lễ: ${JSON.stringify(noisy)}`);
+  // Bảng công: không ai có ca nào vào ngày nghỉ lễ.
+  const onHoliday = Object.values(week5.scheduleTable)
+    .filter(slot => slot.status === 'closed')
+    .flatMap(slot => [slot.oldMember, slot.newMember, slot.thirdMember])
+    .filter(Boolean);
+  assert.strictEqual(onHoliday.length, 0, 'Không CTV nào được tính công ngày nghỉ lễ');
+});
+
+runTest('Nghỉ lễ không chỉ nằm ở thứ 6: 01/01/2032 là thứ Năm của tuần 1 tháng 1/2032', () => {
+  const result = runMonthSchedule(sampleStudents, 2032, 1, { peoplePerShift: 2 });
+  assert.strictEqual(result.totalWeeks, 5, 'Tháng 1/2032 có 5 tuần');
+  assert.strictEqual(result.weeks[0].calendarInfo.startFullDate, '2031-12-29',
+    'Tuần 1 của tháng 1/2032 bắt đầu từ 29/12/2031');
+  assert.deepStrictEqual(closedIdsOf(result.weeks[0]), ['T5_C', 'T5_S'],
+    'Ngày lễ phải được tra theo NGÀY THẬT (01/01/2032 là thứ Năm), không theo thứ cố định');
+  assert.deepStrictEqual(closedIdsOf(result.weeks[4]), [],
+    'Các tuần còn lại không có ca đóng cửa');
+  assert.strictEqual(result.totalShiftsInMonth, 48, '5 × 10 − 2 ca nghỉ lễ');
+});
+
+runTest('Mọi chế độ xếp (luồng, greedy, 1 người/ca, ca 3 người, ngẫu nhiên) đều né ngày nghỉ lễ', () => {
+  const modes = {
+    'luồng 2 người/ca': { peoplePerShift: 2 },
+    'greedy 2 người/ca': { peoplePerShift: 2, useFlow: false },
+    'bất kể vai trò': { anyRole: true, peoplePerShift: 2 },
+    '1 người/ca': { peoplePerShift: 1 },
+    'ca 3 người': { peoplePerShift: 2, useFlow: false, thirdShifts: ['T2_S'] },
+    'ngẫu nhiên': { peoplePerShift: 1, schedulingMode: 'random' }
+  };
+  Object.entries(modes).forEach(([label, options]) => {
+    const week5 = runMonthSchedule(sampleStudents, 2026, 12, options).weeks[4];
+    assert.deepStrictEqual(closedIdsOf(week5), ['T6_C', 'T6_S'],
+      `Chế độ "${label}": hai ca ngày lễ phải đóng cửa`);
+    assert.strictEqual(week5.summary.emptyShifts, 0,
+      `Chế độ "${label}": ca ngày lễ không được tính là ca thiếu người`);
+    ['T6_S', 'T6_C'].forEach(id => {
+      const slot = week5.scheduleTable[id];
+      assert.ok(!slot.oldMember && !slot.newMember && !slot.thirdMember,
+        `Chế độ "${label}": ${id} phải trống hẳn`);
+    });
+    // Số ca trong thống kê phải khớp số ô thật sự có người (không tính ca đã đóng).
+    const seats = Object.values(week5.scheduleTable)
+      .flatMap(slot => [slot.oldMember, slot.newMember, slot.thirdMember])
+      .filter(Boolean).length;
+    const stats = Object.values(week5.studentStats)
+      .reduce((sum, st) => sum + (st.assignedCount || 0), 0);
+    assert.strictEqual(stats, seats,
+      `Chế độ "${label}": studentStats phải khớp số ô có người (${stats} ≠ ${seats})`);
+  });
+});
+
+runTest('Hồi quy 11/2026: vẫn 4 tuần, không ca đóng, và GIỐNG HỆT cách gọi cũ (truyền cứng 4)', () => {
+  const modes = [
+    { peoplePerShift: 2 },
+    { peoplePerShift: 2, useFlow: false },
+    { peoplePerShift: 1, anyRole: true, groupPriority: 'balance' },
+    { peoplePerShift: 1, schedulingMode: 'new-first' }
+  ];
+  modes.forEach(options => {
+    const students = makeRoster(4, 4);
+    const now = runMonthSchedule(students, 2026, 11, options);
+    const legacy = solveMultiWeek(students, 4, 2026, 11, options);
+    assert.strictEqual(now.totalWeeks, 4, 'Tháng 11/2026 phải vẫn là 4 tuần');
+    assert.strictEqual(now.closedShiftsInMonth, 0, 'Tháng 11/2026 không có ngày nghỉ lễ');
+    assert.strictEqual(now.totalShiftsInMonth, 40, 'Tháng 4 tuần vẫn là 40 ca');
+    assert.strictEqual(assignmentSignature(now), assignmentSignature(legacy),
+      `Lấy N từ lịch phải cho ĐÚNG lịch cũ: ${JSON.stringify(options)}`);
+    assert.deepStrictEqual(now.weeks.map(w => w.calendarInfo.startDateStr),
+      ['02/11', '09/11', '16/11', '23/11'], 'Ngày của 4 tuần tháng 11/2026 không được xê dịch');
+    now.weeks.forEach(week => {
+      assert.deepStrictEqual(closedIdsOf(week), [], 'Không tuần nào của 11/2026 có ca đóng');
+      assert.deepStrictEqual(week.closedShiftIds, [], 'closedShiftIds của 11/2026 phải rỗng');
+      assert.strictEqual(week.summary.totalShifts, 10, 'Mỗi tuần vẫn đủ 10 ca');
+      assert.strictEqual(week.summary.closedShifts, 0,
+        'Tuần không có ngày lễ phải báo 0 ca đóng, không phải undefined');
+    });
+    assert.strictEqual(now.week5, null,
+      'Tháng 4 tuần: bí danh week5 phải là null (không được trỏ sang tuần khác)');
+    assert.deepStrictEqual(now.warnings.filter(w => /tuần/.test(w) && /yêu cầu/i.test(w)), [],
+      'Đường gọi đúng (không truyền số tuần) không được sinh cảnh báo lệch tuần');
+  });
+});
+
+runTest('Hồi quy 10/2026 (trước mốc đổi luật): vẫn 4 tuần bắt đầu 05/10 dù 01/10 là thứ Năm', () => {
+  const result = runMonthSchedule(makeRoster(4, 4), 2026, 10, { peoplePerShift: 2 });
+  assert.strictEqual(result.totalWeeks, 4, 'Tháng trước mốc giữ nguyên luật 4 tuần');
+  assert.deepStrictEqual(result.weeks.map(w => w.calendarInfo.startDateStr),
+    ['05/10', '12/10', '19/10', '26/10'],
+    'Luật mới KHÔNG được áp cho tháng 10/2026 (dữ liệu đã lưu trữ)');
+});
+
+runTest('Số tuần luôn bằng MonthCalendarHelper.getWeekCount, không suy từ ngày hôm nay', () => {
+  const cases = [
+    [2026, 10], [2026, 11], [2026, 12], [2027, 1], [2027, 2], [2027, 3],
+    [2027, 4], [2027, 12], [2032, 1]
+  ];
+  cases.forEach(([year, month]) => {
+    const result = runMonthSchedule(makeRoster(2, 2), year, month, { peoplePerShift: 1 });
+    const expected = CalHelper.getWeekCount(month, year);
+    assert.strictEqual(result.totalWeeks, expected,
+      `Tháng ${month}/${year} phải được xếp ${expected} tuần`);
+    assert.strictEqual(result.weeks.length, expected,
+      `Tháng ${month}/${year}: mảng weeks phải dài ${expected}`);
+    result.weeks.forEach(week => {
+      assert.ok(week.calendarInfo && week.calendarInfo.startFullDate,
+        `Tháng ${month}/${year} tuần ${week.weekNumber} phải có calendarInfo thật`);
+    });
+  });
+  assert.deepStrictEqual(cases.map(([y, m]) => CalHelper.getWeekCount(m, y)),
+    [4, 4, 5, 4, 4, 4, 5, 5, 5], 'Mốc số tuần của các tháng chuẩn phải đúng');
+});
+
+runTest('Tham số số tuần chỉ còn là đường ĐÈ: chu kỳ ngắn chạy được, lệch lịch thì CẢNH BÁO', () => {
+  const roster = makeRosterForWeeks(3, 3, 5);
+  // Đường kiểm thử cũ: chu kỳ 2 tuần vẫn phải chạy.
+  const short = solveMultiWeek(roster, 2, 2026, 12, { peoplePerShift: 2 });
+  assert.strictEqual(short.weeks.length, 2, 'Chu kỳ rút gọn 2 tuần vẫn phải chạy');
+  assert.ok(short.warnings.some(w => w.includes('Yêu cầu xếp 2 tuần')),
+    `Chu kỳ ngắn hơn lịch thật phải được cảnh báo: ${JSON.stringify(short.warnings)}`);
+  // Chính là lỗi cũ: truyền cứng 4 cho tháng 5 tuần -> KHÔNG được im lặng.
+  const truncated = solveMultiWeek(roster, 4, 2026, 12, { peoplePerShift: 2 });
+  assert.strictEqual(truncated.weeks.length, 4, 'Số tuần được đè xuống 4');
+  assert.ok(truncated.warnings.some(w => w.includes('có 5 tuần')),
+    `Truyền cứng 4 cho tháng 5 tuần phải cảnh báo rõ: ${JSON.stringify(truncated.warnings)}`);
+  // Vượt số tuần thật thì bị kẹp lại: tuần ảo không có ngày nên không được tạo.
+  const over = solveMultiWeek(roster, 9, 2026, 11, { peoplePerShift: 2 });
+  assert.strictEqual(over.weeks.length, 4, 'Không được tạo tuần vượt ngoài lịch tháng');
+  over.weeks.forEach(week => assert.ok(week.calendarInfo,
+    `Tuần ${week.weekNumber} bị kẹp lại vẫn phải có ngày thật`));
+  assert.ok(over.warnings.some(w => w.includes('đã xếp 4 tuần')),
+    `Yêu cầu 9 tuần phải được báo là đã kẹp: ${JSON.stringify(over.warnings)}`);
+});
+
+runTest('Gán tay tuần 5 được tôn trọng; gán tay ngoài số tuần của tháng được CẢNH BÁO', () => {
+  const roster = makeRosterForWeeks(3, 3, 5);
+  const manual = { 5: { T3_S: { oldId: 'fo0', newId: 'fn0' } } };
+  const result = runMonthSchedule(roster, 2026, 12, { peoplePerShift: 2, manualSlots: manual });
+  const week5 = result.weeks[4];
+  assert.ok(!week5.scheduleTable.T3_S.oldMember && !week5.scheduleTable.T3_S.newMember,
+    'Ô đã gán tay ở TUẦN 5 phải được auto để trống cho giao diện ghi người vào');
+  // Người được gán tay không bị xếp thêm ca khác CÙNG NGÀY thứ 3 của tuần 5.
+  assert.ok(!['fo0'].includes((week5.scheduleTable.T3_C.oldMember || {}).id),
+    'Người gán tay thứ 3 tuần 5 không được bị xếp thêm ca chiều cùng ngày');
+  // Gán tay cho tuần 5 của một tháng chỉ có 4 tuần: không được mất trong im lặng.
+  const nov = runMonthSchedule(makeRoster(3, 3), 2026, 11,
+    { peoplePerShift: 2, manualSlots: { 5: { T2_S: { oldId: 'o0', newId: 'n0' } } } });
+  assert.ok(nov.warnings.some(w => w.includes('tuần 5 (1 ca)')),
+    `Ca gán tay ngoài phạm vi tuần phải được báo: ${JSON.stringify(nov.warnings)}`);
+});
+
+runTest('Gán tay rơi vào ngày nghỉ lễ: ô vẫn đóng và KHÔNG tính ca cho ai', () => {
+  const roster = makeRosterForWeeks(3, 3, 5);
+  const options = {
+    peoplePerShift: 2,
+    manualSlots: { 5: { T6_S: { oldId: 'fo0', newId: 'fn0' } } }
+  };
+  const result = runMonthSchedule(roster, 2026, 12, options);
+  const week5 = result.weeks[4];
+  assert.strictEqual(week5.scheduleTable.T6_S.status, 'closed',
+    'Ô ngày lễ vẫn phải đóng dù có bản ghi gán tay trỏ vào');
+  assert.ok(result.warnings.some(w => w.includes(CalHelper.HOLIDAY_LABEL)),
+    `Phải cảnh báo ca gán tay rơi vào ngày nghỉ: ${JSON.stringify(result.warnings)}`);
+  // Số ca của hai người đó phải đúng bằng số ô thật sự có mặt họ.
+  const seen = {};
+  result.weeks.forEach(week => {
+    Object.values(week.scheduleTable).forEach(slot => {
+      [slot.oldMember, slot.newMember, slot.thirdMember].filter(Boolean).forEach(m => {
+        seen[m.id] = (seen[m.id] || 0) + 1;
+      });
+    });
+  });
+  ['fo0', 'fn0'].forEach(id => {
+    assert.strictEqual(result.combinedStats[id].totalCount, seen[id] || 0,
+      `${id}: ca gán tay ngày lễ không được cộng thêm vào bảng công`);
+  });
+});
+
+runTest('Đường "ca 3 người" cũng né ô đã gán tay (trước đây là chế độ duy nhất xếp đè)', () => {
+  const students = makeRoster(2, 2, ['T2_S', 'T2_C']);
+  const manualSlots = { 1: { T2_S: { oldId: 'o0', newId: 'n0' } } };
+  const result = runMonthSchedule(students, 2026, 11,
+    { peoplePerShift: 2, useFlow: false, thirdShifts: ['T3_S'], manualSlots });
+  const slot = result.weeks[0].scheduleTable.T2_S;
+  assert.ok(!slot.oldMember && !slot.newMember,
+    'Ô gán tay T2_S phải trống: auto xếp vào đó là ném đi một suất trực');
+  const other = result.weeks[0].scheduleTable.T2_C;
+  assert.ok(other.oldMember && other.newMember,
+    'Suất trực được giải phóng phải chảy sang ô còn mở');
+});
+
+runTest('markClosedShifts: trả lại số ca đã xếp sai và gọi hai lần không đổi gì', () => {
+  const students = makeRoster(6, 6);
+  const week = window.SchedulerEngine.solveWeeklySchedule(students, [], {}, { peoplePerShift: 2 });
+  const before = Object.values(week.scheduleTable.T6_S)
+    ? [week.scheduleTable.T6_S.oldMember, week.scheduleTable.T6_S.newMember].filter(Boolean)
+    : [];
+  const countsBefore = before.map(m => week.studentStats[m.id].assignedCount);
+  markClosedShifts(week, ['T6_S'], students);
+  assert.strictEqual(week.scheduleTable.T6_S.status, 'closed', 'Ô phải chuyển sang closed');
+  assert.strictEqual(week.scheduleTable.T6_S.capacity, 0, 'Ô đóng không còn chỗ trực');
+  assert.strictEqual(week.summary.closedShifts, 1, 'summary đếm 1 ca đóng');
+  assert.strictEqual(week.summary.totalShifts, 9, 'Tuần còn 9 ca thật');
+  before.forEach((m, i) => assert.strictEqual(week.studentStats[m.id].assignedCount,
+    countsBefore[i] - 1, `${m.id} phải được TRẢ LẠI ca của ngày đóng cửa`));
+  const snapshot = JSON.stringify({ table: week.scheduleTable, summary: week.summary });
+  markClosedShifts(week, ['T6_S'], students);
+  assert.strictEqual(JSON.stringify({ table: week.scheduleTable, summary: week.summary }),
+    snapshot, 'Gọi lần hai phải không đổi gì (idempotent)');
+  assert.strictEqual(markClosedShifts(week, [], students), week,
+    'Danh sách ca đóng rỗng thì trả về nguyên kết quả');
+});
+
+runTest('Tuần 5 không có đăng ký (dữ liệu cũ chỉ lưu tuần 1..4) -> tuần 5 trống, KHÔNG sao chép tuần 4', () => {
+  // makeRoster dựng monthlyAvailableShifts chỉ có khoá 1..4 — đúng hình dạng
+  // mọi hồ sơ đã lưu trước khi có tuần 5. Chính sách đã chọn: thiếu khoá tuần
+  // nghĩa là 0 ca, KHÔNG được mượn ca rảnh của tuần khác.
+  const students = makeRoster(4, 4);
+  const result = runMonthSchedule(students, 2026, 12, { peoplePerShift: 2 });
+  assert.strictEqual(result.weeks.length, 5, 'Vẫn phải dựng đủ 5 tuần');
+  const week5 = result.weeks[4];
+  Object.entries(week5.scheduleTable).forEach(([shiftId, slot]) => {
+    assert.ok(!slot.oldMember && !slot.newMember && !slot.thirdMember,
+      `Tuần 5 ca ${shiftId}: không ai đăng ký thì không được xếp ai`);
+  });
+  assert.strictEqual(week5.summary.emptyShifts, 8,
+    '8 ca mở của tuần 5 phải được báo là THIẾU NGƯỜI (2 ca còn lại là ngày lễ)');
+  const counts = countsFromSchedule(result);
+  const perWeek = result.weeks.map(week => Object.values(week.scheduleTable)
+    .flatMap(slot => [slot.oldMember, slot.newMember]).filter(Boolean).length);
+  assert.strictEqual(perWeek[4], 0, 'Tuần 5 không có một suất trực nào');
+  assert.ok(perWeek.slice(0, 4).every(n => n === 20),
+    `Bốn tuần đầu vẫn lấp đủ: ${JSON.stringify(perWeek)}`);
+  assert.ok(Object.values(counts).every(n => n > 0),
+    'Mọi CTV vẫn có ca trong 4 tuần đầu');
+});
+
+runTest('Công bằng liên tháng: quy số ca về đơn vị "ca / 4 tuần"', () => {
+  assert.strictEqual(FAIRNESS_BASE_WEEKS, 4, 'Đơn vị chuẩn là 4 tuần');
+  // Tháng 5 tuần: 10 ca thật = 8 ca / 4 tuần.
+  assert.deepStrictEqual(normalizeMonthCountsPerFourWeeks({ a: 10, b: 5 }, 5),
+    { a: 8, b: 4 }, 'Tháng 5 tuần phải được chia lại theo hệ số 4/5');
+  // Tháng 4 tuần: giữ nguyên.
+  assert.deepStrictEqual(normalizeMonthCountsPerFourWeeks({ a: 10, b: 5 }, 4),
+    { a: 10, b: 5 }, 'Tháng 4 tuần giữ nguyên (hệ số 1)');
+  // Số tuần không hợp lệ -> giữ nguyên, không bao giờ nhân với NaN.
+  [0, -1, undefined, null, 'x'].forEach(bad => {
+    assert.deepStrictEqual(normalizeMonthCountsPerFourWeeks({ a: 7 }, bad), { a: 7 },
+      `Số tuần không hợp lệ (${JSON.stringify(bad)}) thì giữ nguyên số ca`);
+  });
+  // Giá trị rác bị bỏ, bản đồ đầu vào KHÔNG bị sửa.
+  const input = { a: 6, b: 'x', c: null };
+  assert.deepStrictEqual(normalizeMonthCountsPerFourWeeks(input, 5), { a: 4.8 },
+    'Chỉ giữ các giá trị là số thật');
+  assert.deepStrictEqual(input, { a: 6, b: 'x', c: null }, 'Không được sửa bản đồ đầu vào');
+  assert.deepStrictEqual(normalizeMonthCountsPerFourWeeks(null, 5), {},
+    'Đầu vào rỗng trả về bản đồ rỗng');
+  // Làm tròn 3 chữ số thập phân (tiền định).
+  Object.values(normalizeMonthCountsPerFourWeeks({ a: 7 }, 5)).forEach(v =>
+    assert.strictEqual(v, Math.round(v * 1000) / 1000, 'Phải làm tròn 3 chữ số thập phân'));
+});
+
+runTest('Công bằng liên tháng: người trực tháng 5 tuần KHÔNG bị phạt oan tháng sau', () => {
+  const { dampenHistoryBias } = window.SchedulerEngine;
+  const students = makeRoster(2, 2);
+  const ids = students.map(s => s.id);
+  // A trực 10 ca trong một tháng 5 TUẦN; ba người kia trực 8 ca trong tháng 4
+  // TUẦN. Cùng cường độ (2 ca/tuần) nhưng số thô khác nhau.
+  const rawHistory = { o0: 10, o1: 8, n0: 8, n1: 8 };
+  const fairHistory = Object.assign(
+    {},
+    normalizeMonthCountsPerFourWeeks({ o0: 10 }, 5),
+    normalizeMonthCountsPerFourWeeks({ o1: 8, n0: 8, n1: 8 }, 4)
+  );
+  assert.deepStrictEqual(fairHistory, { o0: 8, o1: 8, n0: 8, n1: 8 },
+    'Sau khi quy đổi, cả bốn người phải cùng mức lịch sử');
+  // Bản đồ đã quy đổi: mọi người cùng mức -> độ lệch bằng 0 -> lịch y như khi tắt.
+  assert.deepStrictEqual(dampenHistoryBias(fairHistory, ids, 40),
+    { o0: 0, o1: 0, n0: 0, n1: 0 }, 'Cùng mức lịch sử thì không ai bị dồn/trừ ca');
+  const biasedMap = dampenHistoryBias(rawHistory, ids, 40);
+  assert.ok(Object.values(biasedMap).some(v => v !== biasedMap.o0),
+    `Số thô chưa quy đổi thì A bị lệch: ${JSON.stringify(biasedMap)}`);
+  // Và lịch thật: dùng bản đồ đã quy đổi cho ra ĐÚNG lịch của khi tắt tính năng.
+  const off = countsFromSchedule(runMonthSchedule(students, 2026, 11, HISTORY_BASE_OPTIONS));
+  const fair = countsFromSchedule(runMonthSchedule(students, 2026, 11,
+    { ...HISTORY_BASE_OPTIONS, historicalCounts: fairHistory }));
+  const raw = countsFromSchedule(runMonthSchedule(students, 2026, 11,
+    { ...HISTORY_BASE_OPTIONS, historicalCounts: rawHistory }));
+  assert.deepStrictEqual(fair, off,
+    `Quy đổi đúng thì lịch không đổi: ${JSON.stringify({ fair, off })}`);
+  assert.ok((raw.o0 || 0) < (fair.o0 || 0),
+    `Không quy đổi thì A bị trừ ca oan: ${JSON.stringify({ raw, fair })}`);
+});
+
+runTest('Tháng 5 tuần: thống kê theo tuần có week5Count và countsPerWeek dài đúng N', () => {
+  const dec = runMonthSchedule(sampleStudents, 2026, 12, { peoplePerShift: 2 });
+  const nov = runMonthSchedule(sampleStudents, 2026, 11, { peoplePerShift: 2 });
+  Object.values(dec.combinedStats).forEach(st => {
+    assert.strictEqual(st.countsPerWeek.length, 5, 'countsPerWeek phải dài 5 ở tháng 5 tuần');
+    assert.strictEqual(st.week5Count, st.countsPerWeek[4], 'week5Count phải khớp tuần 5');
+    assert.strictEqual(st.week1Count, st.countsPerWeek[0], 'week1Count phải khớp tuần 1');
+    assert.strictEqual(st.totalCount, st.countsPerWeek.reduce((a, b) => a + b, 0),
+      'totalCount phải là tổng cả 5 tuần');
+  });
+  Object.values(nov.combinedStats).forEach(st => {
+    assert.strictEqual(st.countsPerWeek.length, 4, 'Tháng 4 tuần vẫn dài 4');
+    assert.strictEqual(st.week5Count, undefined,
+      'Tháng 4 tuần KHÔNG được sinh thêm trường week5Count');
+    ['week1Count', 'week2Count', 'week3Count', 'week4Count'].forEach(key =>
+      assert.strictEqual(typeof st[key], 'number',
+        `Trường cũ ${key} phải còn nguyên (dữ liệu đã đồng bộ lên Cloud đang đọc nó)`));
+  });
+});
+
+runTest('Ô đã gán tay không bị auto điền và KHÔNG bị báo sai là "chưa tìm được người phù hợp"', () => {
+  // Trước đây đường xếp 2 người/ca (cả khi có bản kế hoạch luồng) bỏ qua
+  // options.fixedShiftIds, nên: (a) ca gán tay bị auto điền rồi giao diện ghi
+  // đè -> mất trắng 2 suất trực, (b) sinh cảnh báo "chưa tìm được Người Cũ
+  // phù hợp (T3_C)" cho đúng cái ô đã được xếp bằng tay.
+  const manualSlots = { 2: { T2_S: { oldId: 'o0', newId: 'n0' } } };
+  [{ peoplePerShift: 2 }, { peoplePerShift: 2, useFlow: false }].forEach(mode => {
+    const students = makeRoster(4, 4);
+    const result = runMonthSchedule(students, 2026, 11, { ...mode, manualSlots });
+    const slot = result.weeks[1].scheduleTable.T2_S;
+    assert.ok(!slot.oldMember && !slot.newMember,
+      `${JSON.stringify(mode)}: ô gán tay phải để trống cho giao diện ghi người vào`);
+    const falseAlarms = result.warnings.filter(w => w.includes('T2_S'));
+    assert.deepStrictEqual(falseAlarms, [],
+      `${JSON.stringify(mode)}: không được cảnh báo thiếu người cho ô đã gán tay: `
+      + JSON.stringify(falseAlarms));
+    // Suất trực được giải phóng không được biến mất: 39 ô còn lại vẫn đủ 2 người.
+    let seats = 0;
+    result.weeks.forEach(week => Object.entries(week.scheduleTable).forEach(([id, s]) => {
+      if (week.weekNumber === 2 && id === 'T2_S') return;
+      seats += [s.oldMember, s.newMember].filter(Boolean).length;
+    }));
+    assert.strictEqual(seats, 78,
+      `${JSON.stringify(mode)}: 39 ô còn lại phải vẫn đủ 2 người (${seats}/78)`);
+  });
+});
+
 console.log(`📊 TỔNG KẾT KIỂM THỬ: ${passedTests}/${totalTests} TESTS ĐẠT CHUẨN (${Math.round((passedTests/totalTests)*100)}%)`);
 console.log('================================================================\n');
 
