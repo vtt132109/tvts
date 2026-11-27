@@ -994,6 +994,14 @@
       const msg = (e.detail && e.detail.message) || 'Bộ nhớ trình duyệt đã đầy!';
       showToast('⚠️ ' + msg, 'error', 8000);
     });
+
+    // Vừa áp một bản Cloud riêng tư (không phải nhánh công khai): bản đó còn
+    // theo lịch 4 tuần cũ thì đẩy kết quả chuyển kỳ lên (publishCalendarMigration).
+    window.addEventListener('ts:cloud-synced', (e) => {
+      const detail = e && e.detail;
+      if (!detail || detail.public) return;
+      noteCloudCopyApplied(detail.payload);
+    });
   }
 
   // ---------------------------------------------------------------------------
@@ -2583,9 +2591,15 @@
         });
         saveSchedule(false, { skipPush: true });
       }
-      // Kết quả chuyển kỳ phải lên Cloud, nếu không mỗi lần kéo tự động lại trả
-      // về bản 4 tuần cũ và chuyển kỳ chạy lại mãi.
-      if (calendarMigrated) publishCalendarMigration();
+      // Ca rảnh gửi theo biểu mẫu 4 tuần cũ vào tháng đăng ký đã 5 tuần (gộp
+      // sau chuyển kỳ, kéo Cloud đã 5 tuần, khôi phục sao lưu): dời theo ngày.
+      try { rekeyLegacyFormAvailability(); } catch (e) {
+        console.warn('[Admin] Không dời được ca rảnh theo biểu mẫu cũ:', e);
+      }
+      // Kết quả chuyển kỳ phải lên Cloud — nhưng CHỈ khi bản trên máy đúng là
+      // bản Cloud vừa kéo về (xem publishCalendarMigration). KHÔNG đánh dấu
+      // dirty lúc nạp trang: làm vậy chặn lượt kéo tự động ngay sau đó.
+      if (calendarMigrated) scheduleCalendarMigrationPublish();
 
       // Nhãn nút phải khớp cấu hình của tháng ngay khi dữ liệu được nạp/kéo về.
       updateShiftCapacityButtonLabel();
@@ -3406,6 +3420,13 @@
   function writeCalendarMigrationNotices(map) {
     try { localStorage.setItem(calendarMigrationNoticeKey(), JSON.stringify(map || {})); } catch (e) {}
   }
+  /** Cho tháng này báo chuyển kỳ lại một lần (khôi phục sao lưu cũ). */
+  function forgetCalendarMigrationNotice(monthKey) {
+    const map = readCalendarMigrationNotices();
+    if (!Object.prototype.hasOwnProperty.call(map, monthKey)) return;
+    delete map[monthKey];
+    writeCalendarMigrationNotices(map);
+  }
 
   /**
    * Dời ca rảnh theo tuần của mọi CTV sang lịch mới theo NGÀY THẬT, nếu tháng
@@ -3473,6 +3494,151 @@
     return out;
   }
 
+  /** Bản ghi ca rảnh theo tuần có ca nào không. */
+  function hasWeeklyAvailability(weekly) {
+    return Boolean(weekly && typeof weekly === 'object'
+      && Object.values(weekly).some(v => Array.isArray(v) && v.length > 0));
+  }
+
+  /**
+   * Tháng đang nhận đăng ký có lịch CŨ (4 tuần từ Thứ 2 đầu tiên) khác lịch
+   * hiện hành không? null = trùng nhau hoặc tháng trước mốc: không có gì để dời.
+   */
+  function legacyAvailabilityContext() {
+    const helper = getCalendarHelper();
+    if (!helper || typeof helper.remapWeeklyAvailability !== 'function') return null;
+    const key = readAvailabilityMonthKey();
+    const match = /^(\d{4})-(\d{2})$/.exec(String(key || ''));
+    if (!match) return null;
+    const year = parseInt(match[1], 10);
+    const month = parseInt(match[2], 10);
+    if (!helper.isNewRuleMonth(month, year)) return null;
+    const weeks = helper.getMonthWeeks(month, year);
+    const sourceWeeks = helper.getLegacyMonthWeeks(month, year);
+    const stamp = helper.calendarStampOf(weeks);
+    if (!stamp) return null;
+    if (sourceWeeks.length === weeks.length && helper.calendarStampOf(sourceWeeks) === stamp) return null;
+    return { helper, key, month, year, weeks, sourceWeeks, stamp, weekCount: weeks.length };
+  }
+
+  /** Dời một bản ghi CTV từ lịch cũ sang lịch mới (sửa tại chỗ). */
+  function remapStudentFromLegacy(student, ctx) {
+    const remap = ctx.helper.remapWeeklyAvailability(student.monthlyAvailableShifts, {
+      month: ctx.month, year: ctx.year, weeks: ctx.weeks, sourceWeeks: ctx.sourceWeeks
+    });
+    student.monthlyAvailableShifts = remap.weekly;
+    student.availableShifts = ctx.helper.mergeMonthlyShifts(remap.weekly);
+    student.registeredWeekCount = ctx.weekCount;
+    student.availabilityCalendar = ctx.stamp;
+    return remap;
+  }
+
+  function describeUncoveredWeeks(uncovered, weeks) {
+    return (uncovered || []).map((w) => {
+      const info = (weeks || []).find(week => Number(week.weekNumber) === Number(w));
+      return info ? `Tuần ${w} (${info.startDateStr} → ${info.endDateStr})` : `Tuần ${w}`;
+    }).join(', ');
+  }
+
+  /**
+   * Dời ca rảnh gửi theo biểu mẫu 4 tuần CŨ vào tháng đăng ký đã theo lịch
+   * mới — xét theo TRẠNG THÁI bản ghi, chạy ở MỌI lần loadData, không chỉ lần
+   * dựng lại khung tháng.
+   *
+   * Dấu hiệu: registeredWeekCount < N. Biểu mẫu hiện hành luôn tự khai
+   * weekCount = N; bản gửi kiểu cũ không khai nên cloud_sync lấy khoá tuần cao
+   * nhất (≤ 4). Bao trùm: tháng đã 5 tuần từ bản cũ chưa có bước dời (Cloud,
+   * máy khác, sao lưu), và đăng ký cũ được gộp SAU khi đã chuyển kỳ (gộp giữ
+   * nguyên dấu availabilityCalendar nên dấu đó không dùng được ở đây). Sau khi
+   * dời, registeredWeekCount = N nên không bao giờ dời lần hai. Bản ghi KHÔNG
+   * có registeredWeekCount là mơ hồ (gộp từ bản rất cũ hay nhập CSV theo lịch
+   * mới) — không đoán, để cán bộ chọn (findAmbiguousLegacyAvailability).
+   *
+   * @returns {number} số CTV đã dời
+   */
+  function rekeyLegacyFormAvailability() {
+    const ctx = legacyAvailabilityContext();
+    if (!ctx) return 0;
+    let count = 0;
+    let uncovered = [];
+    (state.students || []).forEach((s) => {
+      if (!s || typeof s !== 'object') return;
+      const declared = parseInt(s.registeredWeekCount, 10);
+      if (!Number.isFinite(declared) || declared <= 0 || declared >= ctx.weekCount) return;
+      if (!hasWeeklyAvailability(s.monthlyAvailableShifts)) return;
+      uncovered = remapStudentFromLegacy(s, ctx).uncoveredWeeks;
+      count++;
+    });
+    if (count === 0) return 0;
+    try {
+      localStorage.setItem(STORAGE_KEYS.STUDENTS, JSON.stringify(state.students));
+    } catch (e) {
+      console.warn('[Admin] Không lưu được ca rảnh sau khi dời theo lịch mới:', e && e.message);
+    }
+    const weekText = describeUncoveredWeeks(uncovered, ctx.weeks);
+    const msg = `Ca rảnh tháng ${ctx.month}/${ctx.year} của ${count} CTV gửi theo biểu mẫu 4 tuần cũ `
+      + 'đã được dời sang tuần mới theo NGÀY THẬT'
+      + (weekText ? `; ${weekText} họ chưa đăng ký — cần thu thêm ca rảnh trước khi xếp lịch.` : '.');
+    if (!pendingMigrationNotices.includes(msg)) pendingMigrationNotices.push(msg);
+    try { auditLog('MONTH_CALENDAR_MIGRATE', msg); } catch (e) {}
+    return count;
+  }
+
+  /**
+   * CTV có ca rảnh tháng chuyển kỳ mà KHÔNG biết theo lịch nào: không có dấu
+   * dời, không có registeredWeekCount. Chỉ xét tháng chuyển kỳ đầu tiên
+   * (12/2026): từ tháng sau mọi đăng ký đều đi qua biểu mẫu đã khai số tuần.
+   * @returns {{ctx: object, list: Array<object>}|null}
+   */
+  function findAmbiguousLegacyAvailability() {
+    const ctx = legacyAvailabilityContext();
+    if (!ctx) return null;
+    const cut = ctx.helper.NEW_RULE_FIRST_MONTH;
+    if (!cut || ctx.key !== monthKeyOf(cut.month, cut.year)) return null;
+    const list = (state.students || []).filter(s => s && typeof s === 'object'
+      && s.availabilityCalendar !== ctx.stamp
+      && (s.registeredWeekCount === undefined || s.registeredWeekCount === null || s.registeredWeekCount === '')
+      && hasWeeklyAvailability(s.monthlyAvailableShifts));
+    return { ctx, list };
+  }
+
+  /**
+   * Cán bộ trả lời mục "ca rảnh theo lịch cũ hay mới": 'remap' = dời theo lịch
+   * cũ, 'keep' = đã đúng lịch mới (chỉ đóng dấu). Cả hai đều đóng dấu để mục
+   * này không hiện lại.
+   * @returns {number} số CTV đã xử lý
+   */
+  function resolveAmbiguousLegacyAvailability(mode) {
+    const found = findAmbiguousLegacyAvailability();
+    if (!found || found.list.length === 0) return 0;
+    const { ctx, list } = found;
+    const remap = mode === 'remap';
+    const question = remap
+      ? `Dời ca rảnh tháng ${ctx.month}/${ctx.year} của ${list.length} CTV từ lịch 4 tuần cũ sang lịch `
+        + `${ctx.weekCount} tuần mới theo ngày thật?`
+      : `Giữ nguyên ca rảnh tháng ${ctx.month}/${ctx.year} của ${list.length} CTV (đã nhập theo lịch `
+        + `${ctx.weekCount} tuần mới)?`;
+    if (typeof window.confirm === 'function' && !window.confirm(question)) return 0;
+    list.forEach((s) => {
+      if (remap) {
+        remapStudentFromLegacy(s, ctx);
+      } else {
+        s.availabilityCalendar = ctx.stamp;
+      }
+    });
+    saveStudents(true);
+    try {
+      auditLog('MONTH_CALENDAR_MIGRATE', remap
+        ? `Dời ca rảnh ${ctx.month}/${ctx.year} của ${list.length} CTV từ lịch cũ theo ngày thật`
+        : `Xác nhận ca rảnh ${ctx.month}/${ctx.year} của ${list.length} CTV đã theo lịch mới`);
+    } catch (e) {}
+    if (typeof renderAll === 'function') renderAll();
+    showToast(remap
+      ? `Đã dời ca rảnh của ${list.length} CTV theo lịch mới.`
+      : `Đã giữ nguyên ca rảnh của ${list.length} CTV.`, 'success');
+    return list.length;
+  }
+
   /** Tháng này vừa được chuyển kỳ trong lần chạy vừa rồi? */
   function migrationRebuiltMonth(migrated, month, year) {
     if (!migrated || !migrated.changed) return false;
@@ -3514,18 +3680,85 @@
   }
 
   /**
-   * Đưa kết quả chuyển kỳ lên Cloud ngay (như publishEventChange): đánh dấu
-   * "máy có thay đổi chưa đẩy" TRƯỚC — nhờ vậy lượt kéo tự động không ghi bản
-   * 4 tuần cũ đè lên, và pushToCloud chặn xung đột nếu Cloud đã có bản mới hơn
-   * từ máy khác thay vì ghi đè mù — rồi đẩy khi được phép tự đẩy.
+   * Bản Cloud riêng tư áp gần nhất trong phiên này: còn theo lịch cũ không, và
+   * mốc updatedAt của nó. Ghi ở 'ts:cloud-synced' (applyPayload phát SAU
+   * 'ts:data-changed', tức sau khi loadData đã chuyển kỳ bản vừa kéo).
+   */
+  let cloudCalendarSync = { behind: false, updatedAt: 0 };
+
+  /** Kho lịch (kho tháng + lịch đang mở) có tháng nào còn theo lịch cũ không? */
+  function storeNeedsCalendarMigration(allMonths, live) {
+    const helper = getCalendarHelper();
+    if (!helper || typeof helper.migrateStoredMonths !== 'function') return false;
+    const store = Object.assign({}, (allMonths && typeof allMonths === 'object') ? allMonths : {});
+    if (live && Array.isArray(live.weeks) && live.month && live.year) {
+      store[monthKeyOf(live.month, live.year)] = live;
+    }
+    try {
+      return Boolean(helper.migrateStoredMonths({ allMonths: store, manualSlots: {} }).changed);
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function localStoreNeedsCalendarMigration() {
+    let allMonths = {};
+    let live = null;
+    try { allMonths = JSON.parse(localStorage.getItem(STORAGE_KEYS.ALL_MONTHS) || '{}') || {}; } catch (e) {}
+    try { live = JSON.parse(localStorage.getItem(STORAGE_KEYS.MONTH_SCHEDULE) || 'null'); } catch (e) {}
+    return storeNeedsCalendarMigration(allMonths, live);
+  }
+
+  /** Lượt kéo Cloud vừa áp một bản riêng tư: ghi nhận nó còn theo lịch cũ không. */
+  function noteCloudCopyApplied(payload) {
+    if (!payload || typeof payload !== 'object') return;
+    cloudCalendarSync = {
+      behind: storeNeedsCalendarMigration(
+        payload.allMonthSchedules || payload.allMonths, payload.monthSchedule),
+      updatedAt: Number(payload.updatedAt) || 0
+    };
+    if (cloudCalendarSync.behind) scheduleCalendarMigrationPublish();
+  }
+
+  /**
+   * Hoãn sang lượt sau của vòng sự kiện: pullFromCloud chỉ xoá cờ dirty SAU
+   * khi applyPayload (và các sự kiện của nó) chạy xong.
+   */
+  function scheduleCalendarMigrationPublish() {
+    setTimeout(() => {
+      try { publishCalendarMigration(); } catch (e) {
+        console.warn('[Admin] Không đẩy được kết quả chuyển kỳ lên Cloud:', e && e.message);
+      }
+    }, 0);
+  }
+
+  /**
+   * Đẩy kết quả chuyển kỳ lên Cloud, CHỈ khi an toàn:
+   *   - bản Cloud vừa kéo trong phiên này còn theo lịch cũ (bản Cloud đã 5 tuần
+   *     thì không có gì để đẩy);
+   *   - máy không có thay đổi nào khác chưa đẩy và mốc Cloud của máy đúng bằng
+   *     bản vừa kéo — tức dữ liệu trên máy = bản Cloud + chuyển kỳ;
+   *   - kho trên máy đã theo lịch hiện hành.
+   * Chuyển kỳ lúc nạp trang (trước lượt kéo) KHÔNG đẩy và KHÔNG đánh dấu dirty:
+   * máy cũ hơn Cloud vẫn được kéo tự động như thường; bản Cloud cũ thì được
+   * chuyển kỳ lại khi kéo về rồi mới đẩy. Đánh dấu dirty ngay trước khi đẩy để
+   * pushToCloud vẫn chặn xung đột nếu có máy khác ghi chen vào.
    */
   function publishCalendarMigration() {
+    if (!cloudCalendarSync.behind || !state.isAuthenticated || !canAutoPushToCloud()) return false;
     const csm = window.CloudSyncManager;
-    if (!csm) return;
+    let cfg = {};
+    try { cfg = csm.getConfig() || {}; } catch (e) { return false; }
+    if ((Number(cfg.localUpdatedAt) || 0) > 0) return false;
+    if (!cloudCalendarSync.updatedAt
+      || Number(cfg.lastCloudUpdatedAt) !== cloudCalendarSync.updatedAt) return false;
+    if (localStoreNeedsCalendarMigration()) return false;
+    cloudCalendarSync = { behind: false, updatedAt: cloudCalendarSync.updatedAt };
     if (typeof csm.markLocalDirty === 'function') {
-      try { csm.markLocalDirty(); } catch (e) { /* không đánh dấu được thì vẫn đẩy */ }
+      try { csm.markLocalDirty(); } catch (e) { /* vẫn đẩy */ }
     }
-    if (canAutoPushToCloud()) pushCloudWithWarning();
+    pushCloudWithWarning();
+    return true;
   }
 
   /** Hiện MỘT thông báo chuyển kỳ (gộp) khi bảng điều khiển đã sẵn sàng. */
@@ -5269,6 +5502,23 @@ function renderNeedsAction() {
   const missingWeekText = describeMissingWeekRegistrations();
   setItem('need-count-missing-week', missingWeekText);
   setElementHidden(document.getElementById('need-item-missing-week'), !missingWeekText);
+
+  // 1c. Ca rảnh tháng chuyển kỳ không rõ theo lịch cũ hay mới — cán bộ chọn.
+  const ambiguous = findAmbiguousLegacyAvailability();
+  const ambiguousList = ambiguous ? ambiguous.list : [];
+  const ambiguousText = ambiguousList.length > 0
+    ? `${ambiguousList.length} CTV có ca rảnh tháng ${ambiguous.ctx.month}/${ambiguous.ctx.year} không rõ theo lịch nào (`
+      + ambiguousList.slice(0, 3).map(s => String(s.fullName || s.studentId || '')).join(', ')
+      + (ambiguousList.length > 3 ? ` và ${ambiguousList.length - 3} người nữa` : '') + ')'
+    : '';
+  setItem('need-count-legacy-availability', ambiguousText);
+  setElementHidden(document.getElementById('need-item-legacy-availability'), !ambiguousText);
+  [['btn-rekey-legacy-availability', 'remap'], ['btn-keep-legacy-availability', 'keep']].forEach(([id, mode]) => {
+    const btn = document.getElementById(id);
+    if (!btn || btn.__tvtsLegacyBound) return;
+    btn.__tvtsLegacyBound = true;
+    btn.addEventListener('click', () => resolveAmbiguousLegacyAvailability(mode));
+  });
 
   // 2. Đề xuất đổi ca chờ duyệt — đọc cùng nguồn với updateSwapCountBadges().
   let pending = 0;
@@ -9234,7 +9484,12 @@ window.dispatchEvent(new CustomEvent('ts:data-changed', { detail: { keys: [STORA
       // Bản sao lưu từ TRƯỚC mốc chuyển kỳ mang lịch 4 tuần cũ: nạp lại ngay để
       // chuyển kỳ (khung mới + ca gán tay theo ngày) chạy trong phiên này, thay
       // vì vẽ lịch cũ rồi để sổ tay gán tay bị dời theo lịch cũ.
-      if (isRestoredScheduleStale(payload.monthSchedule)) {
+      // Máy đã báo chuyển kỳ tháng này từ trước vẫn phải báo LẠI: lịch tự động
+      // của bản vừa khôi phục bị bỏ, cán bộ cần biết (không chỉ "100%").
+      // Không đẩy Cloud: khôi phục vẫn chỉ nằm trên máy tới lần sửa kế tiếp.
+      const restoredStale = isRestoredScheduleStale(payload.monthSchedule);
+      if (restoredStale) {
+        forgetCalendarMigrationNotice(monthKeyOf(payload.monthSchedule.month, payload.monthSchedule.year));
         loadData();
         flushMigrationNotices();
       }
@@ -9246,7 +9501,13 @@ window.dispatchEvent(new CustomEvent('ts:data-changed', { detail: { keys: [STORA
       renderWebBackupsTable();
       closeBackupCenterModal();
 
-      showToast(`Đã khôi phục toàn bộ hệ thống từ "${target.name}" thành công 100%!`, 'success');
+      if (restoredStale) {
+        showToast(`Đã khôi phục từ "${target.name}". Lịch tháng ${payload.monthSchedule.month}/`
+          + `${payload.monthSchedule.year} trong bản sao lưu theo lịch cũ nên đã được dựng lại theo lịch mới `
+          + '— lịch tự động cần xếp lại (xem thông báo chuyển kỳ).', 'warning', 9000);
+      } else {
+        showToast(`Đã khôi phục toàn bộ hệ thống từ "${target.name}" thành công 100%!`, 'success');
+      }
       auditLog('BACKUP_RESTORE', `Khôi phục toàn bộ dữ liệu từ bản sao lưu "${target.name}"`);
     } catch (err) {
       console.error('Lỗi khôi phục web backup:', err);

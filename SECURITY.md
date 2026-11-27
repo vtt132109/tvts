@@ -624,9 +624,16 @@ của tháng bị chuyển kỳ bị bỏ — tháng phải được **xếp l�
 Ca gán tay chỉ còn ở cờ `manuallyEdited` trong lịch đã lưu (máy không có sổ tay
 gán tay, bản khôi phục) cũng được thu theo ngày trước khi dựng lại. Nếu tháng bị
 chuyển kỳ là tháng đang nhận đăng ký, **ca rảnh theo tuần của CTV cũng được dời
-theo ngày thật** (một lần, có dấu `availabilityCalendar` đi kèm bản ghi CTV). Kết quả
-được đánh dấu "chưa đẩy" và đẩy lên Cloud ngay khi được phép tự đẩy, để lượt kéo
-sau không trả lại bản 4 tuần. Thao tác này
+theo ngày thật** (một lần, có dấu `availabilityCalendar` đi kèm bản ghi CTV; dấu
+này bị lọc khỏi `tvts_public`). Ở MỌI lần nạp, ca rảnh của tháng đăng ký có
+`registeredWeekCount` nhỏ hơn số tuần của tháng (biểu mẫu 4 tuần cũ — gộp sau
+chuyển kỳ, kéo từ Cloud hay khôi phục) cũng được dời theo ngày; bản ghi 12/2026
+không có `registeredWeekCount` thì **không đoán** — mục 5 "Ca rảnh này theo lịch
+cũ hay lịch mới?" của bảng việc cần làm để cán bộ chọn *Dời theo lịch cũ* hoặc
+*Đã đúng lịch mới*. Chuyển kỳ lúc nạp trang **không** đánh dấu "chưa đẩy" (nếu
+không, lượt kéo tự động ngay sau đó bị chặn và máy cũ hơn Cloud kẹt ở bản cũ):
+chỉ khi lượt kéo áp về một bản Cloud còn 4 tuần (máy = bản Cloud + chuyển kỳ)
+thì kết quả mới được đẩy lên, đúng một lần. Thao tác này
 *idempotent*: chạy lần hai không đổi gì. Người dùng thấy đúng một thông báo
 (mỗi tháng một lần trên mỗi máy):
 

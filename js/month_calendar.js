@@ -1035,7 +1035,14 @@
         plan.manualChanged = true;
         plan.moved = plan.moved.concat(harvest.moved);
       }
-      plan.dropped = plan.dropped.concat(harvest.dropped);
+      // Trên máy bình thường, cùng một ô gán tay nằm Ở CẢ sổ tay lẫn cờ
+      // manuallyEdited: ô rơi vào ngày lễ bị bỏ hai lần (align + harvest) và
+      // thông báo đếm "2 ca đã bị bỏ" cho một ca. Chỉ giữ lần bỏ của sổ tay.
+      const dropKey = d => (d.fullDate
+        ? `${d.fullDate}|${String(d.shiftId).split('_')[1] || ''}`
+        : `w${d.week}|${d.shiftId}`);
+      const alreadyDropped = new Set(plan.dropped.map(dropKey));
+      plan.dropped = plan.dropped.concat(harvest.dropped.filter(d => !alreadyDropped.has(dropKey(d))));
       // Số ca giữ lại = số bản ghi THẬT đang nằm trong sổ tay sau khi dời. Không
       // lấy align.kept: sổ tay đã mang dấu lịch đích thì align trả kept = 0 dù
       // mọi ô vẫn còn nguyên, và thông báo "0 ca đã được giữ" là sai.

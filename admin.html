@@ -652,6 +652,25 @@
               <p class="needs-action-count" id="need-count-missing-week" hidden></p>
             </div>
           </li>
+          <!-- Chỉ hiện ở tháng chuyển kỳ 12/2026: ca rảnh không rõ được ghi theo
+               lịch 4 tuần cũ (tuần 1 = 07/12) hay lịch 5 tuần mới (tuần 1 =
+               30/11). Máy không đoán; cán bộ chọn. js/admin.js bỏ `hidden`. -->
+          <li class="needs-action-item" id="need-item-legacy-availability" hidden>
+            <span class="needs-action-icon" aria-hidden="true">🔁</span>
+            <div class="needs-action-body">
+              <p class="needs-action-q">5. Ca rảnh này theo lịch cũ hay lịch mới?</p>
+              <p class="needs-action-where">
+                Tháng 12/2026 đổi từ 4 tuần (Tuần 1 = 07/12) sang 5 tuần (Tuần 1 = 30/11).
+                Ca rảnh nhập trước khi đổi lịch phải được <strong>dời theo ngày thật</strong>,
+                nếu không mọi người bị xếp sớm một tuần.
+              </p>
+              <p class="needs-action-count" id="need-count-legacy-availability" hidden></p>
+              <p class="needs-action-where">
+                <button type="button" class="btn btn-secondary btn-sm" id="btn-rekey-legacy-availability">Dời theo lịch cũ</button>
+                <button type="button" class="btn btn-secondary btn-sm" id="btn-keep-legacy-availability">Đã đúng lịch mới</button>
+              </p>
+            </div>
+          </li>
         </ol>
 
         <p class="needs-action-foot">

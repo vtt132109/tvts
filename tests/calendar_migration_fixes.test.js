@@ -14,7 +14,7 @@
  *     vào sổ tay trước khi dựng lại khung.
  *  D. Lịch đang mở lệch lịch được chuyển kỳ kể cả khi kho tháng đã mới; chuyển
  *     kỳ tháng khác không thay lịch đang mở; khôi phục sao lưu cũ chuyển kỳ ngay.
- *  E. Kết quả được đánh dấu dirty + đẩy lên Cloud; thông báo/nhật ký chỉ một lần.
+ *  E. Chuyển kỳ lúc nạp trang không đánh dấu dirty/đẩy; thông báo/nhật ký chỉ một lần.
  *  F. switchAdminMonth không chép lịch thiếu month/year sang tháng đích.
  *
  * Dữ liệu trong file này là GIẢ (tên và MSSV bịa). KHÔNG có mạng: Cloud là
@@ -479,29 +479,33 @@ runTest('D3: Khôi phục sao lưu cũ (lịch 4 tuần) chuyển kỳ NGAY tron
 // E. Chạy đúng một lần: đẩy lên Cloud, thông báo một lần, số ca giữ đúng
 // ============================================================================
 
-runTest('E1: Chuyển kỳ khi nạp trang đánh dấu dirty và đẩy lên Cloud (khi được tự đẩy)', () => {
+runTest('E1: Chuyển kỳ khi nạp trang (chưa kéo Cloud) KHÔNG đánh dấu dirty, KHÔNG đẩy', async () => {
+  // Đánh dấu dirty lúc nạp trang chặn lượt kéo tự động ngay sau đó (máy cũ
+  // hơn Cloud kẹt ở bản cũ). Việc đẩy chỉ diễn ra sau khi kéo về một bản Cloud
+  // còn 4 tuần — xem tests/calendar_migration_publish.test.js.
   seed(12, 2026);
   LS.setItem(KEYS.MONTH, JSON.stringify(legacyDec()));
   const calls = installFakeCloud(true);
   try {
     H.loadData();
-    assert.strictEqual(calls.dirty, 1, 'Phải đánh dấu máy có thay đổi chưa đẩy');
-    assert.strictEqual(calls.push, 1, 'Phải đẩy kết quả chuyển kỳ lên Cloud');
-    H.loadData();
-    assert.strictEqual(calls.push, 1, 'Nạp lại khi không còn gì chuyển kỳ thì không đẩy nữa');
+    await new Promise(r => setTimeout(r, 5));
+    assert.strictEqual(H.getState().monthSchedule.weeks.length, 5, 'Tiền đề: đã chuyển kỳ trên máy');
+    assert.strictEqual(calls.dirty, 0, 'Không được đánh dấu dirty khi chưa kéo Cloud');
+    assert.strictEqual(calls.push, 0, 'Không được đẩy khi chưa biết bản Cloud');
   } finally {
     removeFakeCloud();
   }
 });
 
-runTest('E2: Cloud tắt -> chỉ đánh dấu dirty, KHÔNG gọi đẩy', () => {
+runTest('E2: Cloud tắt -> chuyển kỳ không đánh dấu dirty, không gọi đẩy', async () => {
   seed(12, 2026);
   LS.setItem(KEYS.MONTH, JSON.stringify(legacyDec()));
   const calls = installFakeCloud(false);
   try {
     H.loadData();
+    await new Promise(r => setTimeout(r, 5));
     assert.strictEqual(calls.push, 0, 'Cloud tắt thì tuyệt đối không đẩy');
-    assert.strictEqual(calls.dirty, 1);
+    assert.strictEqual(calls.dirty, 0);
   } finally {
     removeFakeCloud();
   }
