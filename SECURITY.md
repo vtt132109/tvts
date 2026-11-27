@@ -98,7 +98,7 @@ Firebase Console → **Realtime Database → Rules** → dán toàn bộ file `d
 
 - `tvts_production_data`: chỉ tài khoản có UID trong `/staff` hoặc email trong `/staff_emails` được đọc/ghi.
 - `tvts_public`: mọi người được đọc; chỉ cán bộ trong `/staff` hoặc `/staff_emails` được ghi.
-- `tvts_requests`: sinh viên ẩn danh chỉ ghi yêu cầu gắn với `uid` của mình; cán bộ đọc toàn bộ. Ca rảnh được **gộp tự động** (không duyệt từng yêu cầu); đề xuất đổi ca vẫn chờ cán bộ duyệt. Yêu cầu đổi ca phải có `weekNum` số nguyên 1–4 và `shiftId` đúng dạng `T2_S`…`T6_C`; client vẫn lọc/escape toàn bộ trường trước khi render.
+- `tvts_requests`: sinh viên ẩn danh chỉ ghi yêu cầu gắn với `uid` của mình; cán bộ đọc toàn bộ. Ca rảnh được **gộp tự động** (không duyệt từng yêu cầu); đề xuất đổi ca vẫn chờ cán bộ duyệt. Yêu cầu đổi ca phải có `weekNum` số nguyên 1–5 (tháng 5 tuần, xem §14) và `shiftId` đúng dạng `T2_S`…`T6_C`; client vẫn lọc/escape toàn bộ trường trước khi render.
 - `staff`: mỗi tài khoản đã đăng nhập chỉ được đọc đúng `staff/<uid>` của mình, đủ để app xác minh quyền cán bộ mà không mở cả danh sách `/staff`. Ghi vào `/staff` chỉ làm được trong Firebase Console (Rules đặt `.write: false`).
 - `staff_emails`: mỗi tài khoản Google chỉ được đọc đúng key email của mình; UID staff được đọc cả danh sách để quản trị. **Chỉ email chủ sở hữu `vutientai10@gmail.com` được ghi** `/staff_emails`; staff khác không thể tự cấp quyền. Giá trị phải là boolean `true`; key email viết thường và thay tất cả dấu chấm bằng `%2E`, ví dụ `ten@gmail%2Ecom`. Rules chỉ chấp nhận token Google đã xác thực email (`email_verified === true` và `sign_in_provider === 'google.com'`), không nhận email/password hay token chưa xác thực.
 
@@ -551,7 +551,7 @@ trùng. Cán bộ **"Gỡ"** một người khỏi danh sách đăng ký thì �
 
 | # | Việc | Bỏ qua thứ tự thì sao |
 |---|---|---|
-| 1 | **Deploy code** (GitHub Pages). Token `?v=` đã đổi thành `20261127_lookup` (gộp xong GĐ5: tra cứu MSSV tô đỏ ở cổng sinh viên và bảng Thống Kê Số Ca ở trang quản trị) nên máy sinh viên nhận bản mới | Máy cũ không biết `eventBoard` (vô hại, chỉ là không thấy mục sự kiện); máy cũ cũng giữ CSS cũ nên bản in vẫn lộ màu vai trò |
+| 1 | **Deploy code** (GitHub Pages). Token `?v=` của bản này là `20261127_5tuan` (xem §14) nên máy sinh viên nhận bản mới | Máy cũ không biết `eventBoard` (vô hại, chỉ là không thấy mục sự kiện); máy cũ cũng giữ CSS cũ nên bản in vẫn lộ màu vai trò |
 | 2 | Mở `admin.html`, đăng nhập Google, tab **Sự Kiện & Tour**: tạo sự kiện, bật "Cho sinh viên đăng ký" nhưng **TẮT "Mở đăng ký"**, lưu | — |
 | 3 | **Trung tâm Đồng bộ → Đẩy Lên Cloud** một lần (ghi `eventPools` riêng tư rồi `eventBoard` công khai, đồng thời xoá `tvts_public/events` cũ) | — |
 | 4 | Firebase Console → Realtime Database → **Rules**: dán nguyên `database.rules.json`, **Publish** | Publish trước bước 2–3 là vô hại (chưa có bảng nên không ai đăng ký được) |
@@ -592,3 +592,55 @@ lần sau khỏi phải nghĩ lại:
   nó không chứng minh Firebase **diễn giải** chuỗi đó như ta nghĩ. Vì vậy bước 2–5 ở §13.6 phải làm
   đúng thứ tự, và nên tự thử một lượt đăng ký rồi huỷ thật với một MSSV giả trước khi thông báo cho
   cộng tác viên.
+
+## 14. Tháng 4 **hoặc** 5 tuần — bản `20261127_5tuan` (2026-11-28)
+
+### 14.1 Quy tắc lịch mới (chỉ từ 12/2026 trở đi)
+Một tuần Thứ Hai–Thứ Sáu thuộc về tháng chứa ngày **Thứ Năm** của nó. Quy tắc này
+CHỈ áp dụng cho các tháng `(năm*12 + tháng) >= (2026*12 + 12)`; mọi tháng trước đó
+giữ nguyên quy tắc cũ (Thứ Hai đầu tiên của tháng, đúng 4 tuần) nên kho lưu trữ
+10/2026 và 11/2026 không xê dịch một ngày nào.
+
+| Tháng | Số tuần | Khoảng |
+|---|---|---|
+| 11/2026 | 4 | 02/11 → 27/11 (KHÔNG đổi) |
+| 12/2026 | **5** | 30/11/2026 → 01/01/2027 |
+| 01/2027 | 4 | 04/01 → 29/01 |
+
+Số tuần N **chỉ** được lấy qua `MonthCalendarHelper.getWeekCount(month, year)`.
+Không nơi nào được suy N từ ngày hôm nay hay viết cứng 4.
+
+### 14.2 Ngày nghỉ lễ
+Bảng ngày lễ (`MM-DD`, hiện có `01-01` — Tết Dương lịch) nằm trong
+`js/month_calendar.js`. Ca của ngày đóng: sức chứa 0, không bị báo "thiếu người",
+ô tick đăng ký bị vô hiệu kèm chữ "Nghỉ lễ", bảng lịch ghi "Nghỉ lễ", chấm công
+không tính. Vì vậy 12/2026 có **48** ca mở (50 − 2), không phải 50.
+
+### 14.3 Chuyển kỳ 12/2026 (chạy MỘT lần, tự động)
+Khi mở `admin.html`, nếu lịch đã lưu của một tháng ≥ mốc chuyển kỳ không khớp
+lịch mới, hệ thống dựng lại khung tháng đó và **ánh xạ ca gán tay theo NGÀY
+THẬT** (ca cũ → ngày thật theo lịch cũ → tuần mới chứa ngày đó). Ca xếp tự động
+của tháng bị chuyển kỳ bị bỏ — tháng phải được **xếp lại**. Thao tác này
+*idempotent*: chạy lần hai không đổi gì. Người dùng thấy đúng một thông báo:
+
+> 🗓️ Tháng 12/2026 đã chuyển sang 5 tuần (30/11 → 01/01). Lịch tự động cần xếp lại;
+> X ca gán tay đã được giữ theo ngày.
+
+Bản công bố cho sinh viên: nếu lịch công khai của tháng đang áp dụng có lịch
+không khớp quy tắc mới thì coi như **chưa công bố** (thà hiện "Đang Tổng Hợp
+Lịch" còn hơn in sai ngày cho cả tháng).
+
+### 14.4 Rules
+`database.rules.json` cho `weekNum` khoảng **1–5**. Email chủ sở hữu không đổi
+(§13.7 vẫn đúng). **Phải Publish lại Rules** sau khi deploy, nếu không mọi đề
+xuất đổi ca ở tuần 5 bị máy chủ từ chối.
+
+### 14.5 THỨ TỰ TRIỂN KHAI của bản này
+| # | Việc | Bỏ qua thì sao |
+|---|---|---|
+| 1 | **Deploy code** (GitHub Pages). Token `?v=` = `20261127_5tuan` | Máy đang cache chạy `js/student.js` MỚI với `js/month_calendar.js` CŨ: 5 thẻ tuần trên một lịch 4 tuần |
+| 2 | Mở `admin.html` → chuyển kỳ 12/2026 chạy tự động, đọc kỹ thông báo | Không có: bước này tự chạy, chỉ cần mở trang |
+| 3 | **Nhập lại file Google Form** cho 12/2026 (nhận cả mẫu 4 và 5 cột tuần) | Tuần 5 không có ai đăng ký |
+| 4 | **Tự Động Phân Bổ Lịch** cho 12/2026 | Tháng hiện 0/48 ca, chưa có lịch |
+| 5 | **Trung tâm Đồng bộ → Đẩy Lên Cloud** | Máy sinh viên vẫn thấy lịch cũ |
+| 6 | Firebase Console → **Rules** → dán `database.rules.json` → **Publish** | Đổi ca tuần 5 bị từ chối |
