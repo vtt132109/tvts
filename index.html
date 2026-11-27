@@ -647,29 +647,12 @@
     </section>
 
     <!-- ====================================================================
-         PHẦN 2: TRA CỨU NHANH CA TRỰC CỦA TÔI
-         ==================================================================== -->
-    <section class="card sv-lookup-card" id="section-student-lookup">
-      <div class="card-header">
-        <div>
-          <h2 class="card-title">🔍 Tra Cứu Ca Trực Của Bạn</h2>
-          <p class="card-desc">Nhập Mã số sinh viên (MSSV) để xem các ca bạn được phân công trực</p>
-        </div>
-      </div>
-      <div class="card-body">
-        <label for="input-lookup-mssv" class="sr-only">Mã Số Sinh Viên (MSSV) tra cứu ca trực</label>
-        <div class="sv-lookup-row">
-          <input type="text" id="input-lookup-mssv" class="form-input sv-lookup-input" inputmode="numeric" pattern="[0-9]*" placeholder="Nhập MSSV của bạn (VD: 22133044)" aria-label="Nhập MSSV của bạn để tra cứu ca trực" autocomplete="off" enterkeyhint="search">
-          <button type="button" id="btn-lookup" class="btn btn-primary sv-lookup-btn">
-            <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-search"/></svg><span>Tra Cứu</span>
-          </button>
-        </div>
-        <div id="lookup-result" class="sv-lookup-result" style="display: none;"></div>
-      </div>
-    </section>
-
-    <!-- ====================================================================
-         PHẦN 3: BẢNG LỊCH TRỰC CHUNG CHO TẤT CẢ MỌI NGƯỜI (READ-ONLY)
+         PHẦN 2: BẢNG LỊCH TRỰC CHUNG CHO TẤT CẢ MỌI NGƯỜI (READ-ONLY)
+         --------------------------------------------------------------------
+         Ô tra cứu MSSV nằm NGAY TRONG thẻ này (một hàng ngang dưới bộ chọn
+         tháng): tra cứu xong là tô đỏ ngay các ca của mình trên chính bảng
+         đang xem, nên không còn thẻ "Tra Cứu Ca Trực" riêng và không còn
+         thẻ CTV điện tử nữa.
          ==================================================================== -->
     <section class="card timetable-card" id="section-student-timetable">
       <div class="card-header">
@@ -678,13 +661,24 @@
           <p class="card-desc" id="schedule-update-time">Lịch trực chính thức của Ban Tư Vấn Tuyển Sinh</p>
         </div>
         <div class="sv-tt-toolbar">
-          <!-- Chọn Tuần 1 -> Tuần 4 (Lịch 1 Tháng) -->
-          <div class="filter-group" id="student-week-selector">
-            <button class="filter-btn active" data-week="1" id="btn-student-week-1">Tuần 1</button>
-            <button class="filter-btn" data-week="2" id="btn-student-week-2">Tuần 2</button>
-            <button class="filter-btn" data-week="3" id="btn-student-week-3">Tuần 3</button>
-            <button class="filter-btn" data-week="4" id="btn-student-week-4">Tuần 4</button>
+          <!-- Điều hướng tuần dạng BƯỚC: Tuần trước / Tuần hiện tại / Tuần sau.
+               Bốn nút "Tuần 1..Tuần 4" cũ bắt người xem tự nhớ hôm nay là tuần
+               mấy; stepper luôn mở đúng tuần chứa hôm nay và nói rõ đang xem
+               tuần nào bằng CHỮ ở #student-week-label (vùng aria-live).
+               Bước qua mép tháng thì tự nhảy sang tháng liền trước / về lại
+               tháng hiện tại và đồng bộ hai tab tháng bên dưới. -->
+          <div class="filter-group sv-tt-weeknav" id="student-week-selector" role="group" aria-label="Chọn tuần của lịch trực">
+            <button type="button" class="filter-btn sv-tt-weekstep" data-week-step="prev" id="btn-student-week-prev">
+              <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-chev-left"/></svg><span>Tuần trước</span>
+            </button>
+            <button type="button" class="filter-btn sv-tt-weekstep active" data-week-step="today" id="btn-student-week-today" aria-pressed="true">
+              <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-calendar"/></svg><span>Tuần hiện tại</span>
+            </button>
+            <button type="button" class="filter-btn sv-tt-weekstep" data-week-step="next" id="btn-student-week-next">
+              <span>Tuần sau</span><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-chev-right"/></svg>
+            </button>
           </div>
+          <p class="sv-tt-week-label" id="student-week-label" role="status" aria-live="polite">Tuần 1</p>
           <div id="schedule-status-banner"></div>
         </div>
       </div>
@@ -695,6 +689,26 @@
           <button type="button" class="month-sel-btn active" data-month="current" id="btn-month-current"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-calendar"/></svg><span>Tháng hiện tại</span></button>
           <button type="button" class="month-sel-btn" data-month="prev" id="btn-month-prev"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-chev-left"/></svg><span>Tháng trước</span></button>
         </div>
+
+        <!-- Hàng TRA CỨU MSSV (nằm ngang, ngay dưới bộ chọn tháng).
+             Nhập MSSV rồi bấm Tra Cứu (hoặc Enter) -> mọi ca của MSSV đó
+             trong bảng và trong agenda điện thoại được tô đỏ kèm chữ
+             "Ca của bạn"; nút "Bỏ tô" chỉ hiện khi đang có tô đỏ. -->
+        <div class="sv-tt-lookup" id="student-lookup-row">
+          <label for="input-lookup-mssv" class="sr-only">Mã Số Sinh Viên (MSSV) tra cứu ca trực</label>
+          <input type="text" id="input-lookup-mssv" class="form-input sv-tt-lookup-input" inputmode="numeric" pattern="[0-9]*" maxlength="32" placeholder="Nhập MSSV để tô đỏ ca của bạn (VD: 22133044)" aria-label="Nhập MSSV của bạn để tô đỏ ca trực của bạn trong tháng" aria-describedby="lookup-result" autocomplete="off" enterkeyhint="search">
+          <button type="button" id="btn-lookup" class="btn btn-primary sv-tt-lookup-btn">
+            <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-search"/></svg><span>Tra Cứu</span>
+          </button>
+          <button type="button" id="btn-lookup-clear" class="btn btn-secondary sv-tt-lookup-clear" hidden>
+            <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-eraser"/></svg><span>Bỏ tô</span>
+          </button>
+        </div>
+
+        <!-- Dòng kết quả tra cứu (một dòng, đọc được bởi trình đọc màn hình).
+             Thuộc tính ẩn sẵn bên dưới là NHÓM A (hành vi): js/student.js
+             bật/tắt bằng style.display, phần trình bày đã sang class. -->
+        <p id="lookup-result" class="sv-tt-lookup-status" role="status" aria-live="polite" style="display: none;"></p>
 
         <div class="timetable-wrapper">
           <div class="timetable-grid" id="student-timetable-grid">

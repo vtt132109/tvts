@@ -370,6 +370,14 @@ function paintSlotAvailability() {
   let currentLookupShifts = [];
   let selectedMonth = 'current'; // 'current' (tháng đang áp dụng) | 'prev' (tháng liền trước)
 
+  // Tra cứu MSSV = TÔ ĐỎ ca của mình ngay trên bảng lịch trực (không còn thẻ
+  // CTV). `lookupMssv` là bản đã chuẩn hoá (trim + chữ thường) dùng để so
+  // khớp; `lookupMssvRaw` là đúng những gì người dùng gõ, chỉ để hiển thị lại
+  // (luôn đi qua escapeHtml). KHÔNG lưu vào localStorage: đây là dữ liệu tra
+  // cứu nhất thời, không phải hồ sơ.
+  let lookupMssv = '';
+  let lookupMssvRaw = '';
+
   // Quản lý ca rảnh từng tuần trong tháng (MONTHREG-02)
   let currentRegWeek = 1; // 1, 2, 3, 4, hoặc 'all'
   let monthlyAvailableShifts = {
@@ -472,8 +480,11 @@ function paintSlotAvailability() {
       btnQuickAll: document.getElementById('btn-quick-all'),
       btnQuickClear: document.getElementById('btn-quick-clear'),
 
-      // Week switchers (Tuần 1 - Tuần 4)
-      weekSelectorButtons: document.querySelectorAll('#student-week-selector .filter-btn'),
+      // Điều hướng tuần của lịch trực đã công bố: Tuần trước / hiện tại / sau
+      btnWeekPrev: document.getElementById('btn-student-week-prev'),
+      btnWeekToday: document.getElementById('btn-student-week-today'),
+      btnWeekNext: document.getElementById('btn-student-week-next'),
+      weekLabel: document.getElementById('student-week-label'),
 
       // Banners & Notifications
       regSuccessAlert: document.getElementById('reg-success-alert'),
@@ -485,10 +496,12 @@ function paintSlotAvailability() {
       scheduleUpdateTime: document.getElementById('schedule-update-time'),
       scheduleStatusBanner: document.getElementById('schedule-status-banner'),
 
-      // Lookup Feature
+      // Hàng tra cứu MSSV (nằm trong thẻ lịch trực, dưới bộ chọn tháng)
       inputLookupMssv: document.getElementById('input-lookup-mssv'),
       btnLookup: document.getElementById('btn-lookup'),
+      btnLookupClear: document.getElementById('btn-lookup-clear'),
       lookupResult: document.getElementById('lookup-result'),
+      lookupRow: document.getElementById('student-lookup-row'),
 
       // Swap Request Modal Elements (Task 26)
       modalSwap: document.getElementById('modal-student-swap'),
@@ -511,7 +524,6 @@ function paintSlotAvailability() {
 
       // Sections & Visibility Containers
       sectionRegistration: document.getElementById('section-student-registration'),
-      sectionLookup: document.getElementById('section-student-lookup'),
       sectionTimetable: document.getElementById('section-student-timetable'),
       schedulePendingNotice: document.getElementById('student-schedule-pending-notice'),
       swapCallout: document.getElementById('section-student-swap-callout') || document.querySelector('.swap-action-callout'),
@@ -620,6 +632,8 @@ function paintSlotAvailability() {
     switchRegWeek(1);
     updateSelectedCount();
     updateMatrixGateState();
+    // Lịch trực mở sẵn ở tuần chứa hôm nay (không còn mặc định "Tuần 1").
+    initTimetableWeekSelection();
     renderCommonSchedule();
     paintSlotAvailability();
     initEventBoard();
@@ -639,7 +653,8 @@ function paintSlotAvailability() {
         syncMonthLabelsUI();
         renderCommonSchedule();
         paintSlotAvailability();
-        if (currentLookupStudent) {
+        // Dữ liệu lịch vừa đổi: tra cứu lại để số ca và phần tô đỏ khớp lịch mới.
+        if (lookupMssv) {
           handleLookupMySchedule();
         }
         showToast('Lịch trực vừa được Admin cập nhật thời gian thực!', 'info');
@@ -660,7 +675,7 @@ function paintSlotAvailability() {
         syncMonthLabelsUI();
         switchRegWeek(currentRegWeek);
         renderCommonSchedule();
-        if (currentLookupStudent) handleLookupMySchedule();
+        if (lookupMssv) handleLookupMySchedule();
       }
       if (touched(STORAGE_KEYS.STUDENTS)) {
         // Dữ liệu công khai vừa tải xong: mở khoá ma trận nếu sinh viên đã gõ MSSV.
@@ -811,14 +826,22 @@ function paintSlotAvailability() {
     });
 
     // Chuyển Đổi Tháng Xem Lịch: Tháng 10/2026 (Hiện tại) vs Tháng 09/2026 (Tháng trước) (Task 4)
+    //
+    // Đổi tháng thì phải chọn lại tuần cho hợp nghĩa, nếu không người xem nhảy
+    // sang tháng khác mà vẫn đứng ở "Tuần 4" của tháng cũ:
+    //   • Tháng hiện tại -> tuần chứa hôm nay (hôm nay ngoài tháng thì Tuần 1);
+    //   • Tháng trước    -> Tuần 1 của tháng đó (đọc lịch lưu trữ từ đầu tháng).
     elements.btnMonthCurrent?.addEventListener('click', () => {
       selectedMonth = 'current';
+      const resolved = resolveTodayWeek(getCurrentMonthWeeksConfig(), new Date());
+      viewWeek = (resolved.position === 'before' || resolved.position === 'after') ? 1 : resolved.week;
       updateMonthSwitcherUI();
       renderCommonSchedule();
     });
 
     elements.btnMonthPrev?.addEventListener('click', () => {
       selectedMonth = 'prev';
+      viewWeek = 1;
       updateMonthSwitcherUI();
       renderCommonSchedule();
     });
@@ -834,20 +857,18 @@ function paintSlotAvailability() {
       processStudentRegistration();
     });
 
-    // Bộ chọn Tuần 1 -> Tuần 4 (Lịch 1 Tháng)
-    document.querySelectorAll('#student-week-selector .filter-btn').forEach(btn => {
-      btn.addEventListener('click', () => {
-        const w = parseInt(btn.getAttribute('data-week'), 10) || 1;
-        viewWeek = w;
-        document.querySelectorAll('#student-week-selector .filter-btn').forEach(b => {
-          b.classList.toggle('active', parseInt(b.getAttribute('data-week'), 10) === w);
-        });
-        renderCommonSchedule();
-      });
-    });
+    // Điều hướng tuần của lịch trực: Tuần trước / Tuần hiện tại / Tuần sau
+    elements.btnWeekPrev?.addEventListener('click', () => stepTimetableWeek(-1));
+    elements.btnWeekNext?.addEventListener('click', () => stepTimetableWeek(1));
+    elements.btnWeekToday?.addEventListener('click', () => goToTodayWeek());
 
-    // Tra cứu ca trực cá nhân
+    // Tra cứu MSSV -> tô đỏ ca của mình trên bảng đang xem
     elements.btnLookup?.addEventListener('click', handleLookupMySchedule);
+    elements.btnLookupClear?.addEventListener('click', () => {
+      if (elements.inputLookupMssv) elements.inputLookupMssv.value = '';
+      clearLookupHighlight();
+      elements.inputLookupMssv?.focus();
+    });
     elements.inputLookupMssv?.addEventListener('keydown', (e) => {
       if (e.key === 'Enter') {
         e.preventDefault();
@@ -1031,7 +1052,7 @@ function paintSlotAvailability() {
       elements.matrixLockedNotice.style.display = canRegisterShifts ? 'none' : 'flex';
       if (!canRegisterShifts) {
         elements.matrixLockedNotice.innerHTML = isSchedulePublished
-          ? '<span>🔒 <strong>Lịch trực đã được công bố nên phần chọn ca rảnh đã khoá.</strong> Bạn hãy tra cứu ca trực của mình ở mục Tra Cứu bên dưới. Cần đổi ca? Dùng mục Đổi ca.</span>'
+          ? '<span>🔒 <strong>Lịch trực đã được công bố nên phần chọn ca rảnh đã khoá.</strong> Bạn hãy nhập MSSV ở ô Tra Cứu trong bảng lịch trực bên dưới để tô đỏ ca của mình. Cần đổi ca? Dùng mục Đổi ca.</span>'
           : '<span>🔒 <strong>Cổng đăng ký hiện đang đóng.</strong> Chức năng chọn ca trực đang tạm khóa. Bạn vẫn có thể nhập MSSV ở trên để xem lại các ca bạn đã chọn trước đó.</span>';
       }
     }
@@ -1072,9 +1093,7 @@ function paintSlotAvailability() {
       if (elements.sectionTimetable) {
         elements.sectionTimetable.style.display = 'block';
       }
-      if (elements.sectionLookup) {
-        elements.sectionLookup.style.display = 'block';
-      }
+      setLookupRowVisible(true);
       if (elements.schedulePendingNotice) {
         elements.schedulePendingNotice.style.display = 'none';
       }
@@ -1085,7 +1104,7 @@ function paintSlotAvailability() {
         elements.sectionRegistration.style.display = 'none';
       }
       if (elements.sectionTimetable) elements.sectionTimetable.style.display = 'block';
-      if (elements.sectionLookup) elements.sectionLookup.style.display = 'block';
+      setLookupRowVisible(true);
       if (elements.schedulePendingNotice) elements.schedulePendingNotice.style.display = 'none';
     } else {
       // 3. CỔNG CÒN MỞ VÀ CHƯA CÔNG BỐ LỊCH:
@@ -1095,7 +1114,7 @@ function paintSlotAvailability() {
         elements.sectionRegistration.style.display = 'block';
       }
       if (elements.sectionTimetable) elements.sectionTimetable.style.display = 'none';
-      if (elements.sectionLookup) elements.sectionLookup.style.display = 'none';
+      setLookupRowVisible(false);
       if (elements.schedulePendingNotice) elements.schedulePendingNotice.style.display = 'block';
     }
 
@@ -1103,6 +1122,21 @@ function paintSlotAvailability() {
     if (elements.swapCallout) {
       elements.swapCallout.style.display = 'flex';
     }
+  }
+
+  /**
+   * Bật/tắt hàng tra cứu MSSV theo đúng trạng thái của bảng lịch trực.
+   *
+   * Hàng này nằm TRONG thẻ lịch trực nên khi cả thẻ bị ẩn (cổng đang mở, lịch
+   * chưa công bố — xem #student-schedule-pending-notice) thì nó cũng mất theo.
+   * Vẫn tắt tường minh để không còn đường nào tra cứu được khi lịch chưa công
+   * bố, và để tắt luôn phần tô đỏ đang treo từ lần tra cứu trước.
+   */
+  function setLookupRowVisible(visible) {
+    if (elements.lookupRow) {
+      elements.lookupRow.style.display = visible ? 'flex' : 'none';
+    }
+    if (!visible) clearLookupHighlight({ silent: true });
   }
 
   function updateSubmitButtonState() {
@@ -1870,12 +1904,234 @@ function paintSlotAvailability() {
     updateRegStepState('done');
   }
 
+  // ==========================================================================
+  // ĐIỀU HƯỚNG TUẦN CỦA LỊCH TRỰC ĐÃ CÔNG BỐ
+  // (Tuần trước · Tuần hiện tại · Tuần sau — thay 4 nút Tuần 1..Tuần 4)
+  // ==========================================================================
+
+  /** 'YYYY-MM-DD' -> Date lúc 00:00 giờ địa phương (null nếu chuỗi không hợp). */
+  function parseIsoDateLocal(str) {
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(str || '').trim());
+    if (!m) return null;
+    const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+    return isNaN(d.getTime()) ? null : d;
+  }
+
+  /** Số ngày (làm tròn) tính từ mốc 0, dùng để so ngày mà bỏ qua giờ/phút. */
+  function dayIndexOf(date) {
+    if (!(date instanceof Date) || isNaN(date.getTime())) return NaN;
+    return Math.floor(new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime() / 86400000);
+  }
+
+  /**
+   * HÀM THUẦN: tuần nào của một tháng là "tuần hiện tại" so với `today`.
+   *
+   * Vì sao phải thuần: đây là chỗ duy nhất quyết định lịch mở ra ở tuần nào,
+   * và các mốc khó (Thứ Bảy, Chủ Nhật, hôm nay ngoài tháng) không thể thử tay
+   * trên giao diện mỗi lần sửa. Bộ kiểm thử Node gọi trực tiếp hàm này qua
+   * window.studentTestHelper.resolveTodayWeek().
+   *
+   * @param {Array} weeks  Cấu hình tuần của buildMonthWeeksConfig():
+   *                       [{ weekNumber, days: { T2: {fullDate}, …, T6: {fullDate} } }]
+   * @param {Date}  today  Mốc "hôm nay".
+   * @returns {{week:number, position:'inside'|'weekend'|'before'|'after'|'unknown'}}
+   *          week: số tuần nên mở (đã kẹp vào khoảng dữ liệu có thật).
+   *          position: hôm nay nằm trong tuần làm việc ('inside'), rơi vào
+   *          T7/CN giữa hai tuần ('weekend'), trước tuần 1 ('before'), sau
+   *          tuần cuối ('after'), hoặc không đọc được ngày ('unknown').
+   */
+  function resolveTodayWeek(weeks, today) {
+    const list = Array.isArray(weeks) ? weeks : [];
+    if (list.length === 0) return { week: 1, position: 'unknown' };
+
+    const spans = list.map(w => {
+      const days = (w && w.days) || {};
+      return {
+        week: parseInt(w && w.weekNumber, 10) || 1,
+        start: dayIndexOf(parseIsoDateLocal(days.T2 && days.T2.fullDate)),
+        end: dayIndexOf(parseIsoDateLocal(days.T6 && days.T6.fullDate))
+      };
+    }).filter(s => !isNaN(s.start) && !isNaN(s.end));
+
+    if (spans.length === 0) return { week: 1, position: 'unknown' };
+
+    const now = dayIndexOf(today instanceof Date ? today : new Date());
+    if (isNaN(now)) return { week: spans[0].week, position: 'unknown' };
+
+    const first = spans[0];
+    const last = spans[spans.length - 1];
+    if (now < first.start) return { week: first.week, position: 'before' };
+    if (now > last.end) return { week: last.week, position: 'after' };
+
+    const hit = spans.find(s => now >= s.start && now <= s.end);
+    if (hit) return { week: hit.week, position: 'inside' };
+
+    // Còn lại: T7/CN kẹp giữa hai tuần làm việc -> ưu tiên tuần SAU (tuần sắp
+    // trực), vì cuối tuần người ta tra lịch để biết thứ Hai tới trực ca nào.
+    const next = spans.find(s => s.start > now);
+    return { week: (next || last).week, position: 'weekend' };
+  }
+
+  /**
+   * HÀM THUẦN: chuỗi tuần có thể xem được, xếp theo thời gian.
+   *
+   * Lịch trực của sinh viên chỉ mở hai tháng: tháng liền trước (nếu máy có
+   * lịch lưu trữ thật) và tháng đang áp dụng. Bước qua mép tháng là đi tiếp
+   * trong chuỗi này, nên "Tuần trước" ở Tuần 1 tháng hiện tại sẽ nhảy sang
+   * tuần CUỐI của tháng trước, và "Tuần sau" ở tuần cuối tháng trước quay về
+   * Tuần 1 tháng hiện tại.
+   *
+   * @param {Array} prevWeeks Cấu hình tuần tháng liền trước (hoặc []).
+   * @param {Array} curWeeks  Cấu hình tuần tháng đang áp dụng.
+   * @param {boolean} hasPrevData Máy có lịch lưu trữ của tháng trước hay không.
+   * @returns {Array<{month:'prev'|'current', week:number}>}
+   */
+  function buildTimetableWeekSequence(prevWeeks, curWeeks, hasPrevData) {
+    const seq = [];
+    if (hasPrevData) {
+      (Array.isArray(prevWeeks) ? prevWeeks : []).forEach(w => {
+        seq.push({ month: 'prev', week: parseInt(w && w.weekNumber, 10) || 1 });
+      });
+    }
+    (Array.isArray(curWeeks) ? curWeeks : []).forEach(w => {
+      seq.push({ month: 'current', week: parseInt(w && w.weekNumber, 10) || 1 });
+    });
+    return seq;
+  }
+
+  /**
+   * HÀM THUẦN: bước một tuần trong chuỗi. Trả về null khi đã ở biên (nút
+   * tương ứng phải bị vô hiệu hoá, không được bấm vào rồi im lặng không đổi).
+   *
+   * @param {Array} seq       Chuỗi từ buildTimetableWeekSequence().
+   * @param {string} month    'prev' | 'current' — tháng đang xem.
+   * @param {number} week     Tuần đang xem.
+   * @param {number} delta    -1 (tuần trước) hoặc +1 (tuần sau).
+   * @returns {{month:string, week:number}|null}
+   */
+  function stepWeekSequence(seq, month, week, delta) {
+    const list = Array.isArray(seq) ? seq : [];
+    const idx = list.findIndex(item => item.month === month && item.week === week);
+    if (idx < 0) return null;
+    const nextIdx = idx + (delta < 0 ? -1 : 1);
+    if (nextIdx < 0 || nextIdx >= list.length) return null;
+    return { month: list[nextIdx].month, week: list[nextIdx].week };
+  }
+
+  /** Chuỗi tuần hiện hành, tính từ dữ liệu thật đang có trên máy. */
+  function currentWeekSequence() {
+    const cur = getActiveMonth();
+    const prev = getPrevActiveMonth();
+    const hasPrevData = !!getPrevMonthSchedule();
+    return buildTimetableWeekSequence(
+      hasPrevData ? buildMonthWeeksConfig(prev.month, prev.year) : [],
+      buildMonthWeeksConfig(cur.month, cur.year),
+      hasPrevData
+    );
+  }
+
+  /** Cấu hình tuần của tháng đang được chọn trên hai tab tháng. */
+  function weeksConfigOfSelectedMonth() {
+    const target = selectedMonth === 'prev' ? getPrevActiveMonth() : getActiveMonth();
+    return buildMonthWeeksConfig(target.month, target.year);
+  }
+
+  /** Tuần "hiện tại" của tháng đang áp dụng (đã kẹp vào dữ liệu có thật). */
+  function todayWeekOfActiveMonth() {
+    return resolveTodayWeek(getCurrentMonthWeeksConfig(), new Date()).week;
+  }
+
+  /** Mở lịch ở tuần chứa hôm nay (luôn thuộc tháng đang áp dụng). */
+  function goToTodayWeek() {
+    selectedMonth = 'current';
+    viewWeek = todayWeekOfActiveMonth();
+    updateMonthSwitcherUI();
+    renderCommonSchedule();
+  }
+
+  /** Lùi/tiến một tuần, tự nhảy tháng khi đi qua mép tháng. */
+  function stepTimetableWeek(delta) {
+    const next = stepWeekSequence(currentWeekSequence(), selectedMonth, viewWeek, delta);
+    if (!next) return;
+    selectedMonth = next.month;
+    viewWeek = next.week;
+    updateMonthSwitcherUI();
+    renderCommonSchedule();
+  }
+
+  /**
+   * Chọn tuần mở đầu: tuần chứa hôm nay của tháng đang áp dụng.
+   * Gọi MỘT lần lúc khởi tạo, trước lần vẽ lịch đầu tiên.
+   */
+  function initTimetableWeekSelection() {
+    selectedMonth = 'current';
+    viewWeek = todayWeekOfActiveMonth();
+  }
+
+  /**
+   * Nhãn tuần + trạng thái ba nút điều hướng.
+   * Trạng thái KHÔNG chỉ nằm ở màu: nút biên mang `disabled` + `aria-disabled`
+   * và nhãn chữ ở #student-week-label nói rõ đang xem tuần nào, ngày nào.
+   */
+  function updateWeekNavUI() {
+    const seq = currentWeekSequence();
+    const canPrev = !!stepWeekSequence(seq, selectedMonth, viewWeek, -1);
+    const canNext = !!stepWeekSequence(seq, selectedMonth, viewWeek, 1);
+
+    const setDisabled = (btn, disabled) => {
+      if (!btn) return;
+      btn.disabled = disabled;
+      btn.setAttribute('aria-disabled', disabled ? 'true' : 'false');
+    };
+    setDisabled(elements.btnWeekPrev, !canPrev);
+    setDisabled(elements.btnWeekNext, !canNext);
+
+    // "Tuần hiện tại" được bấm xuống khi tuần đang xem ĐÚNG là tuần nó sẽ mở.
+    const isOnTodayWeek = selectedMonth === 'current' && viewWeek === todayWeekOfActiveMonth();
+    if (elements.btnWeekToday) {
+      elements.btnWeekToday.classList.toggle('active', isOnTodayWeek);
+      elements.btnWeekToday.setAttribute('aria-pressed', isOnTodayWeek ? 'true' : 'false');
+    }
+
+    if (elements.weekLabel) {
+      const cfg = weeksConfigOfSelectedMonth()[Math.min(Math.max(1, viewWeek), 4) - 1];
+      const monthObj = selectedMonth === 'prev' ? getPrevActiveMonth() : getActiveMonth();
+      const monthLabel = formatMonthLabel(monthObj.month, monthObj.year);
+      // Biên của chuỗi tuần được nói bằng CHỮ ở đây, không chỉ bằng nút bị
+      // mờ đi: nút vô hiệu hoá nhìn gần giống nút thường trong bộ segmented.
+      const edge = [];
+      if (!canPrev) edge.push('tuần đầu có lịch');
+      if (!canNext) edge.push('tuần cuối có lịch');
+
+      if (cfg) {
+        // Năm lấy từ fullRange để tuần vắt qua năm mới không in sai năm.
+        const endFull = String(cfg.fullRange || '').split(' - ')[1] || '';
+        const endYear = /\d{4}$/.test(endFull) ? endFull.slice(-4) : String(monthObj.year);
+        elements.weekLabel.textContent =
+          `Tuần ${cfg.weekNumber} · ${cfg.startDateStr} – ${cfg.endDateStr}/${endYear}`
+          + (isOnTodayWeek ? ' · tuần này' : '')
+          + (selectedMonth === 'prev' ? ` · ${monthLabel}` : '')
+          + (edge.length ? ` · ${edge.join(' · ')}` : '');
+      } else {
+        elements.weekLabel.textContent = `Tuần ${viewWeek} · ${monthLabel}`
+          + (edge.length ? ` · ${edge.join(' · ')}` : '');
+      }
+    }
+  }
+
   /**
    * Hiển thị Lịch Trực Chung (Read-Only)
    * Hỗ trợ xem tháng đang áp dụng và tháng liền trước (tự động theo ACTIVE_MONTH)
    */
   function renderCommonSchedule() {
-    if (!elements.timetableGrid) return;
+    // Nhãn tuần, trạng thái nút điều hướng và dòng kết quả tra cứu phải cập
+    // nhật ở MỌI lần vẽ lại (đổi tuần, đổi tháng, dữ liệu từ Cloud về), nên
+    // chúng được móc vào đây chứ không vá vào DOM sau mỗi chỗ gọi.
+    updateWeekNavUI();
+    if (!elements.timetableGrid) {
+      renderLookupStatus();
+      return;
+    }
 
     const curMonth = getActiveMonth();
     const prevMonth = getPrevActiveMonth();
@@ -1947,6 +2203,7 @@ function paintSlotAvailability() {
           </div>
         `;
       }
+      renderLookupStatus();
       return;
     }
 
@@ -2002,7 +2259,7 @@ function paintSlotAvailability() {
     days.forEach(day => {
       const shiftId = `${day.key}_S`;
       const slot = schedule[shiftId];
-      gridHtml += renderReadOnlyShiftSlot(shiftId, slot);
+      gridHtml += renderReadOnlyShiftSlot(shiftId, slot, slotHasLookupMssv(slot));
     });
 
     // Chiều (13:00 - 16:30)
@@ -2015,7 +2272,7 @@ function paintSlotAvailability() {
     days.forEach(day => {
       const shiftId = `${day.key}_C`;
       const slot = schedule[shiftId];
-      gridHtml += renderReadOnlyShiftSlot(shiftId, slot);
+      gridHtml += renderReadOnlyShiftSlot(shiftId, slot, slotHasLookupMssv(slot));
     });
 
     elements.timetableGrid.innerHTML = gridHtml;
@@ -2023,6 +2280,8 @@ function paintSlotAvailability() {
     if (elements.agendaMobile) {
       elements.agendaMobile.innerHTML = renderAgendaMobile(schedule, days, weekDates);
     }
+
+    renderLookupStatus();
   }
 
   /**
@@ -2064,8 +2323,10 @@ function paintSlotAvailability() {
           ? `<ul class="sv-agenda-members">${members.join('')}</ul>`
           : '<div class="sv-agenda-empty">Chưa phân công</div>';
 
-        return `<div class="sv-agenda-shift">
+        const isMine = slotHasLookupMssv(slot);
+        return `<div class="sv-agenda-shift${isMine ? ' sv-mine' : ''}">
             <div class="sv-agenda-shift-head"><span>${period.label}</span><span>${period.time}</span></div>
+            ${isMine ? lookupMarkerHtml() : ''}
             ${body}
           </div>`;
       }).join('');
@@ -2084,8 +2345,12 @@ function paintSlotAvailability() {
    * Render Ô Ca Trực: Tuyệt đối KHÔNG có nhãn/huy hiệu phân loại vai trò.
    * Mức nền (1 hoặc 2 người) do cấu hình tháng quyết định; ngoài ra mỗi ca
    * có thể được cán bộ gán tay thêm người thứ 2/thứ 3 — vẫn phải hiển thị đủ.
+   *
+   * @param {string} shiftId Mã ca ('T2_S'…).
+   * @param {Object} slot    Ô lịch trong scheduleTable.
+   * @param {boolean} [isMine] Ca này thuộc MSSV đang tra cứu -> tô đỏ.
    */
-  function renderReadOnlyShiftSlot(shiftId, slot) {
+  function renderReadOnlyShiftSlot(shiftId, slot, isMine = false) {
     if (!slot) {
       return `<div class="grid-cell shift-duty-slot"><div class="empty-state">Trống</div></div>`;
     }
@@ -2131,14 +2396,126 @@ function paintSlotAvailability() {
     }
 
     return `
-      <div class="grid-cell shift-duty-slot">
+      <div class="grid-cell shift-duty-slot${isMine ? ' sv-mine' : ''}">
         <div class="shift-slot-header">
           <span>${slot.shiftInfo?.dayName || ''}</span>
           <span class="shift-status-pill ${hasBase ? 'full' : 'warning'}">${statusText}</span>
         </div>
+        ${isMine ? lookupMarkerHtml() : ''}
         ${cards.join('')}
       </div>
     `;
+  }
+
+  // ==========================================================================
+  // TRA CỨU MSSV = TÔ ĐỎ CA CỦA MÌNH TRÊN BẢNG LỊCH TRỰC
+  // ==========================================================================
+
+  /**
+   * Ca này có MSSV đang tra cứu hay không.
+   * Dùng ĐÚNG cách so khớp của extractStudentShiftsFromSchedule(): đọc người
+   * trực qua slotMemberList() (trung tính, H24), so MSSV sau khi trim + hạ chữ
+   * thường — nên bảng tô đỏ và danh sách ca đếm được luôn khớp nhau.
+   */
+  function slotHasLookupMssv(slot) {
+    if (!lookupMssv || !slot) return false;
+    return slotMemberList(slot)
+      .some(m => String(m.studentId || '').trim().toLowerCase() === lookupMssv);
+  }
+
+  /**
+   * Dấu "Ca của bạn" đặt trong ô được tô đỏ.
+   *
+   * Trạng thái KHÔNG được nói bằng màu một mình (WCAG 1.4.1): ô tô đỏ luôn
+   * kèm icon + chữ "Ca của bạn" nhìn thấy, một vạch viền bên trái (CSS) và
+   * một câu đầy đủ cho trình đọc màn hình.
+   */
+  function lookupMarkerHtml() {
+    return `<span class="sv-mine-tag">${svIcon('user')}<span>Ca của bạn</span>`
+      + `<span class="sr-only"> — MSSV ${escapeHtml(lookupMssvRaw)} có ca trực ở đây</span></span>`;
+  }
+
+  /** Số ca của MSSV đang tra cứu trong một lịch tháng, theo từng tuần. */
+  function countLookupShifts(scheduleObj) {
+    if (!lookupMssv || !scheduleObj) return { total: 0, byWeek: {} };
+    const shifts = extractStudentShiftsFromSchedule(lookupMssv, scheduleObj);
+    const byWeek = {};
+    shifts.forEach(s => {
+      byWeek[s.weekNum] = (byWeek[s.weekNum] || 0) + 1;
+    });
+    return { total: shifts.length, byWeek };
+  }
+
+  /**
+   * Một dòng kết quả tra cứu (#lookup-result, aria-live="polite").
+   * Được gọi lại ở mỗi lần vẽ lịch nên số ca "tuần đang xem" luôn đúng với
+   * tuần/tháng đang mở.
+   */
+  function renderLookupStatus(overrideHtml, overrideVariant) {
+    const box = elements.lookupResult;
+    if (!box) return;
+
+    if (typeof overrideHtml === 'string') {
+      box.innerHTML = overrideHtml;
+      box.className = `sv-tt-lookup-status sv-tt-lookup-status--${overrideVariant || 'warn'}`;
+      box.style.display = 'block';
+      syncLookupClearButton();
+      return;
+    }
+
+    if (!lookupMssv) {
+      box.innerHTML = '';
+      box.style.display = 'none';
+      syncLookupClearButton();
+      return;
+    }
+
+    const monthObj = selectedMonth === 'prev' ? getPrevActiveMonth() : getActiveMonth();
+    const monthLabel = formatMonthLabel(monthObj.month, monthObj.year);
+    const sched = selectedMonth === 'prev'
+      ? getPrevMonthSchedule()
+      : (readMonthScheduleStore() || readWeekScheduleStore());
+    const counts = countLookupShifts(sched);
+    const inWeek = counts.byWeek[viewWeek] || 0;
+    const mssvHtml = `<strong>${escapeHtml(lookupMssvRaw)}</strong>`;
+
+    if (counts.total === 0) {
+      box.innerHTML = `${svIcon('info')}<span>Không tìm thấy ca trực của MSSV ${mssvHtml}`
+        + ` trong ${escapeHtml(monthLabel)}. Kiểm tra lại MSSV hoặc đổi sang tháng khác.</span>`;
+      box.className = 'sv-tt-lookup-status sv-tt-lookup-status--empty';
+    } else {
+      box.innerHTML = `${svIcon('check-circle')}<span>MSSV ${mssvHtml} có`
+        + ` <strong>${counts.total} ca</strong> trong ${escapeHtml(monthLabel)}`
+        + ` · tuần đang xem: <strong>${inWeek} ca</strong> (các ca của bạn được tô đỏ).</span>`;
+      box.className = 'sv-tt-lookup-status sv-tt-lookup-status--found';
+    }
+    box.style.display = 'block';
+    syncLookupClearButton();
+  }
+
+  /** Nút "Bỏ tô" chỉ có nghĩa khi đang có một MSSV được tô đỏ. */
+  function syncLookupClearButton() {
+    if (!elements.btnLookupClear) return;
+    elements.btnLookupClear.hidden = !lookupMssv;
+  }
+
+  /** Bỏ tô đỏ và dọn dòng kết quả. */
+  function clearLookupHighlight(options) {
+    const silent = !!(options && options.silent);
+    if (!lookupMssv) {
+      // Không có gì để dọn: vẫn hạ nút "Bỏ tô" rồi thoát, tránh vẽ lại vô ích.
+      syncLookupClearButton();
+      if (!silent && elements.lookupResult) {
+        elements.lookupResult.innerHTML = '';
+        elements.lookupResult.style.display = 'none';
+      }
+      return;
+    }
+    lookupMssv = '';
+    lookupMssvRaw = '';
+    currentLookupShifts = [];
+    renderCommonSchedule();
+    if (!silent) showToast('Đã bỏ tô đỏ ca trực tra cứu.', 'info');
   }
 
   /**
@@ -2193,87 +2570,65 @@ function paintSlotAvailability() {
   }
 
   /**
-   * Tra cứu ca trực & Hiển thị Thẻ Lịch Trực Cá Nhân Điện Tử (Task 2 & Task 4)
-   * Cho phép CTV xem ca trực tháng này (Tháng 10/2026) và tháng trước (Tháng 09/2026)
-   * Tuyệt đối KHÔNG có dặn dò trang phục và KHÔNG có nhãn phân loại vai trò
+   * Tra cứu MSSV: TÔ ĐỎ mọi ca của MSSV đó trên bảng lịch trực đang xem và
+   * trên agenda điện thoại, rồi báo số ca bằng một dòng chữ.
+   *
+   * Không còn dựng "Thẻ Lịch Trực Cộng Tác Viên" nữa (yêu cầu của chủ sở hữu):
+   * người tra cứu chỉ cần thấy ngay mình trực ô nào trong tháng, ngay trên
+   * bảng họ đang đọc, không phải đọc lại một thẻ riêng bên dưới.
+   *
+   * MSSV đang tra cứu nằm trong state của module, KHÔNG ghi vào localStorage.
    */
   function handleLookupMySchedule() {
-    const mssv = elements.inputLookupMssv ? elements.inputLookupMssv.value.trim().toLowerCase() : '';
-    if (!mssv) {
+    const raw = elements.inputLookupMssv ? String(elements.inputLookupMssv.value || '').trim() : '';
+    if (!raw) {
+      // Ô trống = bỏ tô: vừa nhắc bằng toast, vừa dọn phần tô đỏ đang treo.
       showToast('Vui lòng nhập MSSV để tra cứu!', 'warning');
       elements.inputLookupMssv?.focus();
+      clearLookupHighlight({ silent: true });
       return;
     }
 
-    const curMonth = getActiveMonth();
-    const prevMonth = getPrevActiveMonth();
-    const curLabel = formatMonthLabel(curMonth.month, curMonth.year);
-    const prevLabel = formatMonthLabel(prevMonth.month, prevMonth.year);
-
-    // 1. Lấy lịch tháng đang áp dụng
-    let currentSched = readMonthScheduleStore() || readWeekScheduleStore();
-
-    // Nếu chưa có dữ liệu lịch phân công công bố
-    if (!currentSched) {
-      elements.lookupResult.innerHTML = `
-        <div class="sv-lookup-alert sv-lookup-alert--warn">
-          ⚠️ <strong>Chưa có lịch trực công bố:</strong> Ban điều hành đang hoàn thiện phân công ca trực. Vui lòng quay lại sau!
-        </div>
-      `;
-      elements.lookupResult.style.display = 'block';
+    // Chưa có lịch nào được công bố thì không có gì để tô.
+    const currentSched = readMonthScheduleStore() || readWeekScheduleStore();
+    if (!currentSched && !getPrevMonthSchedule()) {
+      lookupMssv = '';
+      lookupMssvRaw = '';
+      currentLookupShifts = [];
+      renderLookupStatus(
+        `${svIcon('warn')}<span><strong>Chưa có lịch trực công bố:</strong> Ban điều hành đang`
+        + ' hoàn thiện phân công ca trực. Vui lòng quay lại sau!</span>',
+        'warn'
+      );
       return;
     }
 
-    // 2. Lấy lịch tháng liền trước
-    const prevSched = getPrevMonthSchedule();
+    lookupMssvRaw = raw;
+    lookupMssv = raw.toLowerCase();
 
-    const currentShifts = extractStudentShiftsFromSchedule(mssv, currentSched);
-    const prevShifts = extractStudentShiftsFromSchedule(mssv, prevSched);
+    // Giữ state cho hộp thoại Đổi Ca (nó điền sẵn MSSV vừa tra cứu).
+    currentLookupShifts = extractStudentShiftsFromSchedule(lookupMssv, currentSched);
+    currentLookupStudent = { studentId: raw, fullName: lookupStudentName(raw) };
 
-    if (currentShifts.length === 0 && prevShifts.length === 0) {
-      // Nếu tháng trước chưa có lịch lưu trữ thật (prevSched === null) thì
-      // không được nói đã tra cứu tháng đó — chỉ báo đúng phạm vi đã có.
-      const searchedScope = prevSched ? `${curLabel} và ${prevLabel}` : curLabel;
-      elements.lookupResult.innerHTML = `
-        <div class="sv-lookup-alert sv-lookup-alert--info">
-          ℹ️ Không tìm thấy lịch trực của MSSV <strong>${escapeHtml(elements.inputLookupMssv.value)}</strong> trong ${escapeHtml(searchedScope)}.<br>
-          <span class="sv-lookup-alert-sub">(Vui lòng kiểm tra lại MSSV hoặc liên hệ Ban Điều Hành nếu bạn đã đăng ký).</span>
-        </div>
-      `;
-      elements.lookupResult.style.display = 'block';
-      return;
-    }
+    // Vẽ lại lịch: phần tô đỏ và dòng kết quả đều do renderCommonSchedule lo,
+    // nên chuyển tuần / chuyển tháng / dữ liệu Cloud về đều tự tô lại đúng.
+    renderCommonSchedule();
+  }
 
-    // Tìm thông tin sinh viên từ danh sách đăng ký hoặc dữ liệu mẫu hoặc từ chính slot ca trực
-    let studentInfo = null;
+  /**
+   * Họ tên của MSSV tra cứu, chỉ để điền sẵn hộp thoại Đổi Ca.
+   * Không hiển thị ở bảng lịch trực và không suy ra phân loại nào (H24).
+   */
+  function lookupStudentName(mssvRaw) {
+    const key = String(mssvRaw || '').trim().toLowerCase();
+    if (!key) return '';
     try {
-      const list = loadAllStudents();
-      studentInfo = list.find(s => s.studentId && String(s.studentId).toLowerCase() === mssv);
+      const hit = loadAllStudents()
+        .find(s => s.studentId && String(s.studentId).trim().toLowerCase() === key);
+      if (hit && hit.fullName) return hit.fullName;
     } catch (e) {}
-
-    if (!studentInfo) {
-      const matchWithSelf = currentShifts.find(s => s.selfName) || prevShifts.find(s => s.selfName);
-      if (matchWithSelf && matchWithSelf.selfName) {
-        studentInfo = {
-          studentId: matchWithSelf.selfMssv || elements.inputLookupMssv.value.trim().toUpperCase(),
-          fullName: matchWithSelf.selfName,
-          phone: matchWithSelf.selfPhone || ''
-        };
-      } else {
-        studentInfo = {
-          studentId: elements.inputLookupMssv.value.trim().toUpperCase(),
-          fullName: 'Cộng Tác Viên Tuyển Sinh',
-          phone: ''
-        };
-      }
-    }
-
-    currentLookupStudent = studentInfo;
-    currentLookupShifts = currentShifts;
-
-    renderPersonalDutyCard(studentInfo, currentShifts, prevShifts, !!prevSched);
-    elements.lookupResult.style.display = 'block';
-    elements.lookupResult.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    const fromShift = (currentLookupShifts || []).find(s => s.selfName);
+    return (fromShift && fromShift.selfName) || '';
   }
 
   // ==========================================================================
@@ -2558,247 +2913,6 @@ function paintSlotAvailability() {
         ${history.limited ? `<div class="shift-history-note">Chỉ hiển thị ${SHIFT_HISTORY_MAX_MONTHS} tháng gần nhất.</div>` : ''}
       </div>
     `;
-  }
-
-  /**
-   * Render Thẻ Lịch Trực Cá Nhân Điện Tử (Task 2 & Task 4)
-   * Tuyệt đối KHÔNG có dặn dò trang phục và KHÔNG hiển thị vai trò
-   */
-  function renderPersonalDutyCard(student, currentShifts = [], prevShifts = [], hasPrevMonthSchedule = true) {
-    const curM = getActiveMonth();
-    const prevM = getPrevActiveMonth();
-    const curLabel = formatMonthLabel(curM.month, curM.year);
-    const prevLabel = formatMonthLabel(prevM.month, prevM.year);
-
-    // Lấy danh sách đề xuất đổi ca của sinh viên này
-    let mySwaps = [];
-    try {
-      const rawSwaps = localStorage.getItem(STORAGE_KEYS.SWAP_REQUESTS);
-      if (rawSwaps) {
-        const allSwaps = JSON.parse(rawSwaps);
-        mySwaps = allSwaps.filter(s => s.studentId?.toLowerCase() === student.studentId?.toLowerCase());
-      }
-    } catch (e) {}
-
-    // Lịch sử trực tổng hợp toàn bộ các tháng còn lưu trong máy
-    const shiftHistory = buildStudentShiftHistory(student.studentId);
-
-    const renderShiftList = (shifts, isCurrent, emptyText) => {
-      if (!shifts || shifts.length === 0) {
-        return `<div class="sv-shift-empty">${emptyText || 'Không có ca trực nào trong kỳ này.'}</div>`;
-      }
-      return shifts.map((s, idx) => {
-        const hasPartner = !!s.partnerName && s.partnerName !== 'Chưa có bạn trực cùng';
-        const companions = [];
-        if (hasPartner) {
-          companions.push(`Trực cùng: <strong>${escapeHtml(s.partnerName)}</strong>${s.partnerMssv ? ` (${escapeHtml(s.partnerMssv)})` : ''}`);
-        }
-        if (s.thirdName) {
-          companions.push(`Cùng ca: <strong>${escapeHtml(s.thirdName)}</strong>${s.thirdMssv ? ` (${escapeHtml(s.thirdMssv)})` : ''}`);
-        }
-        const partnerHtml = companions.length
-          ? `👥 ${companions.join(' · ')}`
-          : '👤 Ca 1 người trực (không có bạn trực cùng)';
-        return `
-        <div class="personal-shift-card">
-          <div class="shift-card-left">
-            <span class="shift-week-chip">Tuần ${s.weekNum}</span>
-            <div class="shift-card-timing">
-              <span class="shift-card-day">${escapeHtml(s.shift.dayName)}</span>
-              <span class="shift-card-period">${escapeHtml(s.shift.period)} (${escapeHtml(s.shift.time)})</span>
-            </div>
-          </div>
-
-          <div class="shift-card-right">
-            <div class="shift-card-partner">${partnerHtml}</div>
-            ${isCurrent ? `
-              <button type="button" class="btn btn-secondary btn-sm btn-swap-shift-trigger" onclick="window.studentOpenSwapForShift('${s.shiftId}', ${s.weekNum})" title="Đề xuất đổi hoặc nhờ trực thay ca này">
-                ${svIcon('swap')}<span>Đổi ca</span>
-              </button>
-            ` : ''}
-          </div>
-        </div>
-      `;
-      }).join('');
-    };
-
-    const currentShiftsHtml = renderShiftList(currentShifts, true);
-    const prevShiftsHtml = renderShiftList(
-      prevShifts,
-      false,
-      hasPrevMonthSchedule ? '' : 'Chưa có lịch lưu trữ cho tháng này trên máy.'
-    );
-
-    const swapsHtml = mySwaps.length > 0 ? `
-      <div class="sv-swap-history">
-        <h4 class="sv-swap-history-title">
-          <span aria-hidden="true">📜</span> Lịch sử đề xuất đổi ca của bạn (${mySwaps.length}):
-        </h4>
-        <div class="my-swap-history-list">
-          ${mySwaps.map(req => {
-            let statusBadge = '';
-            if (req.status === 'approved') {
-              statusBadge = '<span class="swap-status-pill swap-status-approved">✓ Đã Phê Duyệt</span>';
-            } else if (req.status === 'rejected') {
-              statusBadge = '<span class="swap-status-pill swap-status-rejected">✕ Từ Chối</span>';
-            } else {
-              statusBadge = '<span class="swap-status-pill swap-status-pending">⏳ Đang Chờ BĐH Duyệt</span>';
-            }
-            return `
-              <div class="my-swap-item">
-                <div>
-                  <strong>Tuần ${req.weekNum} - ${escapeHtml(req.shiftName || '')}</strong>: 
-                  ${req.swapType === 'cover' ? 'Nhờ bạn' : 'Đổi với bạn'} <strong>${escapeHtml(req.targetStudentName || '')}</strong>
-                  <div class="my-swap-reason">
-                    Lý do: "${escapeHtml(req.reason || '')}"
-                  </div>
-                </div>
-                <div>${statusBadge}</div>
-              </div>
-            `;
-          }).join('')}
-        </div>
-      </div>
-    ` : '';
-
-    elements.lookupResult.innerHTML = `
-      <div class="personal-duty-card-wrapper" id="personal-duty-card-print-area">
-        <div class="personal-duty-card">
-          
-          <!-- Header Thẻ Điện Tử -->
-          <div class="personal-card-header">
-            <div class="personal-card-brand">
-              <div class="personal-card-emblem">🎓</div>
-              <div>
-                <div class="personal-card-org-title">Văn Phòng Tư Vấn Tuyển Sinh</div>
-                <div class="personal-card-main-title">THẺ LỊCH TRỰC CỘNG TÁC VIÊN</div>
-              </div>
-            </div>
-            <div class="personal-card-badge-box">
-              <span class="personal-card-month-badge">📅 Tra Cứu Ca Trực Cá Nhân</span>
-              <span class="badge personal-card-id-badge">
-                Mã CTV: ${escapeHtml(student.studentId)}
-              </span>
-            </div>
-          </div>
-
-          <!-- Body Thẻ -->
-          <div class="personal-card-body">
-            
-            <!-- Hồ Sơ CTV (Chỉ hiển thị Họ tên & MSSV - KHÔNG có PII) -->
-            <div class="personal-profile-grid">
-              <div>
-                <div class="profile-field-label">Họ và Tên</div>
-                <div class="profile-field-value">👤 ${escapeHtml(student.fullName || 'Cộng Tác Viên')}</div>
-              </div>
-              <div>
-                <div class="profile-field-label">Mã Số Sinh Viên</div>
-                <div class="profile-field-value">🆔 ${escapeHtml(student.studentId)}</div>
-              </div>
-            </div>
-
-            <!-- Tab Chuyển Đổi Tháng Tra Cứu (Tháng đang áp dụng vs Tháng liền trước) -->
-            <div class="lookup-month-row">
-              <div class="month-selector-tabs" id="lookup-month-tabs">
-                <button type="button" class="month-sel-btn active" id="btn-tab-lookup-current" onclick="window.studentToggleLookupMonth && window.studentToggleLookupMonth('current')">
-                  ${svIcon('calendar')}<span>${escapeHtml(curLabel)} (${currentShifts.length} ca)</span>
-                </button>
-                <button type="button" class="month-sel-btn" id="btn-tab-lookup-prev" onclick="window.studentToggleLookupMonth && window.studentToggleLookupMonth('prev')">
-                  ${svIcon('chev-left')}<span>${escapeHtml(prevLabel)} (${prevShifts.length} ca)</span>
-                </button>
-              </div>
-              <div class="lookup-month-count" id="lookup-month-count-label">
-                Đang xem: <strong>${escapeHtml(curLabel)}</strong> (${currentShifts.length} ca trực)
-              </div>
-            </div>
-
-            <!-- Danh Sách Ca Trực Tháng Đang Áp Dụng -->
-            <div id="lookup-shifts-current" class="personal-shifts-list">
-              ${currentShiftsHtml}
-            </div>
-
-            <!-- Danh Sách Ca Trực Tháng Liền Trước (Ẩn mặc định) -->
-            <div id="lookup-shifts-prev" class="personal-shifts-list" style="display: none;">
-              ${prevShiftsHtml}
-            </div>
-
-            <!-- Lịch Sử Ca Trực Nhiều Tháng -->
-            ${renderShiftHistorySection(shiftHistory)}
-
-            <!-- Lịch Sử Đổi Ca -->
-            ${swapsHtml}
-
-            <!-- Nút Hành Động Trên Thẻ -->
-            <div class="personal-card-actions">
-              <button type="button" class="btn btn-secondary" onclick="window.studentPrintDutyCard()">
-                ${svIcon('printer')}<span>In Thẻ Cá Nhân</span>
-              </button>
-              <button type="button" class="btn btn-secondary" onclick="window.studentCopyDutySchedule()">
-                ${svIcon('copy')}<span>Sao Chép Lịch (Zalo)</span>
-              </button>
-              <button type="button" class="btn btn-primary" onclick="window.studentOpenSwapModal()">
-                ${svIcon('swap')}<span>Đề Xuất Đổi Ca / Nhờ Trực</span>
-              </button>
-            </div>
-
-          </div>
-        </div>
-      </div>
-    `;
-  }
-
-  /**
-   * Chuyển đổi tháng trong Thẻ Tra Cứu Ca Trực Cá Nhân (Task 4)
-   */
-  window.studentToggleLookupMonth = (monthType) => {
-    const isCurrent = monthType === 'current';
-    const curDiv = document.getElementById('lookup-shifts-current');
-    const prevDiv = document.getElementById('lookup-shifts-prev');
-    const btnCur = document.getElementById('btn-tab-lookup-current');
-    const btnPrev = document.getElementById('btn-tab-lookup-prev');
-    const countLbl = document.getElementById('lookup-month-count-label');
-
-    if (curDiv) curDiv.style.display = isCurrent ? 'block' : 'none';
-    if (prevDiv) prevDiv.style.display = isCurrent ? 'none' : 'block';
-    if (btnCur) btnCur.classList.toggle('active', isCurrent);
-    if (btnPrev) btnPrev.classList.toggle('active', !isCurrent);
-    if (countLbl) {
-      const curM = getActiveMonth();
-      const prevM = getPrevActiveMonth();
-      countLbl.innerHTML = isCurrent
-        ? `Đang xem: <strong>${escapeHtml(formatMonthLabel(curM.month, curM.year))}</strong> (${currentLookupShifts?.length || 0} ca trực)`
-        : `Đang xem: <strong>${escapeHtml(formatMonthLabel(prevM.month, prevM.year))}</strong> (Lịch trực lưu trữ)`;
-    }
-  };
-
-  /**
-   * Sao chép tóm tắt lịch trực cá nhân để gửi qua Zalo (Tuyệt đối KHÔNG có vai trò)
-   */
-  function copyDutyScheduleText() {
-    if (!currentLookupStudent || !currentLookupShifts || currentLookupShifts.length === 0) {
-      showToast('Không có dữ liệu ca trực để sao chép!', 'error');
-      return;
-    }
-
-    const lines = [
-      `🎓 LỊCH TRỰC CỘNG TÁC VIÊN TƯ VẤN TUYỂN SINH`,
-      `👤 CTV: ${currentLookupStudent.fullName} (MSSV: ${currentLookupStudent.studentId})`,
-      `📅 Tổng số: ${currentLookupShifts.length} ca trực trong tháng`,
-      `---------------------------------------`,
-      ...currentLookupShifts.map(s => 
-        `• Tuần ${s.weekNum}: ${s.shift.dayName} (${s.shift.period}: ${s.shift.time}) | Trực cùng: ${s.partnerName} (${s.partnerMssv})`
-      ),
-      `---------------------------------------`,
-      `Hệ thống xếp lịch tự động Ban TVTS`
-    ];
-
-    const textToCopy = lines.join('\n');
-
-    navigator.clipboard.writeText(textToCopy).then(() => {
-      showToast('Đã sao chép lịch trực vào bộ nhớ tạm! Bạn có thể dán vào Zalo ngay.', 'success');
-    }).catch(() => {
-      showToast('Không thể tự động sao chép, vui lòng thử lại!', 'error');
-    });
   }
 
   /**
@@ -3136,22 +3250,8 @@ function paintSlotAvailability() {
 window.dispatchEvent(new CustomEvent('ts:data-changed', { detail: { keys: [STORAGE_KEYS.SWAP_REQUESTS] } }));
 
     closeSwapModal();
-    showToast('Đã gửi đề xuất đến Ban Điều Hành! Bạn có thể theo dõi trạng thái ngay tại Thẻ lịch trực.', 'success');
-
-    // Cập nhật lại Thẻ lịch trực để hiện yêu cầu vừa tạo nếu đang xem
-    if (elements.lookupResult && elements.lookupResult.style.display !== 'none') {
-      renderPersonalDutyCard(currentLookupStudent, currentLookupShifts);
-    }
+    showToast('Đã gửi đề xuất đến Ban Điều Hành! Bạn có thể theo dõi trạng thái trong hộp thoại Đổi Ca.', 'success');
   }
-
-  // Khai báo các hàm global phục vụ gọi trực tiếp từ giao diện
-  window.studentPrintDutyCard = () => {
-    window.print();
-  };
-
-  window.studentCopyDutySchedule = () => {
-    copyDutyScheduleText();
-  };
 
   // API nội bộ cho bộ kiểm thử tự động (không dùng trong giao diện).
   // processStudentRegistration chỉ được gọi qua sự kiện submit của form,
@@ -3182,6 +3282,17 @@ window.dispatchEvent(new CustomEvent('ts:data-changed', { detail: { keys: [STORA
     readMonthScheduleStore,
     renderReadOnlyShiftSlot,
     extractStudentShiftsFromSchedule,
+    // Điều hướng tuần của lịch trực: hai hàm THUẦN để test mọi mốc khó
+    // (giữa tuần, T7, CN, trước/sau tháng, bước qua mép tháng).
+    resolveTodayWeek,
+    buildTimetableWeekSequence,
+    stepWeekSequence,
+    // Trạng thái đang xem + MSSV đang được tô đỏ (chỉ ĐỌC, cho e2e/unit test).
+    getTimetableView: () => ({ month: selectedMonth, week: viewWeek, lookupMssv }),
+    stepTimetableWeek,
+    goToTodayWeek,
+    handleLookupMySchedule,
+    clearLookupHighlight,
     // H24: đọc người trực của một ca ở dạng trung tính (chấp nhận cả payload cũ)
     slotMemberList,
     // Mục "Sự kiện mở đăng ký" (bước E8): cho test dựng lại bảng với dữ liệu giả.
@@ -3216,10 +3327,6 @@ window.dispatchEvent(new CustomEvent('ts:data-changed', { detail: { keys: [STORA
 
   window.studentOpenSwapDirectly = (specificMssv = null) => {
     openSwapModal(null, null, specificMssv);
-  };
-
-  window.studentOpenSwapForShift = (shiftId, weekNum) => {
-    openSwapModal(shiftId, weekNum);
   };
 
   function showToast(message, type = 'info', duration) {

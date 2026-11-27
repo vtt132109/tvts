@@ -404,7 +404,12 @@ runTest('Lịch sử: HTML hiển thị được escape, không chèn được t
   assert.ok(!html.includes('<img src=x'), 'Không được để lọt thẻ <img>');
 });
 
-runTest('Lịch sử: khối lịch sử hiển thị trong kết quả tra cứu MSSV', () => {
+// GĐ5 (yêu cầu chủ sở hữu): tra cứu MSSV KHÔNG còn dựng "thẻ CTV" nữa — nó
+// tô đỏ ca của mình ngay trên bảng lịch trực và chỉ báo một dòng chữ. Vì vậy
+// khối lịch sử nhiều tháng không còn nằm trong #lookup-result; phần tổng hợp
+// nhiều tháng vẫn được kiểm trực tiếp qua buildShiftHistory ở các bài trên,
+// còn bài này chốt đúng hành vi MỚI của ô tra cứu.
+runTest('Tra cứu MSSV: chỉ còn một dòng kết quả, không dựng lại thẻ CTV', () => {
   resetStorage();
   saveArchive({
     '2026-09': makeMonthSchedule(9, 2026, [
@@ -426,12 +431,18 @@ runTest('Lịch sử: khối lịch sử hiển thị trong kết quả tra cứ
   btn.dispatchEvent({ type: 'click' });
 
   assert.strictEqual(result.style.display, 'block');
-  assert.ok(result.innerHTML.includes('Lịch sử ca trực của bạn'),
-    'Thẻ cá nhân phải có khối lịch sử ca trực');
-  assert.ok(result.innerHTML.includes('Tổng ca đã nhận'), 'Phải có ô thống kê tổng ca');
-  assert.ok(result.innerHTML.includes('2 ca'), 'Phải cộng dồn 2 ca ở 2 tháng');
-  assert.ok(result.innerHTML.includes('Tháng 09/2026'), 'Phải liệt kê tháng 09/2026');
-  assert.ok(result.innerHTML.includes('Tháng 10/2026'), 'Phải liệt kê tháng đang áp dụng');
+  assert.ok(result.innerHTML.includes('1 ca'),
+    'Dòng kết quả phải đếm 1 ca của tháng đang áp dụng');
+  assert.ok(result.innerHTML.includes('Tháng 10/2026'), 'Phải nói rõ đang tính cho tháng nào');
+  assert.ok(!result.innerHTML.includes('Lịch sử ca trực của bạn'),
+    'Không còn khối lịch sử trong ô tra cứu (thẻ CTV đã bị gỡ)');
+  assert.ok(!result.innerHTML.includes('personal-duty-card'),
+    'Không còn thẻ CTV điện tử trong ô tra cứu');
+
+  // Dữ liệu nhiều tháng vẫn tổng hợp được qua helper (API không đổi).
+  const history = global.window.studentTestHelper.buildShiftHistory('2102001');
+  assert.strictEqual(history.totalShifts, 2, 'buildShiftHistory vẫn cộng dồn 2 ca ở 2 tháng');
+  assert.strictEqual(history.totalMonths, 2);
 });
 
 // ============================================================================

@@ -33,7 +33,11 @@ async function seed(page, { local, session, testFlag = true, claim = null }) {
 async function blockExternalRequests(page) {
   await page.route('**/*', route => {
     const url = route.request().url();
-    if (url.startsWith('http://127.0.0.1:8137') || url.startsWith('data:')) {
+    // Cho qua MỌI cổng của 127.0.0.1 chứ không chỉ 8137: khi chạy bộ e2e trên
+    // một cổng khác (nhiều bản sao worktree chạy song song, mỗi bản một cổng)
+    // thì bản cũ chặn luôn chính trang đang test, và mọi bài đều đỏ vì trang
+    // không tải được — một thất bại rất khó đoán ra nguyên nhân.
+    if (url.startsWith('http://127.0.0.1:') || url.startsWith('data:')) {
       return route.continue();
     }
     return route.abort();
