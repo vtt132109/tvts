@@ -1,5 +1,5 @@
 {
-  "_note": "Ảnh chụp ID của hai trang, sinh ngày 2026-11-26 ở bước 0.3. Thêm ID mới thì KHÔNG cần sửa file. Bỏ một ID thì phải sửa file này trong cùng commit và ghi lý do. | GĐ5 (cổng sinh viên): bỏ 5 ID của index.html — section-student-lookup (thẻ \"Tra Cứu Ca Trực\" riêng bị gỡ, ô tra cứu chuyển vào trong thẻ lịch trực, id input-lookup-mssv / btn-lookup / lookup-result giữ nguyên) và btn-student-week-1..4 (bốn nút Tuần 1..Tuần 4 thay bằng ba bước btn-student-week-prev / -today / -next, vỏ #student-week-selector giữ nguyên).",
+  "_note": "Ảnh chụp ID của hai trang, sinh ngày 2026-11-26 ở bước 0.3. Thêm ID mới thì KHÔNG cần sửa file. Bỏ một ID thì phải sửa file này trong cùng commit và ghi lý do. | GĐ5 (cổng sinh viên): bỏ 5 ID của index.html — section-student-lookup (thẻ \"Tra Cứu Ca Trực\" riêng bị gỡ, ô tra cứu chuyển vào trong thẻ lịch trực, id input-lookup-mssv / btn-lookup / lookup-result giữ nguyên) và btn-student-week-1..4 (bốn nút Tuần 1..Tuần 4 thay bằng ba bước btn-student-week-prev / -today / -next, vỏ #student-week-selector giữ nguyên). | GĐ5 (trang quản trị): bỏ 1 ID của admin.html — fairness-list-new (thẻ danh sách công bằng \"bản mới\" vốn luôn ẩn bằng style=\"display: none\" đã bị gỡ khi Thống Kê Số Ca chuyển sang bảng thật; id fairness-list-old giữ nguyên).",
   "_regex": "/\\sid\\s*=\\s*[\"']([^\"']+)[\"']/g",
   "index.html": [
     "badge-week-count-1",
@@ -297,6 +297,7 @@
     "btn-preset-5days",
     "btn-preset-7days",
     "btn-preset-now",
+    "btn-print-fairness-stats",
     "btn-print-month-payroll",
     "btn-print-schedule",
     "btn-publish-schedule-icon",
@@ -368,7 +369,6 @@
     "excel-preview-table-container",
     "export-range-select",
     "export-start-date",
-    "fairness-list-new",
     "fairness-list-old",
     "first-run-fullname",
     "first-run-password",

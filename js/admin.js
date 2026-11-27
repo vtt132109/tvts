@@ -86,6 +86,9 @@
     roleFilter: 'all',
     registrationFilter: 'all',
     searchQuery: '',
+    // Sắp xếp bảng Thống Kê Số Ca. key rỗng = thứ tự mặc định (theo tên).
+    // Giữ trong state để sống qua mọi lần vẽ lại trong cùng phiên.
+    fairnessSort: { key: '', dir: 'asc' },
     reassignModalData: null,
     regConfig: {
       mode: 'always_open',
@@ -104,6 +107,11 @@
 
   // Cờ chống bind trùng sự kiện & timer đếm ngược (xem unlockAdminDashboard)
   let dashboardEventsBound = false;
+  // Bảng Thống Kê Số Ca được vẽ lại bằng innerHTML nên nút sắp xếp phải dùng
+  // uỷ quyền sự kiện trên thẻ bọc; cờ này chặn gắn trùng mỗi lần vẽ lại.
+  let fairnessSortBound = false;
+  // Cùng lý do, cho bộ đo "vùng cuộn có cuộn được không" khi đổi bề rộng cửa sổ.
+  let statsAffordanceResizeBound = false;
   let regLiveStatusTimer = null;
 
   /**
@@ -414,12 +422,14 @@
       btnLoadUtePreset: document.getElementById('btn-load-ute-preset'),
       btnExportCsv: document.getElementById('btn-export-csv'),
       btnPrintSchedule: document.getElementById('btn-print-schedule'),
+      btnPrintFairnessStats: document.getElementById('btn-print-fairness-stats'),
       btnWeek1: document.getElementById('btn-admin-week-1'),
       btnWeek2: document.getElementById('btn-admin-week-2'),
       timetableGrid: document.getElementById('admin-timetable-grid'),
       scheduleWarningsBox: document.getElementById('schedule-warnings-box'),
+      // Thẻ "Thống Kê Số Ca" cũ thứ hai (#fairness-list-new) đã nghỉ hưu cùng
+      // bản danh sách: giờ chỉ còn một bảng duy nhất cho tất cả CTV.
       fairnessListOld: document.getElementById('fairness-list-old'),
-      fairnessListNew: document.getElementById('fairness-list-new'),
 
       // Month Navigator Elements (Task Month Switcher & Auto-Backup)
       btnPrevMonth: document.getElementById('btn-admin-prev-month'),
@@ -3924,6 +3934,31 @@ async function switchAdminMonth(targetMonth, targetYear, autoBackup = true) {
       window.print();
     });
 
+    // In RIÊNG bảng Thống Kê Số Ca.
+    //
+    // Nút "In Lịch (Cả Tháng)" ở trên in ra TỜ LỊCH PHÁT CHO SINH VIÊN (vì vậy
+    // mới có quy tắc ẩn nhãn vai trò khi in, dòng 5-7 của css/style.css). Bảng
+    // thống kê có họ tên + MSSV + số ca từng tuần của mọi CTV nên nó KHÔNG được
+    // tự động đi kèm tờ lịch đó. Lớp `printing-stats` trên <body> là công tắc
+    // duy nhất mở khối in của bảng (và tắt mọi phần còn lại của tab lịch), nên
+    // bản in mặc định không đổi một trang nào.
+    elements.btnPrintFairnessStats?.addEventListener('click', () => {
+      const body = document.body;
+      if (!body) return;
+      body.classList.add('printing-stats');
+      const cleanup = () => body.classList.remove('printing-stats');
+      // afterprint không chạy ở mọi trình duyệt/kịch bản (huỷ hộp thoại in trên
+      // một số bản WebKit), nên luôn có một lần dọn theo thời gian làm lưới an toàn.
+      if (typeof window.addEventListener === 'function') {
+        window.addEventListener('afterprint', cleanup, { once: true });
+      }
+      try {
+        window.print();
+      } finally {
+        setTimeout(cleanup, 1000);
+      }
+    });
+
     // Mở modal xuất Excel / Google Sheets
     elements.btnOpenExcelModal?.addEventListener('click', () => {
       openExcelModal();
@@ -4630,14 +4665,35 @@ function handlePendingClaimAction(action, mssv) {
   else if (action === 'reject') rejectPendingClaim(mssv);
 }
 
-function computeMonthlyAssignedCounts() {
-  const counts = {};
-  const weeks = (state.monthSchedule && Array.isArray(state.monthSchedule.weeks))
+/**
+ * Mảng tuần đang là nguồn sự thật cho mọi thống kê của tháng đang mở.
+ * Tách riêng để bảng thống kê và computeMonthlyAssignedCounts() KHÔNG bao giờ
+ * đếm trên hai tập dữ liệu khác nhau (tổng tháng phải bằng tổng các cột tuần).
+ */
+function getStatsSourceWeeks() {
+  return (state.monthSchedule && Array.isArray(state.monthSchedule.weeks))
     ? state.monthSchedule.weeks
     : (state.currentSchedule ? [state.currentSchedule] : []);
-  weeks.forEach(week => {
-    Object.values((week && week.scheduleTable) || {}).forEach(slot => {
+}
+
+/**
+ * Đếm số ca được xếp của từng CTV, bóc theo TỪNG TUẦN.
+ * Thuần (pure): chỉ đọc mảng `weeks` truyền vào, không đụng state hay DOM,
+ * nên kiểm thử được trực tiếp ở Node.
+ *
+ * @param {Array} weeks Mảng tuần { weekNumber, scheduleTable }.
+ * @returns {{weekNumbers: number[], byStudent: Object}}
+ */
+function computeWeeklyAssignedCounts(weeks) {
+  const list = Array.isArray(weeks) ? weeks.filter(Boolean) : [];
+  const weekNumbers = [];
+  const byStudent = {};
+  list.forEach((week, index) => {
+    const num = Number(week.weekNumber) || (index + 1);
+    if (!weekNumbers.includes(num)) weekNumbers.push(num);
+    Object.values(week.scheduleTable || {}).forEach(slot => {
       if (!slot) return;
+      // Set: một người đứng hai vị trí trong CÙNG một ca vẫn chỉ là 1 ca.
       const ids = new Set(
         [slot.oldMember, slot.newMember, slot.thirdMember]
           .filter(Boolean)
@@ -4645,11 +4701,162 @@ function computeMonthlyAssignedCounts() {
           .filter(Boolean)
       );
       ids.forEach(id => {
-        counts[id] = (counts[id] || 0) + 1;
+        if (!byStudent[id]) byStudent[id] = {};
+        byStudent[id][num] = (byStudent[id][num] || 0) + 1;
       });
     });
   });
+  weekNumbers.sort((a, b) => a - b);
+  return { weekNumbers, byStudent };
+}
+
+function computeMonthlyAssignedCounts() {
+  const weekly = computeWeeklyAssignedCounts(getStatsSourceWeeks());
+  const counts = {};
+  Object.keys(weekly.byStudent).forEach(id => {
+    counts[id] = Object.values(weekly.byStudent[id]).reduce((sum, n) => sum + n, 0);
+  });
   return counts;
+}
+
+/**
+ * Làm tròn tới 1 chữ số thập phân (yêu cầu "tối đa 1 số lẻ" của cột chênh lệch).
+ *
+ * Làm tròn NỬA RA XA SỐ 0, không dùng thẳng Math.round. Math.round đẩy mọi
+ * nửa về phía +∞, nên -0,25 ra -0,2 còn +0,25 ra +0,3: cột chênh lệch in ra
+ * hai số lệch nhau cho hai người lệch trung bình bằng nhau về hai phía.
+ */
+function roundToOneDecimal(value) {
+  const n = Number(value);
+  if (!isFinite(n)) return 0;
+  const magnitude = Math.round(Math.abs(n) * 10) / 10;
+  // + 0 để 0 âm (-0) không in ra "−0".
+  return (n < 0 ? -magnitude : magnitude) + 0;
+}
+
+/**
+ * Số có dấu, dùng dấu trừ thật (U+2212) và dấu phẩy thập phân kiểu Việt.
+ * Ví dụ: 2 -> "+2", -1.5 -> "−1,5", 0 -> "0".
+ */
+function formatSignedCount(value) {
+  const n = roundToOneDecimal(value);
+  if (n === 0) return '0';
+  const body = String(Math.abs(n)).replace('.', ',');
+  return (n > 0 ? '+' : '−') + body;
+}
+
+/** Số thập phân kiểu Việt (dấu phẩy), bỏ phần ",0" vô nghĩa. */
+function formatDecimalCount(value) {
+  return String(roundToOneDecimal(value)).replace('.', ',');
+}
+
+/** Số tuần mặc định của một tháng khi chưa có lịch nào để đếm. */
+const STATS_DEFAULT_WEEK_NUMBERS = [1, 2, 3, 4];
+
+/**
+ * Dựng toàn bộ dữ liệu cho bảng "Thống Kê Số Ca".
+ * Thuần (pure): nhận danh sách CTV + mảng tuần, không đọc state, không đụng
+ * DOM. Đây là chỗ duy nhất tính tổng / trung bình / chênh lệch nên bộ kiểm thử
+ * khoá được công thức mà không cần dựng trang.
+ *
+ * @param {Array} students Danh sách CTV.
+ * @param {Array} weeks Mảng tuần của tháng đang mở.
+ * @param {Object} [options] { hasMonthData, countRegistered }
+ * @returns {{weekNumbers: number[], rows: Array, totals: Object}}
+ */
+function buildFairnessStatsModel(students, weeks, options) {
+  const opts = options || {};
+  const countRegistered = typeof opts.countRegistered === 'function'
+    ? opts.countRegistered
+    : getRegisteredShiftCount;
+  // Số ca đăng ký chỉ có nghĩa khi khoá tháng của ca rảnh khớp tháng đang xem.
+  const hasMonthData = opts.hasMonthData !== false;
+  const weekly = computeWeeklyAssignedCounts(weeks);
+  const weekNumbers = weekly.weekNumbers.length
+    ? weekly.weekNumbers
+    : STATS_DEFAULT_WEEK_NUMBERS.slice();
+
+  const rows = (Array.isArray(students) ? students : []).filter(Boolean).map(student => {
+    const perWeek = weekly.byStudent[student.id] || {};
+    const weekCounts = weekNumbers.map(num => perWeek[num] || 0);
+    const assigned = weekCounts.reduce((sum, n) => sum + n, 0);
+    const registered = hasMonthData ? (countRegistered(student) || 0) : 0;
+    return {
+      id: student.id,
+      fullName: String(student.fullName || ''),
+      studentId: String(student.studentId || ''),
+      role: student.role === 'old' ? 'old' : 'new',
+      registered,
+      assigned,
+      weekCounts,
+      // Có đăng ký ca rảnh mà chưa được xếp ca nào -> việc admin phải xử lý.
+      unassigned: registered > 0 && assigned === 0,
+      deviation: 0
+    };
+  });
+
+  const totalAssigned = rows.reduce((sum, r) => sum + r.assigned, 0);
+  const totalRegistered = rows.reduce((sum, r) => sum + r.registered, 0);
+  // MỘT giá trị trung bình duy nhất cho CẢ dòng mô tả, hàng tổng và cột chênh
+  // lệch. Nếu cột chênh lệch tính từ trung bình CHƯA làm tròn trong khi chữ in
+  // ra là bản ĐÃ làm tròn, người đọc lấy "ca được xếp − trung bình" sẽ ra số
+  // khác với số trong cột (5 ca / 4 người: trung bình in 1,3 mà cột ghi +1,8),
+  // và tổng các chênh lệch không còn bằng 0.
+  const shownAverage = roundToOneDecimal(rows.length ? totalAssigned / rows.length : 0);
+  rows.forEach(row => {
+    row.deviation = roundToOneDecimal(row.assigned - shownAverage);
+  });
+
+  return {
+    weekNumbers,
+    rows,
+    totals: {
+      people: rows.length,
+      registered: totalRegistered,
+      assigned: totalAssigned,
+      weekCounts: weekNumbers.map((num, i) => rows.reduce((sum, r) => sum + r.weekCounts[i], 0)),
+      averageAssigned: shownAverage,
+      unassigned: rows.filter(r => r.unassigned).length
+    }
+  };
+}
+
+/**
+ * Bộ so sánh TĂNG DẦN cho từng cột sắp xếp được.
+ * Khoá nào không có ở đây thì không sắp xếp được (cột #, cột tuần).
+ */
+const FAIRNESS_SORT_COMPARATORS = {
+  name: (a, b) => a.fullName.localeCompare(b.fullName, 'vi'),
+  mssv: (a, b) => a.studentId.localeCompare(b.studentId, 'vi', { numeric: true }),
+  // Cũ trước Mới, đúng thứ tự hai nhóm vẫn được nói tới trong trang quản trị.
+  role: (a, b) => (a.role === 'old' ? 0 : 1) - (b.role === 'old' ? 0 : 1),
+  registered: (a, b) => a.registered - b.registered,
+  assigned: (a, b) => a.assigned - b.assigned,
+  deviation: (a, b) => a.deviation - b.deviation
+};
+
+/**
+ * Sắp xếp các hàng thống kê. Thuần và ỔN ĐỊNH: hai hàng bằng nhau giữ nguyên
+ * thứ tự gốc (thứ tự mặc định = thứ tự truyền vào) kể cả khi đảo chiều.
+ *
+ * @param {Array} rows Hàng từ buildFairnessStatsModel().
+ * @param {{key: string, dir: string}} [sort]
+ * @returns {Array} Mảng MỚI, không sửa mảng gốc.
+ */
+function sortFairnessStatsRows(rows, sort) {
+  const list = Array.isArray(rows) ? rows.slice() : [];
+  const key = sort && sort.key;
+  const compare = key ? FAIRNESS_SORT_COMPARATORS[key] : null;
+  if (!compare) return list;
+  const dir = (sort && sort.dir === 'desc') ? -1 : 1;
+  return list
+    .map((row, index) => ({ row, index }))
+    .sort((x, y) => {
+      const diff = compare(x.row, y.row);
+      // Mốc phụ KHÔNG nhân dir: nhờ vậy sắp xếp luôn ổn định.
+      return diff !== 0 ? diff * dir : x.index - y.index;
+    })
+    .map(entry => entry.row);
 }
 
 function renderStudentTable() {
@@ -5029,64 +5236,211 @@ function renderStudentTable() {
       </div>`;
   }
 
+  /**
+   * Nhãn kèm nghĩa của trạng thái sắp xếp, dùng cho CẢ aria-sort và .sr-only.
+   * "none" không có chữ riêng: bản thân tên cột đã là nhãn của nút.
+   */
+  const FAIRNESS_SORT_ARIA = {
+    asc: 'ascending',
+    desc: 'descending'
+  };
+
+  /** Mô tả từng cột của bảng thống kê (`sort` rỗng = cột không sắp xếp được). */
+  function getFairnessStatsColumns(weekNumbers) {
+    return [
+      { label: '#', sort: '', cls: 'stats-col-index', numeric: true },
+      { label: 'Họ tên', sort: 'name', cls: 'stats-col-name' },
+      { label: 'MSSV', sort: 'mssv', cls: 'stats-col-mssv' },
+      { label: 'Nhóm', sort: 'role', cls: 'stats-col-role' },
+      { label: 'Ca rảnh đăng ký', sort: 'registered', numeric: true },
+      { label: 'Ca được xếp (tháng)', sort: 'assigned', numeric: true },
+      ...weekNumbers.map(num => ({ label: `Tuần ${num}`, sort: '', numeric: true })),
+      { label: 'Chênh lệch so với trung bình', sort: 'deviation', numeric: true }
+    ];
+  }
+
+  /** Một ô tiêu đề: nút bấm được + aria-sort khi cột đó sắp xếp được. */
+  function renderFairnessStatsHeadCell(column, sortState) {
+    const classes = ['stats-th'];
+    if (column.cls) classes.push(column.cls);
+    if (column.numeric) classes.push('stats-num');
+    if (!column.sort) {
+      return `<th scope="col" class="${classes.join(' ')}">${escapeHtml(column.label)}</th>`;
+    }
+    const active = sortState.key === column.sort;
+    const dir = active ? (sortState.dir === 'desc' ? 'desc' : 'asc') : '';
+    const ariaSort = active ? FAIRNESS_SORT_ARIA[dir] : 'none';
+    classes.push('stats-th--sortable');
+    if (active) classes.push('stats-th--sorted');
+    const srState = active
+      ? `<span class="sr-only"> — đang sắp xếp ${dir === 'desc' ? 'giảm dần' : 'tăng dần'}</span>`
+      : '';
+    return `<th scope="col" class="${classes.join(' ')}" aria-sort="${ariaSort}">
+      <button type="button" class="stats-sort-btn" data-stats-sort="${column.sort}">
+        <span class="stats-sort-label">${escapeHtml(column.label)}</span>
+        <svg class="icon stats-sort-icon stats-sort-icon--${dir || 'none'}" aria-hidden="true" focusable="false"><use href="#i-chev-down"/></svg>
+        ${srState}
+      </button>
+    </th>`;
+  }
+
+  /**
+   * Vẽ bảng "Thống Kê Số Ca" — một <table> thật (caption / thead / tbody /
+   * tfoot) nằm trong vùng cuộn ngang bấm được bằng bàn phím.
+   *
+   * Trạng thái sắp xếp nằm ở state.fairnessSort nên nó SỐNG QUA mọi lần vẽ
+   * lại (đổi tuần, xếp tự động, gán tay) trong cùng phiên làm việc.
+   */
   function renderFairness() {
     if (!elements.fairnessListOld) return;
 
-    // Thống kê phải tính cho CẢ THÁNG (4 tuần). Trước đây lấy
-    // state.currentSchedule.studentStats nên chỉ phản ánh tuần đang xem.
-    const monthlyCounts = computeMonthlyAssignedCounts();
     // Số ca đăng ký chỉ có nghĩa khi khoá tháng khớp tháng đang xem.
     const currentMonthKey = `${state.currentYear || 2026}-${String(state.currentMonth || 10).padStart(2, '0')}`;
     const availabilityMonthKey = readAvailabilityMonthKey();
     const hasMonthData = !availabilityMonthKey || availabilityMonthKey === currentMonthKey;
     // Không còn chia Chính Thức/Tập Sự: tất cả CTV được theo dõi chung.
+    // Thứ tự MẶC ĐỊNH (khi chưa bấm cột nào) là theo tên, như bản danh sách cũ.
     const allMembers = state.students
       .filter(Boolean)
       .sort((a, b) => String(a.fullName || '').localeCompare(String(b.fullName || ''), 'vi'));
-    const maxAssigned = Math.max(1, ...allMembers.map(m => monthlyCounts[m.id] || 0));
 
-    function renderList(members, container) {
-      if (members.length === 0) {
-        container.innerHTML = `<div class="fairness-empty">Chưa có sinh viên nhóm này.</div>`;
-        return;
-      }
+    // Thống kê tính cho CẢ THÁNG; cột tuần lấy đúng số tuần mà dữ liệu có.
+    const model = buildFairnessStatsModel(allMembers, getStatsSourceWeeks(), { hasMonthData });
+    const sortState = state.fairnessSort || { key: '', dir: 'asc' };
+    const rows = sortFairnessStatsRows(model.rows, sortState);
+    const columns = getFairnessStatsColumns(model.weekNumbers);
+    const monthLabel = `${state.currentMonth || 10}/${state.currentYear || 2026}`;
 
-      container.innerHTML = members.map(m => {
-        const assigned = monthlyCounts[m.id] || 0;
-        const registered = hasMonthData ? getRegisteredShiftCount(m) : 0;
-        // Có đăng ký mà chưa được xếp ca nào trong tháng -> báo đỏ để admin xử lý.
-        const needsAssignment = registered > 0 && assigned === 0;
-        // Chỉ `width` còn ở style inline cho .shift-progress-fill: đó là giá
-        // trị tính theo dữ liệu, không phải trình bày. Màu thanh đã về token
-        // --m3-primary trong khối GĐ4 (bỏ hex #6366f1 truyền qua tham số).
-        const fillPercentage = Math.min(100, Math.round((assigned / maxAssigned) * 100));
+    const head = `<thead><tr>${columns
+      .map(col => renderFairnessStatsHeadCell(col, sortState))
+      .join('')}</tr></thead>`;
 
-        return `
-          <div class="fairness-item${needsAssignment ? ' fairness-item--alert' : ''}">
-            <div class="fairness-item-left">
-              <div class="fairness-item-person">
-                <span class="fairness-name">${escapeHtml(m.fullName)}</span>
-                <span class="badge ${m.role === 'old' ? 'badge-old' : 'badge-new'} student-role-badge" data-student-role="${m.role === 'old' ? 'old' : 'new'}">${m.role === 'old' ? 'Cũ' : 'Mới'}</span>
-                <span class="fairness-id">(${escapeHtml(m.studentId)})</span>
-              </div>
-              <div class="fairness-item-meta">
-                Đăng ký <strong class="${needsAssignment ? 'is-danger' : ''}">${registered} ca</strong>
-                ${needsAssignment ? '<span class="fairness-unassigned">Chưa xếp ca nào</span>' : ''}
-              </div>
-            </div>
-            <div class="fairness-item-count">
-              <div class="shift-progress-bar">
-                <div class="shift-progress-fill" style="width: ${fillPercentage}%;"></div>
-              </div>
-              <strong class="fairness-assigned${needsAssignment ? ' is-danger' : ''}">${assigned} ca</strong>
-            </div>
-          </div>
-        `;
-      }).join('');
-    }
+    const body = rows.length === 0
+      ? `<tbody><tr><td colspan="${columns.length}" class="fairness-empty">Chưa có CTV nào trong danh sách. Hãy nhập danh sách ở tab “Quản Lý Hồ Sơ Sinh Viên”.</td></tr></tbody>`
+      : `<tbody>${rows.map((row, index) => {
+        // Trạng thái KHÔNG chỉ bằng màu: hàng có thêm chip chữ "Chưa được xếp".
+        //
+        // Chip nằm ở ô HỌ TÊN, không nằm trong ô số "Ca được xếp (tháng)": dán
+        // nó cạnh con số thì nội dung chữ của ô thành "0Chưa được xếp" (ai copy
+        // bảng sang Excel, hay Number(innerText) trong test, đều ra NaN) và con
+        // số 0 bị đẩy khỏi mép phải của cột, mất luôn thế căn phải.
+        const chip = row.unassigned
+          ? `<span class="stats-chip-unassigned"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-warn"/></svg>Chưa được xếp</span>`
+          : '';
+        const devSr = row.deviation > 0
+          ? 'ca cao hơn trung bình'
+          : (row.deviation < 0 ? 'ca thấp hơn trung bình' : 'bằng trung bình');
+        const weekCells = row.weekCounts
+          .map((count, i) => `<td class="stats-num" data-label="Tuần ${model.weekNumbers[i]}">${count}</td>`)
+          .join('');
+        return `<tr class="stats-row${row.unassigned ? ' stats-row--unassigned' : ''}" data-student-id="${escapeHtml(row.id)}">
+          <td class="stats-num stats-col-index" data-label="STT">${index + 1}</td>
+          <td class="stats-col-name" data-label="Họ tên"><span class="stats-name">${escapeHtml(row.fullName)}</span>${chip}</td>
+          <td class="stats-col-mssv" data-label="MSSV"><code class="stats-mssv">${escapeHtml(row.studentId)}</code></td>
+          <td class="stats-col-role" data-label="Nhóm"><span class="badge ${row.role === 'old' ? 'badge-old' : 'badge-new'} student-role-badge" data-student-role="${row.role}">${row.role === 'old' ? 'Cũ' : 'Mới'}</span></td>
+          <td class="stats-num" data-label="Ca rảnh đăng ký">${row.registered}</td>
+          <td class="stats-num stats-cell-assigned" data-label="Ca được xếp (tháng)">${row.assigned}</td>
+          ${weekCells}
+          <td class="stats-num stats-cell-dev" data-label="Chênh lệch so với trung bình">${formatSignedCount(row.deviation)}<span class="sr-only"> ${devSr}</span></td>
+        </tr>`;
+      }).join('')}</tbody>`;
 
-    renderList(allMembers, elements.fairnessListOld);
-    if (elements.fairnessListNew) elements.fairnessListNew.innerHTML = '';
+    const footWeekCells = model.totals.weekCounts
+      .map((count, i) => `<td class="stats-num" data-label="Tổng tuần ${model.weekNumbers[i]}">${count}</td>`)
+      .join('');
+    // Ô nhãn chỉ trùm 3 cột (# | Họ tên | MSSV) rồi tới MỘT ô giữ chỗ cho cột
+    // "Nhóm". Nếu nhãn trùm luôn 4 cột thì khi bản in ẩn cột Nhóm bằng
+    // `display: none`, thead và tbody mất một ô mà tfoot vẫn trùm 4: mọi con số
+    // tổng tụt sang phải một cột và ô trung bình rơi ra cột thứ 11 không có
+    // tiêu đề. Ô giữ chỗ mang cùng class nên nó biến mất CÙNG LÚC với cột kia.
+    const foot = `<tfoot><tr class="stats-foot-row">
+      <th scope="row" colspan="3" class="stats-foot-label">Tổng của ${model.totals.people} CTV trong danh sách</th>
+      <td class="stats-col-role stats-foot-spacer"></td>
+      <td class="stats-num" data-label="Tổng ca rảnh đăng ký">${model.totals.registered}</td>
+      <td class="stats-num" data-label="Tổng ca được xếp">${model.totals.assigned}</td>
+      ${footWeekCells}
+      <td class="stats-num stats-foot-average" data-label="Trung bình ca được xếp">TB ${formatDecimalCount(model.totals.averageAssigned)} ca/người</td>
+    </tr></tfoot>`;
+
+    // <caption> giữ NGẮN: nó là `table-caption` nên bề rộng của nó = bề rộng
+    // BẢNG (min-width 920px), mà bảng lại nằm trong hộp cuộn ngang. Mấy câu
+    // giải thích đặt trong caption bị cắt cụt ở mọi bề rộng 768–1366px: muốn
+    // đọc hết phải cuộn ngang chính bảng dữ liệu. Vì vậy phần giải thích nằm ở
+    // một <p> NGOÀI hộp cuộn, và bảng trỏ tới nó bằng aria-describedby.
+    const caption = `<caption class="stats-caption">Số ca rảnh đã đăng ký và số ca được xếp của từng CTV trong tháng ${escapeHtml(monthLabel)}, bóc theo từng tuần.</caption>`;
+    const note = `<p class="stats-table-note" id="stats-table-note">
+      Cột “Chênh lệch so với trung bình” so số ca được xếp của một người với mức trung bình ${formatDecimalCount(model.totals.averageAssigned)} ca của ${model.totals.people} CTV trong danh sách.
+      Hàng mang nhãn “Chưa được xếp” là người có đăng ký ca rảnh nhưng chưa được xếp ca nào (${model.totals.unassigned} người).
+    </p>`;
+
+    elements.fairnessListOld.innerHTML = `${note}<div class="data-table-container stats-table-scroll" role="region" aria-label="Bảng thống kê số ca của tất cả CTV" tabindex="-1">
+      <table class="data-table table-as-cards fairness-stats-table" aria-describedby="stats-table-note">
+        ${caption}${head}${body}${foot}
+      </table>
+    </div>`;
+
+    bindFairnessSortHandler();
+    bindStatsScrollAffordanceResize();
+    updateStatsScrollAffordance();
+  }
+
+  /**
+   * Vùng cuộn chỉ là CHẶNG TAB khi nó thật sự cuộn được.
+   *
+   * Bảng vừa khít khung (1440px) hoặc đã xếp thành thẻ (≤767,98px, `overflow:
+   * visible`) thì một `tabindex="0"` ở đây chỉ là một chặng Tab không cuộn gì
+   * mà vẫn vẽ viền tiêu điểm quanh cả thẻ cao mấy nghìn pixel — và aria-label
+   * "cuộn ngang được" nói sai. Đo bề rộng THỰC rồi mới quyết định.
+   */
+  function updateStatsScrollAffordance() {
+    const host = elements.fairnessListOld;
+    const scroll = host && host.querySelector ? host.querySelector('.stats-table-scroll') : null;
+    if (!scroll) return;
+    const scrollable = scroll.scrollWidth > scroll.clientWidth + 1;
+    scroll.setAttribute('tabindex', scrollable ? '0' : '-1');
+    scroll.setAttribute('aria-label', scrollable
+      ? 'Bảng thống kê số ca của tất cả CTV, cuộn ngang được'
+      : 'Bảng thống kê số ca của tất cả CTV');
+  }
+
+  /**
+   * Đổi bề rộng cửa sổ là đổi câu trả lời của updateStatsScrollAffordance():
+   * bảng vừa khít ở 1440px sẽ tràn ở 1024px. Gắn MỘT lần.
+   */
+  function bindStatsScrollAffordanceResize() {
+    if (statsAffordanceResizeBound || typeof window.addEventListener !== 'function') return;
+    statsAffordanceResizeBound = true;
+    let timer = null;
+    window.addEventListener('resize', () => {
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(updateStatsScrollAffordance, 150);
+    });
+  }
+
+  /**
+   * Gắn MỘT lần bộ xử lý bấm tiêu đề cột lên thẻ bọc (uỷ quyền sự kiện):
+   * bảng bị vẽ lại bằng innerHTML nên không thể gắn vào từng nút.
+   */
+  function bindFairnessSortHandler() {
+    const host = elements.fairnessListOld;
+    if (!host || fairnessSortBound) return;
+    fairnessSortBound = true;
+    host.addEventListener('click', (event) => {
+      const button = event.target && event.target.closest
+        ? event.target.closest('[data-stats-sort]')
+        : null;
+      if (!button) return;
+      const key = button.getAttribute('data-stats-sort');
+      if (!key || !FAIRNESS_SORT_COMPARATORS[key]) return;
+      const current = state.fairnessSort || { key: '', dir: 'asc' };
+      state.fairnessSort = (current.key === key)
+        ? { key, dir: current.dir === 'asc' ? 'desc' : 'asc' }
+        : { key, dir: 'asc' };
+      renderFairness();
+      // Giữ tiêu điểm trên đúng cột vừa bấm sau khi bảng được vẽ lại.
+      const again = host.querySelector(`[data-stats-sort="${key}"]`);
+      if (again && typeof again.focus === 'function') again.focus();
+    });
   }
 
   /**
@@ -8565,6 +8919,12 @@ async function handleDeleteEvent(id) {
     renderFairness,
     getRegisteredShiftCount,
     computeMonthlyAssignedCounts,
+    // Dùng cho kiểm thử: bộ dựng dữ liệu + sắp xếp của bảng Thống Kê Số Ca.
+    computeWeeklyAssignedCounts,
+    buildFairnessStatsModel,
+    sortFairnessStatsRows,
+    formatSignedCount,
+    formatDecimalCount,
     normalizeConfiguredMonthCapacity,
     renderPendingClaims,
     approvePendingClaim,

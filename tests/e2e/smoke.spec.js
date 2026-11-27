@@ -634,10 +634,122 @@ test('admin: tag vai trò ở quản lý/thống kê CTV, kết quả ưu tiên 
   await summary.scrollIntoViewIfNeeded();
   await page.screenshot({ path: 'test-results/priority-coverage-summary.png' });
   await expect(page.locator('#admin-timetable-grid .student-role-badge')).toHaveCount(0);
+  // Thống kê số ca là một BẢNG thật, không còn là danh sách thẻ (GĐ5).
+  const statsTable = page.locator('#fairness-list-old table.fairness-stats-table');
+  await expect(statsTable).toHaveCount(1);
+  await expect(statsTable.locator('caption')).toContainText('Số ca rảnh đã đăng ký');
+  await expect(statsTable.locator('tbody tr.stats-row')).toHaveCount(58);
+  // 6 cột lõi + 4 cột tuần + cột chênh lệch.
+  await expect(statsTable.locator('thead th')).toHaveCount(11);
+  await expect(statsTable.locator('thead th[aria-sort]')).toHaveCount(6);
+  await expect(statsTable.locator('tfoot tr')).toHaveCount(1);
+  await expect(statsTable.locator('tfoot th[scope="row"]')).toContainText('58 CTV');
+  // Hàng tổng phải trải đúng số cột như thead: ô nhãn trùm 3 cột rồi tới ô giữ
+  // chỗ của cột "Nhóm", nên bản in (ẩn cột Nhóm) không làm lệch cả hàng tổng.
+  const footSpan = await statsTable.evaluate((table) => Array
+    .from(table.querySelectorAll('tfoot tr > *'))
+    .reduce((sum, cell) => sum + (Number(cell.getAttribute('colspan')) || 1), 0));
+  expect(footSpan).toBe(await statsTable.locator('thead th').count());
+  // Tổng cột "Ca được xếp (tháng)" = tổng số ca của 58 CTV TRONG DANH SÁCH
+  // (không phải tổng mọi chỗ trực của tháng: ai có trong lịch mà không có
+  // trong danh sách thì không vào bảng). Ở kịch bản này hai con số trùng nhau
+  // vì mọi người được xếp đều nằm trong danh sách và mỗi ca 1 người.
+  const assignedTotal = await statsTable
+    .locator('tfoot td[data-label="Tổng ca được xếp"]').innerText();
+  expect(Number(assignedTotal)).toBe(40);
+  // Ô số phải đọc ra đúng một con số: chip "Chưa được xếp" nằm ở ô Họ tên.
+  const unassignedRow = statsTable.locator('tbody tr.stats-row--unassigned').first();
+  if (await unassignedRow.count()) {
+    const cellText = await unassignedRow.locator('td.stats-cell-assigned').innerText();
+    expect(Number(cellText)).toBe(0);
+    await expect(unassignedRow.locator('td.stats-col-name .stats-chip-unassigned')).toHaveCount(1);
+  }
   await expect(page.locator('#fairness-list-old [data-student-role="old"]')).toHaveCount(28);
   await expect(page.locator('#fairness-list-old [data-student-role="new"]')).toHaveCount(30);
   await page.locator('#fairness-list-old .student-role-badge').first().scrollIntoViewIfNeeded();
   await page.screenshot({ path: 'test-results/fairness-role-tags-desktop.png' });
+
+  // Vùng cuộn ngang phải tới được bằng bàn phím, và sắp xếp phải đổi thứ tự.
+  const scrollRegion = page.locator('#fairness-list-old .stats-table-scroll');
+  await expect(scrollRegion).toHaveAttribute('role', 'region');
+  // tabindex phải ĐÚNG với thực tế: 0 khi bảng cuộn ngang được, -1 khi không —
+  // một chặng Tab chẳng cuộn được gì mà vẫn vẽ viền quanh cả thẻ là lỗi a11y.
+  const scrollState = await scrollRegion.evaluate((el) => ({
+    scrollable: el.scrollWidth > el.clientWidth + 1,
+    tabindex: el.getAttribute('tabindex'),
+    label: el.getAttribute('aria-label')
+  }));
+  expect(scrollState.tabindex).toBe(scrollState.scrollable ? '0' : '-1');
+  expect(scrollState.label.includes('cuộn ngang được')).toBe(scrollState.scrollable);
+  // Dòng giải thích các cột phải nằm NGOÀI hộp cuộn (trong <caption> nó bị cắt
+  // cụt từ 768px tới 1366px) và bảng phải trỏ tới nó.
+  await expect(page.locator('#fairness-list-old > p.stats-table-note')).toHaveCount(1);
+  await expect(statsTable).toHaveAttribute('aria-describedby', 'stats-table-note');
+  const firstName = () => statsTable.locator('tbody tr.stats-row').first()
+    .locator('.stats-name').innerText();
+  const defaultFirst = await firstName();
+  const sortAssigned = statsTable.locator('thead [data-stats-sort="assigned"]');
+  await sortAssigned.click();
+  await expect(statsTable.locator('thead th[aria-sort="ascending"]')).toHaveCount(1);
+  const ascFirst = await firstName();
+  await sortAssigned.click();
+  await expect(statsTable.locator('thead th[aria-sort="descending"]')).toHaveCount(1);
+  const descFirst = await firstName();
+  expect(ascFirst).not.toBe(descFirst);
+  // Sắp xếp phải SỐNG QUA lần vẽ lại sau khi xếp tự động.
+  await page.click('#btn-admin-auto-schedule');
+  await expect(page.locator('#btn-admin-auto-schedule')).toBeEnabled();
+  await expect(statsTable.locator('thead th[aria-sort="descending"]')).toHaveCount(1);
+  expect(defaultFirst).toBeTruthy();
+
+  // --- BẢN IN ------------------------------------------------------------
+  // 1. Nút "In Lịch (Cả Tháng)" in ra TỜ PHÁT CHO SINH VIÊN: bảng thống kê
+  //    (họ tên + MSSV + số ca từng tuần của mọi CTV) KHÔNG được có mặt ở đó.
+  await page.setViewportSize({ width: 1032, height: 900 });
+  await page.emulateMedia({ media: 'print' });
+  await expect(page.locator('.fairness-section')).toBeHidden();
+
+  // 2. Nút "In Bảng Thống Kê" bật body.printing-stats: lúc đó bảng mới in ra,
+  //    một mình, vừa khổ A4 ngang (297mm − 2×12mm ≈ 1032px) và hàng tổng nằm
+  //    ĐÚNG dưới tiêu đề của nó (cột "Nhóm" bị ẩn ở cả thead, tbody và tfoot).
+  await page.evaluate(() => document.body.classList.add('printing-stats'));
+  await expect(page.locator('.fairness-section')).toBeVisible();
+  await expect(page.locator('.timetable-card')).toBeHidden();
+  const printGeometry = await statsTable.evaluate((table) => {
+    const visible = (cell) => cell.getBoundingClientRect().width > 0;
+    const left = (cell) => Math.round(cell.getBoundingClientRect().left);
+    const head = Array.from(table.querySelectorAll('thead th')).filter(visible).map(left);
+    const foot = Array.from(table.querySelectorAll('tfoot th, tfoot td')).filter(visible).map(left);
+    return {
+      right: Math.round(table.getBoundingClientRect().right),
+      pageWidth: window.innerWidth,
+      docScrollWidth: document.documentElement.scrollWidth,
+      head,
+      foot,
+      footOffHeader: foot.filter(x => !head.includes(x))
+    };
+  });
+  expect(printGeometry.right).toBeLessThanOrEqual(printGeometry.pageWidth);
+  expect(printGeometry.docScrollWidth).toBeLessThanOrEqual(printGeometry.pageWidth);
+  expect(printGeometry.footOffHeader).toEqual([]);
+  await page.evaluate(() => document.body.classList.remove('printing-stats'));
+  await page.emulateMedia({ media: 'screen' });
+  await page.setViewportSize({ width: 1280, height: 720 });
+
+  // --- MÀN HẸP: nút sắp xếp phải THẤY ĐƯỢC, không chỉ nằm trong thứ tự Tab --
+  await page.setViewportSize({ width: 390, height: 844 });
+  const mobileSortButtons = statsTable.locator('thead .stats-sort-btn');
+  await expect(mobileSortButtons).toHaveCount(6);
+  for (let i = 0; i < 6; i++) {
+    await expect(mobileSortButtons.nth(i)).toBeVisible();
+    const box = await mobileSortButtons.nth(i).boundingBox();
+    expect(box.height).toBeGreaterThanOrEqual(44);
+  }
+  const noSideScroll = await page.evaluate(() =>
+    document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1);
+  expect(noSideScroll).toBe(true);
+  await page.setViewportSize({ width: 1280, height: 720 });
+
   await page.click('#btn-tab-students');
   await expect(page.locator('#admin-student-table-body [data-student-role="old"]')).toHaveCount(28);
   await expect(page.locator('#admin-student-table-body [data-student-role="new"]')).toHaveCount(30);
