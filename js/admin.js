@@ -2549,12 +2549,16 @@
       // CHUYỂN KỲ 4 -> 5 TUẦN (D4). Phải chạy TRƯỚC khi áp lại sổ tay gán ca:
       // helper dời các ca gán tay sang tuần mới theo ngày thật, nên sổ tay phải
       // ở dạng mới rồi mới áp vào khung tuần mới.
+      let calendarMigrated = false;
       try {
         const migrated = migrateStoredMonthsToCurrentCalendar();
+        calendarMigrated = Boolean(migrated && migrated.changed);
+        // Khung chuyển kỳ chỉ có weeks rỗng -> bù đủ 10 ô trống mỗi tuần để cán
+        // bộ gán tay được ngay. Xét theo TRẠNG THÁI lịch chứ không theo "vừa
+        // chuyển kỳ trong lần gọi này": tháng được chuyển kỳ lúc CHƯA mở (đang
+        // xem 11/2026) cũng phải đủ ô khi được mở về sau.
         if (migrationRebuiltMonth(migrated, state.currentMonth, state.currentYear)
-          && state.monthSchedule && Array.isArray(state.monthSchedule.weeks)) {
-          // Khung vừa dựng lại chỉ có weeks rỗng -> bù đủ 10 ô trống mỗi tuần
-          // để cán bộ gán tay được ngay, trước khi xếp lại tự động.
+          || monthScheduleNeedsBlankSlots(state.monthSchedule)) {
           ensureBlankMonthSchedule();
         }
       } catch (e) {
@@ -2579,6 +2583,9 @@
         });
         saveSchedule(false, { skipPush: true });
       }
+      // Kết quả chuyển kỳ phải lên Cloud, nếu không mỗi lần kéo tự động lại trả
+      // về bản 4 tuần cũ và chuyển kỳ chạy lại mãi.
+      if (calendarMigrated) publishCalendarMigration();
 
       // Nhãn nút phải khớp cấu hình của tháng ngay khi dữ liệu được nạp/kéo về.
       updateShiftCapacityButtonLabel();
@@ -3245,14 +3252,23 @@
    * ==========================================================================
    * Tháng 12/2026 (và nói chung mọi tháng từ mốc chuyển kỳ trở đi) đã được lưu
    * theo quy tắc cũ 4 tuần. Khi mở admin, phát hiện và dựng lại khung tuần theo
-   * lịch mới, đồng thời DỜI các ca "gán tay" theo NGÀY THẬT:
-   *   (tuần cũ, ca) -> ngày thật theo lịch CŨ đã lưu -> tuần mới chứa ngày đó.
-   * Ca tự động bị bỏ (tháng phải xếp lại, giai đoạn này chưa có đăng ký).
+   * lịch mới, đồng thời DỜI theo NGÀY THẬT:
+   *   - các ca "gán tay" (sổ tay của máy này + cờ manuallyEdited trong chính
+   *     lịch đã lưu): (tuần cũ, ca) -> ngày thật theo lịch CŨ -> tuần mới;
+   *   - ca rảnh theo tuần của CTV nếu tháng chuyển kỳ là tháng đang nhận đăng
+   *     ký (xem rekeyAvailabilityAfterMigration).
+   * Ca tự động bị bỏ (tháng phải xếp lại).
    *
-   * Toàn bộ phép tính nằm ở MonthCalendarHelper.migrateStoredMonths (hàm thuần,
-   * có kiểm thử riêng); ở đây chỉ đọc/ghi localStorage và hiện thông báo.
-   * Chạy hai lần không đổi gì (idempotent): lần sau helper trả changed = false.
+   * Toàn bộ phép tính nằm ở MonthCalendarHelper (hàm thuần, có kiểm thử
+   * riêng); ở đây chỉ đọc/ghi localStorage và hiện thông báo. Chạy hai lần
+   * không đổi gì (idempotent): lần sau helper trả changed = false. Thông báo
+   * của một tháng chỉ hiện MỘT lần trên máy này (calendarMigrationNoticeKey),
+   * kể cả khi Cloud chưa kịp nhận bản đã chuyển và trả lại bản 4 tuần cũ.
    *
+   * @param {object} [options]
+   *   - allMonths: kho tháng của người gọi (KHÔNG bị sửa tại chỗ)
+   *   - liveKey: tháng của lịch đang mở khi lịch đó không mang month/year
+   *     (switchAdminMonth: tháng CŨ — state.currentMonth lúc đó đã là tháng đích)
    * @returns {{changed: boolean, allMonths: Object, manualSlots: Object, messages: string[]}}
    */
   function migrateStoredMonthsToCurrentCalendar(options) {
@@ -3261,8 +3277,13 @@
     const fallback = { changed: false, allMonths: opts.allMonths || null, manualSlots: null, messages: [] };
     if (!helper || typeof helper.migrateStoredMonths !== 'function') return fallback;
 
-    let allMonths = opts.allMonths;
-    if (!allMonths || typeof allMonths !== 'object') {
+    let allMonths;
+    if (opts.allMonths && typeof opts.allMonths === 'object') {
+      // Bản sao nông: đưa lịch đang mở vào kho KHÔNG được sửa object của người
+      // gọi khi không có gì chuyển kỳ (switchAdminMonth dựa vào nó để biết
+      // tháng đích có lịch hay chưa).
+      allMonths = Object.assign({}, opts.allMonths);
+    } else {
       try {
         allMonths = JSON.parse(localStorage.getItem(STORAGE_KEYS.ALL_MONTHS) || '{}') || {};
       } catch (e) {
@@ -3270,15 +3291,23 @@
       }
     }
 
-    // Lịch đang mở có thể chưa kịp vào kho tháng (máy mới nạp từ Cloud): đưa
-    // vào theo khoá của CHÍNH NÓ để nó cũng được chuyển kỳ.
+    // Lịch đang mở là bản MỚI NHẤT của tháng nó (saveSchedule ghi nó vào kho
+    // ngay sau đây). Nó có thể chưa kịp vào kho (máy mới nạp từ Cloud), là bản
+    // 4 tuần cũ trong khi kho đã có bản mới (khôi phục sao lưu cũ), hoặc mới
+    // hơn bản trong kho (ghi kho lỗi): luôn đưa vào theo khoá của CHÍNH NÓ để
+    // nó được chuyển kỳ nếu lệch, và không bị bản kho cũ hơn thay thế. Lịch không mang
+    // month/year chỉ được quy về tháng do người gọi chỉ định, hoặc tháng đang
+    // áp dụng khi nạp trang — không bao giờ quy về tháng ĐÍCH đang chuyển tới.
     const live = state.monthSchedule;
-    const liveKey = (live && live.month && live.year)
-      ? monthKeyOf(live.month, live.year)
-      : monthKeyOf(state.currentMonth || 10, state.currentYear || 2026);
-    if (live && Array.isArray(live.weeks) && !allMonths[liveKey]) {
-      allMonths[liveKey] = live;
+    let liveKey = '';
+    if (live && live.month && live.year) {
+      liveKey = monthKeyOf(live.month, live.year);
+    } else if (opts.liveKey) {
+      liveKey = String(opts.liveKey);
+    } else if (!opts.allMonths) {
+      liveKey = monthKeyOf(state.currentMonth || 10, state.currentYear || 2026);
     }
+    if (liveKey && live && Array.isArray(live.weeks)) allMonths[liveKey] = live;
 
     const manualSlots = readManualSlotMap();
 
@@ -3313,9 +3342,14 @@
       console.warn('[Admin] Không lưu được sổ tay gán ca sau khi chuyển kỳ 5 tuần:', e && e.message);
     }
 
-    // Lịch đang mở vừa bị dựng lại -> thay bằng khung mới rồi bù các ô trống.
-    const rebuiltLive = result.allMonths[liveKey];
-    if (rebuiltLive && live && rebuiltLive !== live) {
+    // CHỈ thay lịch đang mở khi CHÍNH tháng của nó vừa được dựng lại. So sánh
+    // object (bản cũ) luôn khác nhau vì kho tháng được parse từ localStorage,
+    // nên chuyển kỳ một tháng KHÁC từng thay lịch đang mở bằng bản lưu trữ (có
+    // thể cũ hơn) của nó.
+    const plans = result.plans || [];
+    const livePlan = plans.find(p => p && p.needed && p.monthKey === liveKey);
+    const rebuiltLive = livePlan ? result.allMonths[liveKey] : null;
+    if (rebuiltLive && live) {
       state.monthSchedule = rebuiltLive;
       state.twoWeekSchedule = rebuiltLive;
       state.viewWeek = clampWeekNumber(state.viewWeek, rebuiltLive.weeks.length);
@@ -3324,10 +3358,25 @@
       try { localStorage.setItem(STORAGE_KEYS.TWO_WEEK_SCHEDULE, JSON.stringify(rebuiltLive)); } catch (e) {}
     }
 
-    const messages = (result.messages || []).filter(Boolean);
-    if (!persisted && messages.length > 0) {
+    // Ca rảnh của tháng đang nhận đăng ký cũng đổi nghĩa theo lịch mới.
+    const rekey = rekeyAvailabilityAfterMigration(plans, allMonths);
+    if (!rekey.persisted) persisted = false;
+
+    // Mỗi tháng chỉ báo MỘT lần trên máy này (theo dấu lịch đích).
+    const announced = readCalendarMigrationNotices();
+    const messages = [];
+    plans.forEach((plan) => {
+      if (!plan || !plan.needed || !plan.message) return;
+      const stamp = helper.calendarStampOf(plan.weeks) || 'x';
+      if (announced[plan.monthKey] === stamp) return;
+      messages.push(plan.message);
+      if (persisted) announced[plan.monthKey] = stamp;
+    });
+    if (rekey.message) messages.push(rekey.message);
+    if (!persisted) {
       messages.push('Chưa lưu được kết quả chuyển kỳ vào bộ nhớ trình duyệt — hãy giải phóng dung lượng rồi mở lại trang.');
     }
+    writeCalendarMigrationNotices(announced);
     messages.forEach((msg) => {
       if (!pendingMigrationNotices.includes(msg)) pendingMigrationNotices.push(msg);
       try { auditLog('MONTH_CALENDAR_MIGRATE', msg); } catch (e) {}
@@ -3337,9 +3386,91 @@
       changed: true,
       allMonths: result.allMonths,
       manualSlots: result.manualSlots,
-      plans: result.plans || [],
+      plans,
+      rekeyedStudents: rekey.count,
       messages
     };
+  }
+
+  /** Dấu lịch của các tháng ĐÃ báo chuyển kỳ trên máy này: { 'YYYY-MM': 'YYYY-MM-DD' }. */
+  // Khai báo bằng hàm (được hoist) chứ không dùng const: loadData có thể chạy trước dòng này.
+  function calendarMigrationNoticeKey() { return 'ts_scheduler_calendar_migration_notice_v1'; }
+  function readCalendarMigrationNotices() {
+    try {
+      const raw = JSON.parse(localStorage.getItem(calendarMigrationNoticeKey()) || '{}');
+      return (raw && typeof raw === 'object' && !Array.isArray(raw)) ? raw : {};
+    } catch (e) {
+      return {};
+    }
+  }
+  function writeCalendarMigrationNotices(map) {
+    try { localStorage.setItem(calendarMigrationNoticeKey(), JSON.stringify(map || {})); } catch (e) {}
+  }
+
+  /**
+   * Dời ca rảnh theo tuần của mọi CTV sang lịch mới theo NGÀY THẬT, nếu tháng
+   * đang nhận đăng ký (AVAILABILITY_MONTH) vừa được chuyển kỳ.
+   *
+   * Lịch nguồn = lịch đã lưu của tháng đó TRƯỚC khi dựng lại (lùi về quy tắc
+   * cũ). Chạy đúng MỘT lần cho mỗi CTV: dấu `availabilityCalendar` (ngày Thứ 2
+   * của tuần 1 lịch mới) đi kèm bản ghi CTV lên Cloud, nên máy khác hay lần
+   * khôi phục lịch cũ sau đó không dời lần hai. Bản ghi đã đăng ký theo lịch
+   * MỚI (registeredWeekCount = N mới, khác số tuần lịch cũ) được giữ nguyên.
+   *
+   * @returns {{count: number, message: string, persisted: boolean}}
+   */
+  function rekeyAvailabilityAfterMigration(plans, sourceMonths) {
+    const out = { count: 0, message: '', persisted: true };
+    const helper = getCalendarHelper();
+    if (!helper || typeof helper.remapWeeklyAvailability !== 'function') return out;
+    const availKey = readAvailabilityMonthKey();
+    const plan = (plans || []).find(p => p && p.needed && p.monthKey === availKey);
+    if (!plan || !Array.isArray(plan.weeks) || plan.weeks.length === 0) return out;
+
+    const stamp = helper.calendarStampOf(plan.weeks);
+    const stored = helper.getStoredWeeks(sourceMonths && sourceMonths[availKey]);
+    const sourceWeeks = stored.length > 0 ? stored : helper.getLegacyMonthWeeks(plan.month, plan.year);
+    if (!stamp || helper.calendarStampOf(sourceWeeks) === stamp) return out;
+
+    let touched = false;
+    let uncovered = [];
+    (state.students || []).forEach((s) => {
+      if (!s || typeof s !== 'object' || s.availabilityCalendar === stamp) return;
+      touched = true;
+      const declared = parseInt(s.registeredWeekCount, 10);
+      const onNewLayout = declared === plan.weekCount && declared !== sourceWeeks.length;
+      const weekly = s.monthlyAvailableShifts;
+      const hasAny = weekly && typeof weekly === 'object'
+        && Object.values(weekly).some(v => Array.isArray(v) && v.length > 0);
+      s.availabilityCalendar = stamp;
+      if (onNewLayout || !hasAny) return;
+      const remap = helper.remapWeeklyAvailability(weekly, {
+        month: plan.month, year: plan.year, weeks: plan.weeks, sourceWeeks
+      });
+      s.monthlyAvailableShifts = remap.weekly;
+      s.availableShifts = helper.mergeMonthlyShifts(remap.weekly);
+      if (s.registeredWeekCount !== undefined) s.registeredWeekCount = plan.weekCount;
+      uncovered = remap.uncoveredWeeks;
+      out.count++;
+    });
+    if (!touched) return out;
+
+    try {
+      localStorage.setItem(STORAGE_KEYS.STUDENTS, JSON.stringify(state.students));
+    } catch (e) {
+      out.persisted = false;
+      console.warn('[Admin] Không lưu được ca rảnh sau khi dời theo lịch mới:', e && e.message);
+    }
+    if (out.count > 0) {
+      const weekText = uncovered.map((w) => {
+        const info = plan.weeks.find(week => Number(week.weekNumber) === Number(w));
+        return info ? `Tuần ${w} (${info.startDateStr} → ${info.endDateStr})` : `Tuần ${w}`;
+      }).join(', ');
+      out.message = `Ca rảnh tháng ${plan.month}/${plan.year} của ${out.count} CTV đã đăng ký theo lịch cũ `
+        + 'đã được dời sang tuần mới theo NGÀY THẬT'
+        + (weekText ? `; ${weekText} chưa có ai đăng ký — cần thu thêm ca rảnh trước khi xếp lịch.` : '.');
+    }
+    return out;
   }
 
   /** Tháng này vừa được chuyển kỳ trong lần chạy vừa rồi? */
@@ -3347,6 +3478,54 @@
     if (!migrated || !migrated.changed) return false;
     const key = monthKeyOf(month, year);
     return (migrated.plans || []).some(p => p && p.needed && p.monthKey === key);
+  }
+
+  /**
+   * Lịch tháng (quy tắc mới) có tuần nào THIẾU ô ca không? Đó là dấu hiệu của
+   * khung chuyển kỳ chưa được bù ô (weeks[].scheduleTable = {}): chuyển kỳ có
+   * thể chạy khi tháng đó chưa mở, nên không thể chỉ dựa vào "vừa chuyển kỳ".
+   * Tháng trước mốc chuyển kỳ không bao giờ bị đụng tới.
+   */
+  function monthScheduleNeedsBlankSlots(schedule) {
+    if (!schedule || !Array.isArray(schedule.weeks) || schedule.weeks.length === 0) return false;
+    const month = parseInt(schedule.month, 10) || state.currentMonth;
+    const year = parseInt(schedule.year, 10) || state.currentYear;
+    if (month !== state.currentMonth || year !== state.currentYear) return false;
+    const helper = getCalendarHelper();
+    if (!helper || typeof helper.isNewRuleMonth !== 'function' || !helper.isNewRuleMonth(month, year)) {
+      return false;
+    }
+    const perWeek = (SHIFTS || []).length;
+    if (!perWeek) return false;
+    return schedule.weeks.some(week => !week || !week.scheduleTable
+      || Object.keys(week.scheduleTable).length < perWeek);
+  }
+
+  /** Lịch vừa khôi phục có lệch lịch hiện hành của chính tháng nó không? */
+  function isRestoredScheduleStale(schedule) {
+    const helper = getCalendarHelper();
+    if (!schedule || !Array.isArray(schedule.weeks) || !schedule.month || !schedule.year) return false;
+    if (!helper || typeof helper.compareStoredCalendar !== 'function') return false;
+    try {
+      return helper.compareStoredCalendar(schedule, schedule.month, schedule.year).matches === false;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  /**
+   * Đưa kết quả chuyển kỳ lên Cloud ngay (như publishEventChange): đánh dấu
+   * "máy có thay đổi chưa đẩy" TRƯỚC — nhờ vậy lượt kéo tự động không ghi bản
+   * 4 tuần cũ đè lên, và pushToCloud chặn xung đột nếu Cloud đã có bản mới hơn
+   * từ máy khác thay vì ghi đè mù — rồi đẩy khi được phép tự đẩy.
+   */
+  function publishCalendarMigration() {
+    const csm = window.CloudSyncManager;
+    if (!csm) return;
+    if (typeof csm.markLocalDirty === 'function') {
+      try { csm.markLocalDirty(); } catch (e) { /* không đánh dấu được thì vẫn đẩy */ }
+    }
+    if (canAutoPushToCloud()) pushCloudWithWarning();
   }
 
   /** Hiện MỘT thông báo chuyển kỳ (gộp) khi bảng điều khiển đã sẵn sàng. */
@@ -4088,7 +4267,12 @@ async function switchAdminMonth(targetMonth, targetYear, autoBackup = true) {
     // khi khôi phục, để không bao giờ vẽ một tháng 5 tuần bằng khung 4 tuần.
     let targetWasMigrated = false;
     try {
-      const migrated = migrateStoredMonthsToCurrentCalendar({ allMonths });
+      // liveKey = tháng CŨ: lịch đang mở vẫn là của tháng cũ (đã cất ở trên),
+      // còn state.currentMonth đã là tháng đích — lịch không mang month/year
+      // không được bị chép sang tháng đích.
+      const migrated = migrateStoredMonthsToCurrentCalendar({
+        allMonths, liveKey: `${oldYear}-${pad2(oldMonth)}`
+      });
       if (migrated.changed && migrated.allMonths) allMonths = migrated.allMonths;
       targetWasMigrated = migrationRebuiltMonth(migrated, targetMonth, targetYear);
     } catch (e) {
@@ -4102,9 +4286,10 @@ async function switchAdminMonth(targetMonth, targetYear, autoBackup = true) {
       const weekIdx = clampWeekNumber(state.viewWeek, (state.monthSchedule.weeks || []).length) - 1;
       state.viewWeek = weekIdx + 1;
       state.currentSchedule = state.monthSchedule.weeks?.[weekIdx] || state.monthSchedule.week1 || state.monthSchedule;
-      // Khung vừa dựng lại sau chuyển kỳ chỉ có weeks rỗng -> bù ô trống rồi
-      // áp lại các ca gán tay đã được dời theo ngày thật.
-      if (targetWasMigrated) {
+      // Khung chuyển kỳ chỉ có weeks rỗng -> bù ô trống rồi áp lại các ca gán
+      // tay đã được dời theo ngày thật. Xét cả khung đã chuyển kỳ từ TRƯỚC
+      // (lúc tháng này chưa mở), không chỉ khung vừa dựng trong lần gọi này.
+      if (targetWasMigrated || monthScheduleNeedsBlankSlots(state.monthSchedule)) {
         ensureBlankMonthSchedule();
         try {
           reapplyManualSlots(state.monthSchedule);
@@ -9045,6 +9230,14 @@ async function handleRestoreFromWebBackup(backupId) {
       }
 
 window.dispatchEvent(new CustomEvent('ts:data-changed', { detail: { keys: [STORAGE_KEYS.EVENTS] } }));
+
+      // Bản sao lưu từ TRƯỚC mốc chuyển kỳ mang lịch 4 tuần cũ: nạp lại ngay để
+      // chuyển kỳ (khung mới + ca gán tay theo ngày) chạy trong phiên này, thay
+      // vì vẽ lịch cũ rồi để sổ tay gán tay bị dời theo lịch cũ.
+      if (isRestoredScheduleStale(payload.monthSchedule)) {
+        loadData();
+        flushMigrationNotices();
+      }
 
       renderAll();
       renderRegConfigUI();

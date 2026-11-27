@@ -620,8 +620,15 @@ không tính. Vì vậy 12/2026 có **48** ca mở (50 − 2), không phải 50.
 Khi mở `admin.html`, nếu lịch đã lưu của một tháng ≥ mốc chuyển kỳ không khớp
 lịch mới, hệ thống dựng lại khung tháng đó và **ánh xạ ca gán tay theo NGÀY
 THẬT** (ca cũ → ngày thật theo lịch cũ → tuần mới chứa ngày đó). Ca xếp tự động
-của tháng bị chuyển kỳ bị bỏ — tháng phải được **xếp lại**. Thao tác này
-*idempotent*: chạy lần hai không đổi gì. Người dùng thấy đúng một thông báo:
+của tháng bị chuyển kỳ bị bỏ — tháng phải được **xếp lại**.
+Ca gán tay chỉ còn ở cờ `manuallyEdited` trong lịch đã lưu (máy không có sổ tay
+gán tay, bản khôi phục) cũng được thu theo ngày trước khi dựng lại. Nếu tháng bị
+chuyển kỳ là tháng đang nhận đăng ký, **ca rảnh theo tuần của CTV cũng được dời
+theo ngày thật** (một lần, có dấu `availabilityCalendar` đi kèm bản ghi CTV). Kết quả
+được đánh dấu "chưa đẩy" và đẩy lên Cloud ngay khi được phép tự đẩy, để lượt kéo
+sau không trả lại bản 4 tuần. Thao tác này
+*idempotent*: chạy lần hai không đổi gì. Người dùng thấy đúng một thông báo
+(mỗi tháng một lần trên mỗi máy):
 
 > 🗓️ Tháng 12/2026 đã chuyển sang 5 tuần (30/11 → 01/01). Lịch tự động cần xếp lại;
 > X ca gán tay đã được giữ theo ngày.
@@ -640,7 +647,7 @@ xuất đổi ca ở tuần 5 bị máy chủ từ chối.
 |---|---|---|
 | 1 | **Deploy code** (GitHub Pages). Token `?v=` = `20261127_5tuan` | Máy đang cache chạy `js/student.js` MỚI với `js/month_calendar.js` CŨ: 5 thẻ tuần trên một lịch 4 tuần |
 | 2 | Mở `admin.html` → chuyển kỳ 12/2026 chạy tự động, đọc kỹ thông báo | Không có: bước này tự chạy, chỉ cần mở trang |
-| 3 | **Nhập lại file Google Form** cho 12/2026 (nhận cả mẫu 4 và 5 cột tuần) | Tuần 5 không có ai đăng ký |
+| 3 | **Kiểm tra ca rảnh 12/2026.** Bước 2 đã tự dời ca rảnh đăng ký theo lịch cũ sang tuần mới theo NGÀY THẬT (một lần, kể cả CTV chỉ đăng ký qua cổng sinh viên: "tuần 1" cũ 07/12 → Tuần 2 mới; ca 01/01 bị bỏ), nhưng **Tuần 1 mới (30/11 → 04/12) chưa ai đăng ký**. Có file Google Form thì **nhập lại** (nhận cả mẫu 4 và 5 cột tuần, ghi đè theo đúng ngày); không thì thu thêm ca rảnh Tuần 1 | Tuần 1 (30/11 → 04/12) không ai được xếp; ca rảnh các tuần khác vẫn đúng ngày |
 | 4 | **Tự Động Phân Bổ Lịch** cho 12/2026 | Tháng hiện 0/48 ca, chưa có lịch |
 | 5 | **Trung tâm Đồng bộ → Đẩy Lên Cloud** | Máy sinh viên vẫn thấy lịch cũ |
 | 6 | Firebase Console → **Rules** → dán `database.rules.json` → **Publish** | Đổi ca tuần 5 bị từ chối |
