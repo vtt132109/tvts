@@ -243,7 +243,12 @@
     const weeks = parseInt(weekCount, 10);
     const factor = (Number.isFinite(weeks) && weeks > 0) ? FAIRNESS_BASE_WEEKS / weeks : 1;
     Object.keys(counts).forEach(id => {
-      const n = Number(counts[id]);
+      const raw = counts[id];
+      // CHỈ nhận số (hoặc chuỗi số, vì dữ liệu đi qua JSON). null/''/true đều
+      // bị Number() biến thành 0/1 — nhận chúng là bịa ra một con số lịch sử.
+      if (typeof raw !== 'number' && typeof raw !== 'string') return;
+      if (typeof raw === 'string' && raw.trim() === '') return;
+      const n = Number(raw);
       if (!Number.isFinite(n)) return;
       out[id] = Math.round(n * factor * 1000) / 1000;
     });
@@ -268,6 +273,13 @@
    * tự chảy sang tháng sau (lịch sử tháng sau vẫn còn lệch).
    */
   const HISTORY_BIAS_SHARE_RATIO = 0.3;
+
+  /**
+   * Phần đuôi CỐ ĐỊNH của cảnh báo "còn người chưa có ca trong tuần".
+   * Dùng chung một chuỗi để markClosedShifts tìm và viết lại được đúng cảnh
+   * báo đó sau khi đóng ô ngày lễ (nếu không, câu chữ và summary lệch nhau).
+   */
+  const UNASSIGNED_WEEK_WARNING_MARK = 'CTV chưa được xếp ca nào trong tuần này.';
 
   /** Làm tròn 3 chữ số thập phân — mọi phép tính lịch sử đều tiền định. */
   function round3(value) {
@@ -1572,7 +1584,7 @@
 
     warnings.push(...flexible.warnings);
     if (unassignedMembers.length > 0) {
-      warnings.push(`Có ${unassignedMembers.length} CTV chưa được xếp ca nào trong tuần này.`);
+      warnings.push(`Có ${unassignedMembers.length} ${UNASSIGNED_WEEK_WARNING_MARK}`);
     }
 
     return {
@@ -1739,8 +1751,17 @@
   }
 
   /** Chế độ 2 người/ca nhưng một số ca đặc biệt được nâng lên 3 (người 3 thủ công). */
-  function solveWeeklyScheduleWithThird(allStudents, priorityStudentIds, historicalCounts, thirdShifts, weekPlan) {
-    const base = solveWeeklyScheduleLegacy(allStudents, priorityStudentIds, historicalCounts, weekPlan);
+  function solveWeeklyScheduleWithThird(
+    allStudents, priorityStudentIds, historicalCounts, thirdShifts, weekPlan, options = {}
+  ) {
+    // ⚠️ BUG ĐÃ SỬA: đường "có ca 3 người" trước đây KHÔNG truyền options
+    // xuống bản xếp 2 người/ca, nên nó là chế độ duy nhất còn xếp auto vào ô
+    // đã gán tay (giao diện ghi đè ngay sau đó -> mất trắng suất trực) và vào
+    // ô ngày nghỉ lễ. Nay options (fixedShiftIds, blockedDays, ...) đi xuyên
+    // qua như mọi chế độ khác.
+    const base = solveWeeklyScheduleLegacy(
+      allStudents, priorityStudentIds, historicalCounts, weekPlan, options
+    );
     const thirdSet = new Set(Array.isArray(thirdShifts) ? thirdShifts : []);
     let full = 0;
     let partial = 0;
@@ -1818,7 +1839,7 @@
     const thirdShifts = opts && Array.isArray(opts.thirdShifts) ? opts.thirdShifts : [];
     if (thirdShifts.length > 0) {
       return solveWeeklyScheduleWithThird(
-        allStudents, priorityStudentIds, historicalCounts, thirdShifts, weekPlan
+        allStudents, priorityStudentIds, historicalCounts, thirdShifts, weekPlan, opts || {}
       );
     }
     return solveWeeklyScheduleLegacy(
@@ -1833,10 +1854,13 @@
    * ĐÓNG các ô ca của ngày nghỉ lễ trong kết quả 1 tuần: capacity 0, trạng
    * thái 'closed', không còn ai, và KHÔNG tính vào ca thiếu người (emptyShifts).
    *
-   * Vì sao phải dọn cả người đã được xếp: đường xếp cũ (useFlow = false, 2
-   * người/ca theo vai trò) bỏ qua options.fixedShiftIds, nên vẫn có thể xếp
-   * người vào ngày đóng cửa. Khi đó phải TRẢ LẠI số ca cho người đó, nếu
-   * không bảng công và cân bằng tuần sau sẽ tính thừa một ca không tồn tại.
+   * Mọi đường xếp 1 tuần đều nhận ô ngày lễ qua options.fixedShiftIds nên
+   * KHÔNG xếp ai vào đó. Hàm này vẫn dọn cả người đã được xếp để làm lưới an
+   * toàn: nếu một đường nào đó (hoặc dữ liệu cũ) lọt người vào ngày đóng cửa
+   * thì phải TRẢ LẠI số ca cho người đó, nếu không bảng công và cân bằng tuần
+   * sau sẽ tính thừa một ca không tồn tại.
+   *
+   * Gọi lại lần hai KHÔNG đổi gì (ô đã 'closed' bị bỏ qua).
    *
    * @param {object} weekResult - kết quả solveWeeklySchedule của 1 tuần
    * @param {string[]} closedShiftIds - mã ca bị đóng của đúng tuần đó
@@ -1845,10 +1869,16 @@
    */
   function markClosedShifts(weekResult, closedShiftIds, students) {
     const ids = Array.isArray(closedShiftIds) ? closedShiftIds : [];
-    if (!weekResult || ids.length === 0) return weekResult;
+    if (!weekResult) return weekResult;
     const table = weekResult.scheduleTable || {};
     const stats = weekResult.studentStats || {};
     const summary = weekResult.summary || {};
+    // summary.closedShifts phải LUÔN là số ở mọi tuần của mọi tháng: tuần
+    // không có ngày lễ là 0, chứ không phải undefined (bảng thống kê đọc
+    // trường này và undefined sẽ hiện ra "NaN ca").
+    if (typeof summary.closedShifts !== 'number') summary.closedShifts = 0;
+    weekResult.summary = summary;
+    if (ids.length === 0) return weekResult;
     let closed = 0;
 
     ids.forEach(shiftId => {
@@ -1888,17 +1918,37 @@
         s => s && ((stats[s.id] && stats[s.id].assignedCount) || 0) === 0
       );
       summary.unassignedStudentsCount = weekResult.unassignedMembers.length;
+      // Cảnh báo "chưa được xếp ca nào" đã được sinh TRƯỚC khi đóng ô, nên
+      // con số trong câu chữ có thể lệch với summary sau khi trả lại ca.
+      // Viết lại (hoặc bỏ) đúng một cảnh báo đó để giao diện không hiển thị
+      // hai con số khác nhau cho cùng một việc.
+      const warnings = Array.isArray(weekResult.warnings) ? weekResult.warnings : null;
+      if (warnings) {
+        const at = warnings.findIndex(
+          w => typeof w === 'string' && w.includes(UNASSIGNED_WEEK_WARNING_MARK)
+        );
+        if (at >= 0) {
+          if (weekResult.unassignedMembers.length > 0) {
+            warnings[at] = `Có ${weekResult.unassignedMembers.length} ${UNASSIGNED_WEEK_WARNING_MARK}`;
+          } else {
+            warnings.splice(at, 1);
+          }
+        }
+      }
     }
     return weekResult;
   }
 
   function attachWeekAliases(target, weeks) {
-    // Luôn dựng ít nhất week1..week4 (mã cũ đọc result.week4 trực tiếp) và
-    // thêm week5 khi tháng có 5 tuần, để bộ bí danh không lệch với weeks[].
-    const total = Math.max(4, (weeks || []).length);
+    // Bộ bí danh LUÔN có đủ week1..week5 (MAX_WEEKS), tuần không tồn tại thì
+    // là null. Mã cũ đọc thẳng result.week4; mã mới đọc result.week5 — cả hai
+    // phải nhận một giá trị XÁC ĐỊNH ở mọi tháng, chứ không phải chỗ thì null
+    // chỗ thì undefined (đúng loại nhầm lẫn đã gây ra lỗi tuần 5).
+    const list = Array.isArray(weeks) ? weeks : [];
+    const total = Math.max(MonthCalendarHelper.MAX_WEEKS || 5, list.length);
     for (let w = 1; w <= total; w++) {
       Object.defineProperty(target, `week${w}`, {
-        value: weeks[w - 1] || null,
+        value: list[w - 1] || null,
         enumerable: false,
         writable: true,
         configurable: true
@@ -1936,6 +1986,20 @@
    * Và nó được GIẢM CHẤN: xem dampenHistoryBias — độ lệch lịch sử của mỗi người
    * bị chặn ở ±0.3 × (tổng chỗ trực / số CTV), nên một tháng bất thường không
    * thể bị bù hết trong đúng một tháng (điều đó chỉ đổi chiều bất công).
+   *
+   * LƯU Ý về công bằng liên tháng khi trộn tháng 4 và 5 tuần: bản đồ
+   * options.historicalCounts phải đã được quy về đơn vị "ca / 4 tuần" bằng
+   * normalizeMonthCountsPerFourWeeks TRƯỚC khi truyền vào (một tháng 5 tuần
+   * có nhiều chỗ trực hơn 25%). Bộ xếp không tự quy đổi được vì nó chỉ nhận
+   * con số trung bình, không biết mỗi tháng nguồn dài bao nhiêu tuần.
+   *
+   * @param {Array<object>} allStudents - danh sách CTV
+   * @param {number|null} totalWeeks - CHỈ để đè cho chu kỳ NGẮN HƠN (đường gọi
+   *   cũ / kiểm thử). Bỏ trống (null/undefined) là cách dùng đúng: số tuần lấy
+   *   từ lịch tháng. Giá trị lớn hơn số tuần thật bị kẹp lại kèm cảnh báo.
+   * @param {number} year
+   * @param {number} month
+   * @param {object} [options]
    */
   function solveMultiWeekSchedule(allStudents, totalWeeks, year = 2026, month = 10, options) {
     const normalizeWarnings = [];
@@ -1944,15 +2008,22 @@
 
     // SỐ TUẦN lấy từ LỊCH của tháng (4 hoặc 5) — không hardcode 4 nữa.
     // `totalWeeks` chỉ còn là tham số ĐÈ cho các đường gọi cũ/kiểm thử muốn
-    // một chu kỳ ngắn hơn (vd 2 tuần). Khi nó lệch với lịch thật thì phải
-    // CẢNH BÁO chứ không im lặng xếp thiếu/thừa tuần.
+    // một chu kỳ NGẮN HƠN (vd 2 tuần); nó KHÔNG bao giờ được vượt số tuần
+    // thật, vì tuần vượt ra sẽ không có calendarInfo và mọi ca trong đó rơi
+    // vào ngày không tồn tại. Lệch với lịch thật thì phải CẢNH BÁO chứ không
+    // im lặng xếp thiếu/thừa tuần (đây là chỗ tháng 12/2026 từng mất tuần 5).
+    const safeMonth = parseInt(month, 10) || 10;
+    const safeYear = parseInt(year, 10) || 2026;
     const requestedWeeks = parseInt(totalWeeks, 10);
     const hasRequest = Number.isFinite(requestedWeeks) && requestedWeeks > 0;
-    const numWeeks = hasRequest ? requestedWeeks : calendarWeeks.length;
+    const numWeeks = hasRequest
+      ? Math.min(requestedWeeks, calendarWeeks.length)
+      : calendarWeeks.length;
     if (hasRequest && requestedWeeks !== calendarWeeks.length) {
       normalizeWarnings.push(
-        `Số tuần yêu cầu (${requestedWeeks}) khác số tuần thật của tháng `
-        + `${parseInt(month, 10) || 10}/${parseInt(year, 10) || 2026} (${calendarWeeks.length}).`
+        `Yêu cầu xếp ${requestedWeeks} tuần nhưng tháng ${safeMonth}/${safeYear} có `
+        + `${calendarWeeks.length} tuần — đã xếp ${numWeeks} tuần. Lịch tháng phải để `
+        + 'bộ xếp tự lấy số tuần từ lịch (MonthCalendarHelper), đừng truyền số tuần.'
       );
     }
 
@@ -1977,6 +2048,7 @@
         const emptyWeek = solveWeeklySchedule([], [], {}, options);
         emptyWeek.weekNumber = w;
         emptyWeek.calendarInfo = calendarWeeks[w - 1] || null;
+        emptyWeek.closedShiftIds = (closedByWeek[w] || []).slice();
         markClosedShifts(emptyWeek, closedByWeek[w], []);
         emptyWeeks.push(emptyWeek);
       }
@@ -2034,11 +2106,30 @@
     const fixedSlots = new Set();
     const alreadyAssigned = new Set();
     const manualByWeek = {};
+    // Ô gán tay thuộc một tuần KHÔNG CÒN TỒN TẠI (đổi luật lịch, đổi tháng,
+    // phục hồi bản sao lưu cũ) trước đây bị bỏ trong im lặng. Phải báo cho
+    // người dùng: đó là ca đã được quyết định bằng tay mà họ sẽ không thấy nữa.
+    const droppedManualWeeks = [];
+    const droppedManualHolidays = [];
     Object.entries((options && options.manualSlots) || {}).forEach(([week, slots]) => {
-      if (!/^\d+$/.test(week) || Number(week) < 1 || Number(week) > numWeeks) return;
+      if (!/^\d+$/.test(week)) return;
+      const outOfRange = Number(week) < 1 || Number(week) > numWeeks;
+      if (outOfRange) {
+        const n = Object.keys(slots || {}).length;
+        if (n > 0) droppedManualWeeks.push(`tuần ${Number(week)} (${n} ca)`);
+        return;
+      }
       const w = Number(week);
+      const closedHere = new Set(closedByWeek[w] || []);
       Object.entries(slots || {}).forEach(([shiftId, record]) => {
         if (!SHIFT_MAP[shiftId] || !record) return;
+        // Ca gán tay rơi vào NGÀY NGHỈ LỄ: ca đó không tồn tại, nên không
+        // được tính vào số ca của ai (bảng công, cân bằng tuần sau) — nếu
+        // tính thì người đó bị trừ oan một ca họ không hề trực.
+        if (closedHere.has(shiftId)) {
+          droppedManualHolidays.push(`tuần ${w} - ${getShiftName(shiftId, false)}`);
+          return;
+        }
         const ids = [record.oldId, record.newId, record.thirdId].filter(Boolean);
         if (ids.some(id => !knownIds.has(id))) return;
         fixedSlots.add(`${w}:${shiftId}`);
@@ -2055,6 +2146,19 @@
         });
       });
     });
+
+    if (droppedManualWeeks.length > 0) {
+      normalizeWarnings.push(
+        `Tháng ${safeMonth}/${safeYear} chỉ có ${numWeeks} tuần nên các ca gán tay sau đã bị `
+        + `bỏ qua: ${droppedManualWeeks.join(', ')}. Hãy gán lại theo đúng tuần của lịch mới.`
+      );
+    }
+    if (droppedManualHolidays.length > 0) {
+      normalizeWarnings.push(
+        `${MonthCalendarHelper.HOLIDAY_LABEL}: các ca gán tay sau rơi vào ngày nghỉ nên không `
+        + `được tính: ${droppedManualHolidays.join(', ')}.`
+      );
+    }
 
     // Ô ngày nghỉ lễ cũng là ô CỐ ĐỊNH (capacity 0): bộ giải luồng và mọi
     // đường xếp đều phải bỏ qua, và nó không chiếm chỗ trực nào.
@@ -2163,6 +2267,10 @@
       const weekSchedule = solveWeeklySchedule(weekStudents, priorityIds, historicalCounts, weekOptions);
       weekSchedule.weekNumber = w;
       weekSchedule.calendarInfo = calendarWeeks[w - 1] || null;
+      // Mã ca ĐÓNG CỬA của tuần này được LƯU LẠI cùng lịch: tháng đã chốt
+      // phải hiển thị đúng "Nghỉ lễ" mà không cần tính lại lịch (xem D3 —
+      // lịch đã lưu là nguồn sự thật của chính nó).
+      weekSchedule.closedShiftIds = weekClosed.slice();
       // Đóng ô ngày lễ TRƯỚC khi cộng số ca lũy kế bên dưới.
       markClosedShifts(weekSchedule, weekClosed, safeStudents);
       weeks.push(weekSchedule);
@@ -2264,7 +2372,7 @@
       warnings: monthWarnings
     };
 
-    // Bí danh week1..week4 giữ tương thích với mã cũ (result.week1...).
+    // Bí danh week1..week5 giữ tương thích với mã cũ (result.week1...).
     // Đánh dấu non-enumerable để JSON.stringify KHÔNG serialize trùng lặp
     // cùng dữ liệu với weeks[] — giảm ~50% dung lượng lưu trữ & payload Cloud.
     attachWeekAliases(result, weeks);
@@ -2293,6 +2401,9 @@
     return solveMultiWeekSchedule(allStudents, null, year, month, options);
   }
 
+  // Tên cũ từ thời sản phẩm chạy 2 tuần; js/admin.js còn dùng làm đường lùi
+  // khi runMonthSchedule chưa có. Phải lấy số tuần từ lịch y như runMonthSchedule,
+  // nếu không đường lùi lại là đường làm mất tuần 5.
   function runTwoWeekSchedule(allStudents, year = 2026, month = 10, options) {
     return solveMultiWeekSchedule(allStudents, null, year, month, options);
   }
@@ -2342,7 +2453,9 @@
     MAX_FLOW_HISTORY_BIAS,
     normalizeHistoryBias,
     // Quy đổi số ca của tháng 4/5 tuần về đơn vị "ca / 4 tuần" trước khi
-    // cân công bằng liên tháng.
+    // cân công bằng liên tháng. Nơi phải gọi: buildHistoricalShiftCounts
+    // trong js/admin.js, ngay sau countAssignedShiftsByStudent(schedule):
+    //   normalizeMonthCountsPerFourWeeks(counts, schedule.weeks.length)
     FAIRNESS_BASE_WEEKS,
     normalizeMonthCountsPerFourWeeks,
     // Đóng ô ca ngày nghỉ lễ (capacity 0, không tính là ca thiếu người).
