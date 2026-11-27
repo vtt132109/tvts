@@ -448,6 +448,62 @@ async function runLastEventTests() {
     B.csm.applyPayload({ updatedAt: Date.now(), events: [liveEvent('evt_2')], eventsMeta: { count: 0 } });
     ok(idsOf(B.events()).join() === 'evt_2', 'danh sách thật luôn thắng dấu đếm');
   });
+
+  await runTest('B.5: Máy giữ sự kiện CHƯA từng lên Cloud (bản cũ, không dirty) + Cloud có dấu rỗng → GIỮ, đánh dấu dirty, lần đẩy sau tải lên', async () => {
+    const db = createFakeRtdb();
+    const A = createCloudEnv({ role: 'admin', publish: true, fetch: db.fetch });
+    const B = createCloudEnv({ role: 'admin', publish: true, fetch: db.fetch });
+    // B: sự kiện tạo bởi bản trước e9560cc — lưu mà không đẩy, không dirty,
+    // chưa có dấu eventsSyncedAt. Máy B từng đồng bộ danh sách CTV.
+    B.ls.setItem(STUDENTS_KEY, JSON.stringify(ROSTER));
+    B.setEvents([liveEvent('evt_legacy')]);
+    ok(!(Number(B.cfg().localUpdatedAt) > 0), 'B không dirty (đúng tình huống bản cũ)');
+    ok(!(Number(B.cfg().eventsSyncedAt) > 0), 'B chưa có dấu eventsSyncedAt');
+
+    // A không có sự kiện nào, đẩy bất kỳ thay đổi → Cloud: eventsMeta.count = 0
+    A.ls.setItem(STUDENTS_KEY, JSON.stringify(ROSTER));
+    A.setEvents([]);
+    ok((await A.csm.pushToCloud()).success, 'A đẩy');
+    ok(db.get('tvts_production_data/events') === null, 'Cloud không có khoá events');
+
+    await tick();
+    const res = await B.csm.pullFromCloud(undefined, { auto: true });
+    ok(res.success && !res.skipped, 'B kéo tự động: ' + JSON.stringify(res));
+    ok(idsOf(B.events()).join() === 'evt_legacy',
+      'B KHÔNG được mất sự kiện chưa từng đẩy, thực tế: ' + JSON.stringify(idsOf(B.events() || [])));
+    ok(Number(B.cfg().localUpdatedAt) > 0, 'B phải dirty để lượt kéo sau không xoá và lượt đẩy sau tải lên');
+
+    await tick();
+    const res2 = await B.csm.pullFromCloud(undefined, { auto: true });
+    ok(res2.skipped === true, 'lượt kéo tự động tiếp theo phải bị bỏ qua (máy dirty)');
+    ok(idsOf(B.events()).join() === 'evt_legacy', 'vẫn giữ evt_legacy');
+
+    await tick();
+    const push = await B.csm.pushToCloud();
+    ok(push.success, 'B đẩy (không xung đột vì Cloud không đổi kể từ lần kéo): ' + JSON.stringify(push));
+    ok(idsOf(db.get('tvts_production_data/events')).join() === 'evt_legacy', 'evt_legacy phải lên Cloud');
+    ok(Number(B.cfg().eventsSyncedAt) > 0, 'đẩy xong phải có dấu eventsSyncedAt');
+  });
+
+  await runTest('B.6: Máy đã đồng bộ sự kiện qua lượt ĐẨY (có eventsSyncedAt) → dấu rỗng vẫn xoá theo Cloud', async () => {
+    const db = createFakeRtdb();
+    const A = createCloudEnv({ role: 'admin', fetch: db.fetch });
+    const B = createCloudEnv({ role: 'admin', fetch: db.fetch });
+    B.setEvents([liveEvent('evt_1')]);
+    ok((await B.csm.pushToCloud()).success, 'B đẩy evt_1');
+    ok(Number(B.cfg().eventsSyncedAt) > 0, 'đẩy thành công phải đặt eventsSyncedAt');
+    await tick();
+    ok((await A.csm.pullFromCloud(undefined, { auto: true })).success, 'A kéo');
+    await tick();
+    A.setEvents([]);
+    A.csm.markLocalDirty();
+    ok((await A.csm.pushToCloud()).success, 'A xoá sự kiện cuối và đẩy');
+    await tick();
+    const res = await B.csm.pullFromCloud(undefined, { auto: true });
+    ok(res.success && !res.skipped, 'B kéo');
+    ok(Array.isArray(B.events()) && B.events().length === 0, 'B phải xoá evt_1 theo Cloud');
+    ok(Number(B.cfg().localUpdatedAt) === 0, 'B không bị đánh dấu dirty');
+  });
 }
 
 // ============================================================================
@@ -1031,6 +1087,32 @@ async function runAdminTests() {
     await flush();
     const warn = shownToasts().find(t => t.type === 'warning' && /trang sinh viên/i.test(t.text) && /Failed to fetch/.test(t.text));
     ok(warn, 'phải cảnh báo nhánh công khai lỗi: ' + JSON.stringify(shownToasts()));
+  });
+
+  await runTest('E2.4: Đăng nhập Google sau khi resume đã đẩy lại thay đổi treo (E2.2) → lượt kéo bị bỏ qua KHÔNG đẩy lần 2, không cảnh báo lần 2', async () => {
+    // E2.2 đã chạy resumePendingCloudSync (cảnh báo + đẩy lại một lần) trong
+    // cùng trang — đúng như authenticateSuccess → unlockAdminDashboard làm
+    // khi đăng nhập Google ở tab mới. Giờ lượt kéo của chính handler đăng
+    // nhập cũng bị bỏ qua vì máy còn dirty.
+    toasts.length = 0;
+    const calls = installCloud({
+      enabled: true, databaseUrl: DB_URL, apiKey: 'khoa-gia-lap',
+      lastCloudUpdatedAt: 1795000000000, localUpdatedAt: 1795000000500
+    });
+    const csm = global.window.CloudSyncManager;
+    csm.signInWithGoogle = async () => ({ success: true, user: { uid: 'uid_gia_lap', email: 'can-bo@example.invalid' } });
+    csm.getCurrentAuthUser = () => null;
+    csm.checkStaffAccess = async () => ({ success: true, allowed: true, via: 'uid' });
+    csm.pullFromCloud = async () => { calls.push('pullFromCloud'); return { success: true, skipped: true, conflict: true }; };
+    const btn = els['btn-admin-google-login'];
+    ok(btn && (btn.listeners.click || []).length > 0, 'nút đăng nhập Google phải có listener');
+    await Promise.all(btn.listeners.click.map(fn => fn({ type: 'click', preventDefault() {} })));
+    await flush();
+    ok(calls.includes('pullFromCloud'), 'handler đăng nhập phải kéo Cloud: ' + JSON.stringify(calls));
+    ok(calls.filter(c => c === 'pushToCloud').length === 0,
+      'không được đẩy lại lần thứ hai: ' + JSON.stringify(calls));
+    const dupWarn = shownToasts().filter(t => t.type === 'warning' && /CHƯA đẩy/.test(t.text));
+    ok(dupWarn.length === 0, 'không được cảnh báo thay đổi treo lần thứ hai: ' + JSON.stringify(shownToasts()));
   });
 }
 

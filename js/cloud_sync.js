@@ -1525,18 +1525,35 @@
       }
 
       // 5. Đồng bộ sự kiện & sao lưu
+      // eventsReconciled: danh sách sự kiện trên máy giờ đã khớp Cloud (ghi
+      // vào cfg.eventsSyncedAt ở dưới). keptUnsyncedEvents: giữ danh sách cũ
+      // chưa từng lên Cloud và đánh dấu dirty để lần đẩy sau tải nó lên.
+      let eventsReconciled = false;
+      let keptUnsyncedEvents = false;
       if (Array.isArray(payload.events)) {
-        writeKey(STORAGE_KEYS.EVENTS, payload.events);
+        if (writeKey(STORAGE_KEYS.EVENTS, payload.events)) eventsReconciled = true;
       } else if (payload.events === undefined
         && payload.eventsMeta && typeof payload.eventsMeta === 'object'
         && Number(payload.eventsMeta.count) === 0) {
         // Máy khác đã xoá sự kiện CUỐI CÙNG: Firebase bỏ khoá `events`, chỉ còn
         // dấu đếm = 0. Không có dấu này thì "thiếu khoá" vẫn nghĩa là "Cloud
         // chưa có", giữ nguyên danh sách trên máy như trước.
+        //
+        // Nhưng dấu đếm = 0 chỉ là "Cloud không có sự kiện", không nói được
+        // sự kiện trên máy NÀY đã từng lên Cloud chưa. Bản trước e9560cc lưu
+        // sự kiện mà không đẩy, không đánh dấu dirty: xoá theo dấu đếm là mất
+        // hẳn sự kiện chỉ có trên máy này. Nên chỉ xoá khi danh sách trên máy
+        // đã từng khớp Cloud (eventsSyncedAt); còn lại giữ và đánh dấu dirty.
         let storedEvents = null;
         try { storedEvents = localStorage.getItem(STORAGE_KEYS.EVENTS); } catch (e) { storedEvents = null; }
-        if (storedEvents !== null && storedEvents !== '[]') {
-          writeKey(STORAGE_KEYS.EVENTS, []);
+        const hasLocalEvents = storedEvents !== null && storedEvents !== '[]';
+        const syncedBefore = Number(getConfig().eventsSyncedAt) > 0;
+        if (!hasLocalEvents) {
+          eventsReconciled = true;
+        } else if (syncedBefore) {
+          if (writeKey(STORAGE_KEYS.EVENTS, [])) eventsReconciled = true;
+        } else {
+          keptUnsyncedEvents = true;
         }
       }
       if (Array.isArray(payload.webBackups)) {
@@ -1563,6 +1580,8 @@
       cfg.lastSyncTime = Date.now();
       // Ghi nhận mốc thời gian của bản trên Cloud để phát hiện xung đột ở lần sau
       if (payload.updatedAt) cfg.lastCloudUpdatedAt = payload.updatedAt;
+      if (eventsReconciled) cfg.eventsSyncedAt = cfg.lastSyncTime;
+      if (keptUnsyncedEvents) cfg.localUpdatedAt = Date.now();
       safeSetItem(STORAGE_KEYS.CLOUD_CONFIG, JSON.stringify(cfg));
 
       // Phát sự kiện để các view lắng nghe và re-render tự động.
@@ -1579,7 +1598,7 @@
       }
 
       notifyStatusChange();
-      return { success: true, timestamp: cfg.lastSyncTime, keys: touchedKeys };
+      return { success: true, timestamp: cfg.lastSyncTime, keys: touchedKeys, keptUnsyncedEvents };
     } catch (e) {
       return { success: false, error: e.message };
     }
@@ -4094,6 +4113,9 @@
       cfg.lastCloudUpdatedAt = payload.updatedAt || cfg.lastSyncTime;
       // Không còn thay đổi cục bộ chưa được đẩy
       cfg.localUpdatedAt = 0;
+      // Danh sách sự kiện trên máy đã lên Cloud: từ giờ dấu đếm = 0 trên Cloud
+      // là "máy khác đã xoá hết", được phép xoá theo (xem applyPayload).
+      if (Array.isArray(payload.events)) cfg.eventsSyncedAt = cfg.lastSyncTime;
       // Nhớ số CTV vừa đẩy để chặn lần sau nếu danh sách teo bất thường.
       if (localStudents) {
         cfg.lastPushedStudentCount = localStudents.length;
@@ -4237,9 +4259,11 @@
 
       // Đã chấp nhận bản Cloud (hoặc local không có thay đổi) -> xoá cờ dirty
       // để lần mở trang sau không hỏi lại.
+      // Ngoại lệ: applyPayload giữ sự kiện chưa từng lên Cloud thì để nguyên
+      // cờ dirty nó vừa đặt, lần đẩy sau mới tải các sự kiện đó lên.
       try {
         const freshCfg = getConfig();
-        freshCfg.localUpdatedAt = 0;
+        if (!applyRes.keptUnsyncedEvents) freshCfg.localUpdatedAt = 0;
         saveConfig(freshCfg);
       } catch (e) {}
 

@@ -614,7 +614,10 @@ lần sau khỏi phải nghĩ lại:
 - **Xoá sự kiện cuối cùng**: Firebase xoá khoá khi nhận `events: []`, nên mỗi lần đẩy gửi kèm
   `eventsMeta: {count}`. Máy kéo về thấy `count = 0` mà không có `events` thì xoá danh sách trên máy —
   máy thứ hai không còn hồi sinh sự kiện ở lần đẩy kế tiếp. Không có dấu này (Cloud cũ) thì "thiếu
-  khoá" vẫn nghĩa là "chưa có", giữ nguyên như trước.
+  khoá" vẫn nghĩa là "chưa có", giữ nguyên như trước. Chỉ xoá khi danh sách sự kiện trên máy đã
+  từng khớp Cloud (`eventsSyncedAt` trong cấu hình đồng bộ, đặt khi đẩy thành công hoặc kéo về ghi
+  sự kiện); máy còn sự kiện chưa từng lên Cloud (tạo bởi bản trước e9560cc) thì giữ và đánh dấu
+  dirty để lần đẩy sau tải lên.
 - **Xung đột áp dụng cho mọi lượt đẩy** của máy đã từng đồng bộ, kể cả `saveStudents` / `saveSchedule`:
   Cloud có bản mới hơn từ thiết bị khác thì lượt đẩy bị từ chối (trước đây tab mở từ trước ghi đè âm
   thầm). Đổi lại, sửa đồng thời trên hai máy giờ hiện cảnh báo xung đột thay vì lặng lẽ mất dữ liệu.

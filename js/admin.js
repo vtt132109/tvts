@@ -999,7 +999,15 @@
     // hoặc SAU khi dashboard mở khoá, nên chỉ ghi nhận rồi để
     // resumePendingCloudSync() xử lý khi đã đăng nhập.
     window.addEventListener('ts:cloud-auto-pull', (e) => {
-      pendingCloudAutoPull = (e && e.detail) || {};
+      // Chỉ giữ cờ cần dùng: detail.result.data là NGUYÊN payload riêng tư
+      // trên Cloud, không được nằm trong bộ nhớ suốt đời trang.
+      const detail = (e && e.detail) || {};
+      const result = detail.result || {};
+      const publicRetry = detail.publicRetry || null;
+      pendingCloudAutoPull = {
+        result: { success: Boolean(result.success), skipped: Boolean(result.skipped) },
+        publicRetry: publicRetry ? { success: publicRetry.success, error: publicRetry.error } : null
+      };
       resumePendingCloudSync();
     });
   }
@@ -1014,14 +1022,22 @@
   // phép (pushToCloud vẫn kiểm tra xung đột / guard như mọi lần đẩy).
   let pendingCloudAutoPull = null;
   let cloudResumeHandled = false;
+  // Đã cảnh báo + thử đẩy lại thay đổi treo trong trang này chưa. Dùng chung
+  // cho resumePendingCloudSync và lượt kéo sau đăng nhập Google: đăng nhập ở
+  // tab mới mở khoá dashboard (→ resume đẩy lần 1) rồi lượt kéo của chính nó
+  // lại bị bỏ qua vì vẫn dirty — không được đẩy lần 2 kèm cảnh báo thứ hai.
+  let cloudPendingRetryDone = false;
 
   function resumePendingCloudSync() {
     if (cloudResumeHandled || !pendingCloudAutoPull || !state.isAuthenticated) return;
     cloudResumeHandled = true;
     const info = pendingCloudAutoPull;
+    pendingCloudAutoPull = null;
     const result = info.result || {};
 
     if (result.success && result.skipped) {
+      if (cloudPendingRetryDone) return;
+      cloudPendingRetryDone = true;
       // Máy CHƯA từng đồng bộ (lastCloudUpdatedAt = 0) thì pushToCloud không
       // preflight được — tuyệt đối không tự đẩy mù, chỉ cảnh báo.
       let hasSyncedBefore = false;
@@ -1193,22 +1209,27 @@
           // xung đột): giữ bản trên máy nhưng PHẢI báo, nếu không cán bộ tưởng
           // đã có dữ liệu Cloud mới nhất, còn trang sinh viên vẫn hiện bản cũ.
           skippedPrivate = true;
-          showToast(
-            'Máy này có thay đổi CHƯA đẩy lên Cloud nên chưa kéo dữ liệu Cloud về (giữ bản trên máy). '
-              + 'Hãy mở Trung tâm Đồng bộ để đẩy lên hoặc xử lý xung đột.',
-            'warning',
-            9000
-          );
           // Đăng nhập tương tác đã tự cảnh báo: lượt kéo tự động lúc mở trang
           // (nếu tới sau) không cần nhắc lại. Thử đẩy lại một lần nếu máy đã
           // từng đồng bộ (pushToCloud vẫn kiểm tra xung đột như mọi lần).
+          // resumePendingCloudSync (chạy trong authenticateSuccess) đã làm việc
+          // này rồi thì thôi: tránh đẩy hai lần với hai cảnh báo trái nhau.
           cloudResumeHandled = true;
-          let syncedBefore = false;
-          try {
-            syncedBefore = Number((window.CloudSyncManager.getConfig() || {}).lastCloudUpdatedAt) > 0;
-          } catch (cfgErr) { syncedBefore = false; }
-          if (syncedBefore && canAutoPushToCloud()) {
-            pushCloudWithWarning({ successMessage: 'Đã đẩy lại thay đổi còn treo lên Cloud.' });
+          if (!cloudPendingRetryDone) {
+            cloudPendingRetryDone = true;
+            showToast(
+              'Máy này có thay đổi CHƯA đẩy lên Cloud nên chưa kéo dữ liệu Cloud về (giữ bản trên máy). '
+                + 'Hãy mở Trung tâm Đồng bộ để đẩy lên hoặc xử lý xung đột.',
+              'warning',
+              9000
+            );
+            let syncedBefore = false;
+            try {
+              syncedBefore = Number((window.CloudSyncManager.getConfig() || {}).lastCloudUpdatedAt) > 0;
+            } catch (cfgErr) { syncedBefore = false; }
+            if (syncedBefore && canAutoPushToCloud()) {
+              pushCloudWithWarning({ successMessage: 'Đã đẩy lại thay đổi còn treo lên Cloud.' });
+            }
           }
         } else if (pullPrivate && pullPrivate.error) {
           showToast('Không kéo được dữ liệu Cloud: ' + pullPrivate.error, 'warning', 7000);
