@@ -32,6 +32,34 @@
     const MAX_WEB_BACKUPS = 6;
     const RETENTION_PERIOD_MS = 180 * 24 * 60 * 60 * 1000; // 6 tháng (~180 ngày)
 
+    /**
+     * Số tuần ghi vào `stats.weekCount` của một bản sao lưu.
+     *
+     * Thứ tự ưu tiên (D3):
+     *   1. Độ dài mảng tuần CỦA CHÍNH bản lịch đang sao lưu
+     *      (MonthCalendarHelper.getStoredWeekCount) — bản lưu trữ của tháng cũ
+     *      phải giữ nguyên 4 tuần dù lịch hiện hành đã sang kỳ 5 tuần.
+     *   2. Số tuần thật của tháng theo lịch (4 hoặc 5) khi chưa có lịch nào.
+     * Tuyệt đối không mặc định 4: tháng 12/2026 trở đi có thể là 5 tuần.
+     * @param {object} schedule
+     * @param {number} month
+     * @param {number} year
+     * @returns {number}
+     */
+    function backupWeekCount(schedule, month, year) {
+      const stored = (schedule && Array.isArray(schedule.weeks)) ? schedule.weeks.length : 0;
+      if (stored > 0) return stored;
+      const helper = (typeof window !== 'undefined' && window.MonthCalendarHelper) || null;
+      if (!helper) return 0;
+      // Tháng của CHÍNH bản lịch được ưu tiên (giống cách `backupMonthKey` lấy
+      // monthSched.monthKey trước state), rồi mới đến tháng admin đang xem.
+      const schedMonth = schedule ? parseInt(schedule.month, 10) : 0;
+      const schedYear = schedule ? parseInt(schedule.year, 10) : 0;
+      const n = parseInt(helper.getStoredWeekCount(
+        schedule, schedMonth || month, schedYear || year), 10);
+      return n >= 0 ? n : 0;
+    }
+
     function getWebBackups() {
       let list = [];
       try {
@@ -198,7 +226,10 @@
         sizeBytes: sizeBytes,
         stats: {
           studentCount: studentList.length,
-          weekCount: (monthSched?.weeks || []).length || 4,
+          // Số tuần của ĐÚNG bản lịch đang sao lưu (D3: bản đã lưu là nguồn sự
+          // thật cho chính nó). Không có lịch thì lấy số tuần thật của tháng
+          // (4 hoặc 5) chứ không mặc định 4 — tháng 12/2026 có 5 tuần.
+          weekCount: backupWeekCount(monthSched, monthNum, yearNum),
           swapCount: swapList.length,
           adminCount: adminUserList.length,
           eventCount: eventList.length,

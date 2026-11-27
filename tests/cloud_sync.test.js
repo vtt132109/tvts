@@ -102,15 +102,23 @@ function createMockEnvironment() {
   vm.runInContext(
     fs.readFileSync(path.join(__dirname, '../js/event_board.js'), 'utf8'), sandbox);
 
+  // js/month_calendar.js: nguồn DUY NHẤT cho số tuần N (4 hoặc 5) của một
+  // tháng. cloud_sync.js đọc window.MonthCalendarHelper tại thời điểm GỌI (hai
+  // trang nạp cloud_sync TRƯỚC month_calendar), nên thứ tự nạp ở đây mô phỏng
+  // đúng thực tế: cloud_sync trước, month_calendar sau.
+
   // Đọc và chạy js/cloud_sync.js
   const scriptContent = fs.readFileSync(path.join(__dirname, '../js/cloud_sync.js'), 'utf8');
   vm.runInContext(scriptContent, sandbox);
+  vm.runInContext(
+    fs.readFileSync(path.join(__dirname, '../js/month_calendar.js'), 'utf8'), sandbox);
 
   return {
     window: sandbox.window,
     localStorage: mockLocalStorage,
     CloudSyncManager: sandbox.window.CloudSyncManager,
     EventBoard: sandbox.window.EventBoard,
+    MonthCalendarHelper: sandbox.window.MonthCalendarHelper,
     sandbox
   };
 }
@@ -1433,9 +1441,9 @@ console.log('\n▶ [GROUP 11] Gộp Yêu Cầu & Cập Nhật Trạng Thái:');
     }
   });
   assert(zero.mergedCount === 1
-    && [1, 2, 3, 4].every(w => (zero.students[0].monthlyAvailableShifts[w] || []).length === 0)
+    && [1, 2, 3, 4, 5].every(w => (zero.students[0].monthlyAvailableShifts[w] || []).length === 0)
     && zero.students[0].availableShifts.length === 0,
-  '11.3b: Đăng ký 0 ca (shifts bị Firebase bỏ) phải xoá ca rảnh cũ của CTV');
+  '11.3b: Đăng ký 0 ca (shifts bị Firebase bỏ) phải xoá ca rảnh cũ của CTV, ĐỦ cả N tuần');
   const noFlag = csm.mergeRegistrationRequests(local, {
     SV001: { mssv: 'SV001', submittedAt: '2026-10-23T10:00:00.000Z' }
   });
@@ -1461,17 +1469,28 @@ console.log('\n▶ [GROUP 11] Gộp Yêu Cầu & Cập Nhật Trạng Thái:');
     SV001: {
       mssv: 'SV001',
       submittedAt: '2030-01-01T00:00:00.000Z',
-      shifts: { 1: ['T2_S', '<img onerror=alert(1)>', 'T9_X'], 2: 'khong-phai-mang', 5: ['T2_S'] },
+      shifts: {
+        1: ['T2_S', '<img onerror=alert(1)>', 'T9_X'],
+        2: 'khong-phai-mang',
+        5: ['T3_C'],
+        6: ['T2_S'],
+        x: ['T2_S']
+      },
       availableShifts: ['T2_S', 'T2_S', 'X', 123]
     }
   });
   assert(dirty.mergedCount === 1, '11.5: Yêu cầu mới vẫn được gộp');
   assert(JSON.stringify(dirty.students[0].monthlyAvailableShifts[1]) === JSON.stringify(['T2_S']),
     `11.6: Chỉ giữ mã ca hợp lệ. Thực tế: ${JSON.stringify(dirty.students[0].monthlyAvailableShifts)}`);
-  assert(dirty.students[0].monthlyAvailableShifts[5] === undefined,
-    '11.7: Bỏ khoá tuần nằm ngoài 1..4');
-  assert(JSON.stringify(dirty.students[0].availableShifts) === JSON.stringify(['T2_S']),
-    `11.8: Lọc trùng & phần tử không phải chuỗi. Thực tế: ${JSON.stringify(dirty.students[0].availableShifts)}`);
+  // Tuần 5 giờ là HỢP LỆ (tháng 5 tuần). Chốt lại miền: khoá 6 / khoá chữ vẫn
+  // phải bị bỏ, nếu không bộ lọc đầu vào mất tác dụng.
+  assert(JSON.stringify(dirty.students[0].monthlyAvailableShifts[5]) === JSON.stringify(['T3_C']),
+    `11.7: Giữ khoá tuần 5 (tháng 5 tuần). Thực tế: ${JSON.stringify(dirty.students[0].monthlyAvailableShifts)}`);
+  assert(dirty.students[0].monthlyAvailableShifts[6] === undefined
+    && dirty.students[0].monthlyAvailableShifts.x === undefined,
+  '11.7b: Bỏ khoá tuần nằm ngoài 1..N (6, chữ)');
+  assert(JSON.stringify(dirty.students[0].availableShifts) === JSON.stringify(['T2_S', 'T3_C']),
+    `11.8: availableShifts là HỢP của N tuần, lọc trùng & phần tử không phải chuỗi. Thực tế: ${JSON.stringify(dirty.students[0].availableShifts)}`);
   assert(dirty.students[0].updatedAt <= Date.now() + 120000,
     '11.9: Mốc thời gian tương lai phải bị chặn (không cho khoá bản ghi vĩnh viễn)');
 }
@@ -1801,7 +1820,19 @@ console.log('\n▶ [GROUP 12] Cấu Hình Trang & Security Rules:');
   const swapValidate = ((r.tvts_requests.swaps || {})['$swapId'] || {})['.validate'] || '';
   assert(/weekNum/.test(swapValidate) && /isNumber/.test(swapValidate)
     && /shiftId/.test(swapValidate) && /matches/.test(swapValidate),
-  '12.15: Rules phải validate weekNum 1..4 và shiftId chuẩn để chặn XSS/dữ liệu rác');
+  '12.15: Rules phải validate weekNum 1..N và shiftId chuẩn để chặn XSS/dữ liệu rác');
+  // D7: miền tuần phải là 1..MAX_WEEKS. Khẳng định THẲNG con số để Rules trên
+  // Firebase và bộ lọc client (sanitizeSwapRequestRecord) không lệch nhau âm
+  // thầm — lệch là đổi ca tuần 5 bị từ chối ở phía máy chủ.
+  assert(/newData\.child\('weekNum'\)\.val\(\) >= 1/.test(swapValidate)
+    && /newData\.child\('weekNum'\)\.val\(\) <= 5/.test(swapValidate)
+    && !/newData\.child\('weekNum'\)\.val\(\) <= 4/.test(swapValidate),
+  '12.15b: Rules phải cho weekNum tới 5 (tháng 5 tuần), không còn chặn ở 4');
+  // Điều khoản weekNum/shiftId gốc nằm sau `data.exists() ||` nên chỉ chạy khi
+  // TẠO MỚI. Phải có thêm một điều khoản ràng miền khi CẬP NHẬT, nếu không bản
+  // ghi cập nhật mang weekNum 99 vẫn lọt.
+  assert(/!newData\.child\('weekNum'\)\.exists\(\) \|\|/.test(swapValidate),
+    '12.15c: weekNum phải bị ràng miền cả khi CẬP NHẬT, không chỉ khi tạo mới');
 
   // 12.14b: KHÔNG được có điều khoản "bootstrap" cho phép người Google bất kỳ
   // tự ghi email của mình vào allow-list khi /staff_emails chưa tồn tại.
@@ -2869,7 +2900,7 @@ console.log('\n▶ [GROUP 19] Gộp Ca Rảnh Từ Cloud & Auto-Pull Im Lặng:'
         mssv: '25161393',
         fullName: 'Vũ Tiến Tài',
         month: { month: 11, year: 2026 },
-        // Firebase RTDB trả object khoá 1..4 thành mảng — đây là dạng thật
+        // Firebase RTDB trả object khoá 1..N thành mảng — đây là dạng thật
         // đang làm admin không nhận được ca rảnh.
         shifts: [null,
           ['T2_S', 'T3_S', 'T4_S', 'T5_S', 'T6_S'],
@@ -2891,7 +2922,7 @@ console.log('\n▶ [GROUP 19] Gộp Ca Rảnh Từ Cloud & Auto-Pull Im Lặng:'
     && merged.monthlyAvailableShifts[1].length === 5,
     '19.1b: shifts dạng MẢNG của RTDB phải được gộp đủ 5 ca/tuần');
   assert(merged.availableShifts.length === 5,
-    '19.1c: availableShifts phải là hợp của 4 tuần');
+    '19.1c: availableShifts phải là hợp của N tuần');
 
   // Bản cũ có thể đã đẩy updatedAt lên dù ca rảnh vẫn rỗng (do shifts mảng bị
   // bỏ) — lần kéo sau vẫn phải vá lại, không được coi là "đã xử lý".
@@ -3798,6 +3829,241 @@ console.log('\n▶ [GROUP 25] API Đăng Ký Sự Kiện (Client):');
     assert(calls.filter(c => c.url.indexOf('/event_seats.json') !== -1).length === 1,
       '25.24: Chỉ một GET cho cả bảng ghế (không gọi theo từng sự kiện)');
   }
+}
+
+// -----------------------------------------------------------------------------
+// GROUP 26: THÁNG 5 TUẦN — ĐỒNG BỘ TUẦN 5 KHÔNG ĐƯỢC MẤT DỮ LIỆU (D3/D7)
+// -----------------------------------------------------------------------------
+// Ranh giới tin cậy của app nằm ở đây: sinh viên gửi 5 tuần, Firebase lưu 5
+// tuần, nhưng bộ lọc gộp của cán bộ trước đây chỉ biết khoá '1'..'4' nên tuần 5
+// bị xoá IM LẶNG (không lỗi, không cảnh báo). Nhóm này khoá lại cả ba hình dạng
+// mất dữ liệu mà critic R11 mô tả.
+console.log('\n▶ [GROUP 26] Tháng 5 Tuần: Vòng Tròn Push/Pull/Gộp & Đổi Ca Tuần 5:');
+
+{
+  const env = createMockEnvironment();
+  const csm = env.CloudSyncManager;
+  const helper = env.MonthCalendarHelper;
+
+  assert(helper && helper.getWeekCount('2026-12') === 5 && helper.getWeekCount('2026-11') === 4,
+    '26.1: Bộ test dùng CÙNG nguồn số tuần với app (MonthCalendarHelper)');
+  assert(JSON.stringify(csm.weekKeysForMonth('2026-12')) === JSON.stringify(['1', '2', '3', '4', '5'])
+    && JSON.stringify(csm.weekKeysForMonth('2026-11')) === JSON.stringify(['1', '2', '3', '4']),
+  '26.2: Khoá tuần hợp lệ lấy theo THÁNG, không hardcode 4');
+  assert(JSON.stringify(csm.weekKeysForMonth('')) === JSON.stringify(['1', '2', '3', '4', '5'])
+    && JSON.stringify(csm.weekKeysForMonth('rac-khong-phai-thang')) === JSON.stringify(['1', '2', '3', '4', '5']),
+  '26.2b: Không biết tháng thì nhận tới MAX_WEEKS (nhận rộng còn hơn mất tuần 5)');
+}
+
+// --- 26.3..26.5: Vòng tròn PUSH -> PULL: tuần 5 phải về nguyên vẹn ------------
+{
+  const env = createMockEnvironment();
+  const csm = env.CloudSyncManager;
+  const K = csm.STORAGE_KEYS;
+
+  const fiveWeekStudent = {
+    id: 'sv_5w', studentId: 'FAKE2500001', fullName: 'Nguyễn Văn Giả',
+    registrationMonth: '2026-12',
+    monthlyAvailableShifts: {
+      1: ['T2_S'], 2: ['T3_C'], 3: ['T4_S'], 4: ['T5_C'], 5: ['T6_S', 'T6_C']
+    },
+    availableShifts: ['T2_S', 'T3_C', 'T4_S', 'T5_C', 'T6_S', 'T6_C'],
+    updatedAt: 1000
+  };
+  env.localStorage.setItem(K.STUDENTS, JSON.stringify([fiveWeekStudent]));
+  env.localStorage.setItem(K.ADMIN_USERS, JSON.stringify([{
+    id: 'usr_a', username: 'canbo_gia', fullName: 'Cán Bộ Giả',
+    passwordHash: 'a'.repeat(64), passwordSalt: 'salt'
+  }]));
+
+  let sentBody = null;
+  env.window.fetch = async (url, options = {}) => {
+    const method = options.method || 'GET';
+    if (method === 'PATCH' || method === 'PUT') {
+      sentBody = JSON.parse(options.body);
+      return { ok: true, status: 200, json: async () => ({}) };
+    }
+    return { ok: true, status: 200, json: async () => (sentBody || {}) };
+  };
+  env.sandbox.fetch = env.window.fetch;
+  csm.saveConfig({ enabled: true, databaseUrl: 'https://fake-5w.firebaseio.com', syncPath: 'tvts_fake' });
+
+  const pushed = await csm.pushToCloud();
+  assert(pushed.success === true
+    && JSON.stringify(sentBody.students[0].monthlyAvailableShifts[5]) === JSON.stringify(['T6_S', 'T6_C']),
+  '26.3: Push mang đủ tuần 5 lên Cloud');
+
+  // Máy thứ hai kéo về từ CHÍNH payload vừa đẩy lên.
+  env.localStorage.setItem(K.STUDENTS, JSON.stringify([]));
+  const pulled = await csm.pullFromCloud();
+  const afterPull = JSON.parse(env.localStorage.getItem(K.STUDENTS));
+  assert(pulled.success === true
+    && JSON.stringify(afterPull[0].monthlyAvailableShifts) === JSON.stringify(fiveWeekStudent.monthlyAvailableShifts),
+  '26.4: Pull dựng lại đúng 5 khoá tuần trên máy thứ hai');
+
+  const pub = csm.publicStudentRecord(fiveWeekStudent);
+  assert(JSON.stringify(pub.monthlyAvailableShifts) === JSON.stringify(fiveWeekStudent.monthlyAvailableShifts)
+    && pub.availableShifts.length === 6,
+  '26.5: Bản ghi công khai cho trang sinh viên giữ nguyên tuần 5');
+}
+
+// --- 26.6..26.13: Gộp yêu cầu đăng ký (ranh giới dữ liệu KHÔNG tin cậy) ------
+{
+  const env = createMockEnvironment();
+  const csm = env.CloudSyncManager;
+  env.window.SchedulerEngine = {
+    SHIFTS: [
+      { id: 'T2_S' }, { id: 'T2_C' }, { id: 'T3_S' }, { id: 'T3_C' },
+      { id: 'T4_S' }, { id: 'T4_C' }, { id: 'T5_S' }, { id: 'T5_C' },
+      { id: 'T6_S' }, { id: 'T6_C' }
+    ]
+  };
+
+  const baseLocal = () => ([{
+    id: 'sv_1', studentId: 'FAKE2500002', fullName: 'Trần Thị Giả', role: 'new',
+    monthlyAvailableShifts: { 1: ['T2_S'], 2: ['T2_S'], 3: ['T2_S'], 4: ['T2_S'], 5: ['T2_S'] },
+    availableShifts: ['T2_S'],
+    updatedAt: 1000
+  }]);
+
+  const dec = { month: 12, year: 2026 };
+
+  // Tuần 5 của tháng 12/2026 là tuần hợp lệ -> phải được gộp.
+  const full = csm.mergeRegistrationRequests(baseLocal(), {
+    FAKE2500002: {
+      mssv: 'FAKE2500002', month: dec, submittedAt: '2026-11-20T08:00:00.000Z',
+      shifts: { 1: ['T2_S'], 2: ['T3_S'], 3: ['T4_S'], 4: ['T5_S'], 5: ['T6_C'] },
+      availableShifts: ['T2_S']
+    }
+  }, { monthKey: '2026-12' });
+  assert(full.mergedCount === 1
+    && JSON.stringify(full.students[0].monthlyAvailableShifts[5]) === JSON.stringify(['T6_C']),
+  '26.6: Gộp đăng ký tháng 5 tuần giữ nguyên ca của tuần 5');
+  assert(JSON.stringify(full.students[0].availableShifts)
+    === JSON.stringify(['T2_S', 'T3_S', 'T4_S', 'T5_S', 'T6_C']),
+  '26.7: availableShifts được tính lại từ HỢP của cả 5 tuần');
+
+  // HÌNH DẠNG MẤT DỮ LIỆU 1: Firebase bỏ mảng rỗng nên payload 5 tuần quay về
+  // chỉ còn {1, 5}. Theo D3, tuần thiếu nghĩa là 0 ca — nhưng kết quả phải có
+  // ĐỦ 5 khoá, không để tuần giữa là undefined.
+  const mixed = csm.mergeRegistrationRequests(baseLocal(), {
+    FAKE2500002: {
+      mssv: 'FAKE2500002', month: dec, submittedAt: '2026-11-21T08:00:00.000Z',
+      shifts: { 1: ['T2_S'], 5: ['T6_S'] },
+      availableShifts: ['T2_S', 'T6_S']
+    }
+  }, { monthKey: '2026-12' });
+  const mixedShifts = mixed.students[0].monthlyAvailableShifts;
+  assert(mixed.mergedCount === 1
+    && JSON.stringify(Object.keys(mixedShifts)) === JSON.stringify(['1', '2', '3', '4', '5']),
+  `26.8: Payload thiếu tuần giữa vẫn cho ĐỦ 5 khoá. Thực tế: ${JSON.stringify(mixedShifts)}`);
+  assert(Array.isArray(mixedShifts[3]) && mixedShifts[3].length === 0
+    && JSON.stringify(mixedShifts[5]) === JSON.stringify(['T6_S']),
+  '26.9: Tuần thiếu khoá = 0 ca (mảng rỗng), KHÔNG phải undefined');
+
+  // HÌNH DẠNG MẤT DỮ LIỆU 2: payload CHỈ có tuần 5 nhưng tháng đích chỉ có 4
+  // tuần. Trước đây bản ghi giữ nguyên monthlyAvailableShifts nhưng
+  // availableShifts bị ghi đè bằng danh sách phẳng của client và updatedAt bị
+  // đẩy lên -> bản ghi tự mâu thuẫn và lần đăng ký ĐÚNG sau đó bị coi là cũ.
+  const strayWeek5 = csm.mergeRegistrationRequests(baseLocal(), {
+    FAKE2500002: {
+      mssv: 'FAKE2500002', month: { month: 11, year: 2026 },
+      submittedAt: '2026-10-25T08:00:00.000Z',
+      shifts: { 5: ['T6_S'] },
+      availableShifts: ['T6_S']
+    }
+  }, { monthKey: '2026-11' });
+  assert(strayWeek5.mergedCount === 0
+    && JSON.stringify(strayWeek5.students[0].availableShifts) === JSON.stringify(['T2_S'])
+    && strayWeek5.students[0].updatedAt === 1000,
+  '26.10: Payload chỉ có tuần ngoài miền của tháng bị BỎ HẲN (không ghi đè availableShifts, không đẩy updatedAt)');
+
+  // Tháng 4 tuần: tuần 5 là dữ liệu rác -> bị loại, nhưng 4 tuần kia vẫn gộp.
+  const fourWeekMonth = csm.mergeRegistrationRequests(baseLocal(), {
+    FAKE2500002: {
+      mssv: 'FAKE2500002', month: { month: 11, year: 2026 },
+      submittedAt: '2026-10-26T08:00:00.000Z',
+      shifts: { 1: ['T3_S'], 2: ['T3_S'], 3: ['T3_S'], 4: ['T3_S'], 5: ['T6_S'] },
+      availableShifts: ['T3_S']
+    }
+  }, { monthKey: '2026-11' });
+  const fourShifts = fourWeekMonth.students[0].monthlyAvailableShifts;
+  assert(fourWeekMonth.mergedCount === 1
+    && JSON.stringify(Object.keys(fourShifts)) === JSON.stringify(['1', '2', '3', '4'])
+    && fourShifts[5] === undefined,
+  '26.11: Tháng 4 tuần KHÔNG nhận khoá tuần 5 (lịch tháng là nguồn sự thật, không phải payload)');
+
+  // Đăng ký 0 ca của tháng 5 tuần phải xoá CẢ tuần 5.
+  const zero = csm.mergeRegistrationRequests(baseLocal(), {
+    FAKE2500002: {
+      mssv: 'FAKE2500002', month: dec, submittedAt: '2026-11-22T08:00:00.000Z',
+      shiftCount: 0
+    }
+  }, { monthKey: '2026-12' });
+  const zeroShifts = zero.students[0].monthlyAvailableShifts;
+  assert(zero.mergedCount === 1
+    && ['1', '2', '3', '4', '5'].every(w => Array.isArray(zeroShifts[w]) && zeroShifts[w].length === 0)
+    && zero.students[0].availableShifts.length === 0,
+  '26.12: Đăng ký 0 ca xoá ca rảnh của ĐỦ 5 tuần (không để sót tuần 5 cũ)');
+
+  // MSSV lạ vào hàng chờ: hình dạng ca rảnh cũng phải đủ N khoá.
+  const claim = csm.mergeRegistrationRequests(baseLocal(), {
+    FAKE2599999: {
+      mssv: 'FAKE2599999', month: dec, submittedAt: '2026-11-23T08:00:00.000Z',
+      shifts: { 5: ['T6_S'] }
+    }
+  }, { monthKey: '2026-12' });
+  assert(claim.pendingClaims.length === 1
+    && JSON.stringify(claim.pendingClaims[0].shifts[5]) === JSON.stringify(['T6_S'])
+    && JSON.stringify(claim.pendingClaims[0].availableShifts) === JSON.stringify(['T6_S']),
+  '26.13: MSSV chưa có trong danh sách CTV: hàng chờ vẫn giữ ca tuần 5');
+
+  // sanitizeWeeklyAvailability gọi trực tiếp: hợp đồng hình dạng {1..N}.
+  const shaped = csm.sanitizeWeeklyAvailability(
+    { 1: ['T2_S'], 5: ['T6_C'] }, csm.weekKeysForMonth('2026-12'));
+  assert(JSON.stringify(shaped) === JSON.stringify({ 1: ['T2_S'], 2: [], 3: [], 4: [], 5: ['T6_C'] }),
+    `26.13b: sanitizeWeeklyAvailability trả đủ {1..N}. Thực tế: ${JSON.stringify(shaped)}`);
+  assert(csm.sanitizeWeeklyAvailability({ 7: ['T2_S'] }, csm.weekKeysForMonth('2026-12')) === null,
+    '26.13c: Không có khoá tuần nào trong miền -> null (không dựng bản ghi rỗng giả)');
+}
+
+// --- 26.14..26.18: Đổi ca / trực hộ ở tuần 5 ---------------------------------
+{
+  const env = createMockEnvironment();
+  const csm = env.CloudSyncManager;
+
+  const week5 = csm.sanitizeSwapRequestRecord({
+    id: 'swap_w5', studentId: 'FAKE2500003', weekNum: 5, shiftId: 'T6_C',
+    status: 'pending', createdAt: '2026-12-20T08:00:00.000Z'
+  });
+  assert(week5 && week5.weekNum === 5,
+    '26.14: Đề xuất đổi ca tuần 5 giữ đúng weekNum 5 (trước đây bị ép về 0 = không trỏ vào ca nào)');
+
+  const week6 = csm.sanitizeSwapRequestRecord({
+    id: 'swap_w6', studentId: 'FAKE2500003', weekNum: 6, shiftId: 'T6_C'
+  });
+  assert(week6 && week6.weekNum === 0,
+    '26.15: Tuần 6 vẫn là dữ liệu rác -> ép về 0 (bộ lọc đầu vào còn tác dụng)');
+
+  const pubSwap = csm.publicSwapStatus({
+    id: 'swap_w5', studentId: 'FAKE2500003', status: 'approved', weekNum: 5, shiftId: 'T6_C'
+  });
+  assert(pubSwap && pubSwap.weekNum === 5,
+    '26.16: Trạng thái đổi ca công khai mang tuần 5');
+
+  const mergedSwaps = csm.mergePublicSwapStatuses(
+    [{ id: 'swap_w5', status: 'pending', weekNum: 0, shiftId: '' }],
+    [{ id: 'swap_w5', status: 'approved', weekNum: 5, shiftId: 'T6_C' }]
+  );
+  assert(mergedSwaps.swaps[0].weekNum === 5 && mergedSwaps.swaps[0].status === 'approved',
+    '26.17: Gộp trạng thái công khai nhận weekNum 5 (trước đây bỏ, để lại tuần cũ)');
+
+  const mergedBad = csm.mergePublicSwapStatuses(
+    [{ id: 'swap_bad', status: 'pending', weekNum: 2, shiftId: 'T2_S' }],
+    [{ id: 'swap_bad', status: 'pending', weekNum: 99, shiftId: 'T2_S' }]
+  );
+  assert(mergedBad.swaps[0].weekNum === 2,
+    '26.18: weekNum ngoài miền vẫn bị từ chối khi gộp (giữ giá trị cũ)');
 }
 
 console.log(`📊 TỔNG KẾT KIỂM THỬ: ${passedTests}/${totalTests} TESTS ĐẠT CHUẨN (${Math.round((passedTests / totalTests) * 100)}%)`);

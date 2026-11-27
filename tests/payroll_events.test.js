@@ -791,6 +791,106 @@ runTest('2.4: Chi tiết ca trực văn phòng (officeShiftDetails) mô tả rõ
 });
 
 // ============================================================================
+// NHÓM 2B: THÁNG 5 TUẦN & NGÀY NGHỈ LỄ (D2/D3) — CHẤM CÔNG KHÔNG ĐƯỢC LỆCH
+// ============================================================================
+console.log('\n▶ [GROUP 2B] Chấm Công Tháng 5 Tuần & Ngày Nghỉ Lễ:');
+
+// Bảng công phải đọc ĐÚNG số tuần của bản lịch đã lưu (4 hay 5) và KHÔNG tính
+// công cho ngày nghỉ lễ (tuần 5 của tháng 12/2026 có Thứ 6 = 01/01 nghỉ Tết
+// Dương lịch), kể cả khi lịch cũ còn sót người ở ô đó.
+function createFiveWeekSchedule() {
+  const helper = window.MonthCalendarHelper;
+  const calendarWeeks = helper.getMonthWeeks(12, 2026);
+  const member = { id: 's_5w', studentId: 'FAKE2500020', fullName: 'Nguyễn Văn Giả', role: 'old' };
+  const weeks = calendarWeeks.map((info, idx) => ({
+    weekNumber: idx + 1,
+    month: 12,
+    year: 2026,
+    calendarInfo: info,
+    scheduleTable: {
+      // Mỗi tuần một ca Thứ 2 sáng + một ca Thứ 6 chiều.
+      T2_S: { shiftId: 'T2_S', dayKey: 'T2', period: 'S', oldMember: member },
+      T6_C: { shiftId: 'T6_C', dayKey: 'T6', period: 'C', oldMember: member }
+    }
+  }));
+  return {
+    monthKey: '2026-12', month: 12, year: 2026,
+    totalWeeks: weeks.length, calendarWeeks, weeks
+  };
+}
+
+runTest('2B.1: Lịch tháng 12/2026 dùng trong test đúng 5 tuần và tuần 5 có ngày lễ 01/01', () => {
+  const helper = window.MonthCalendarHelper;
+  assert.strictEqual(helper.getWeekCount(12, 2026), 5, 'Tháng 12/2026 phải là 5 tuần');
+  const weeks = helper.getMonthWeeks(12, 2026);
+  assert.strictEqual(weeks[4].days.T6.fullDate, '2027-01-01', 'Thứ 6 tuần 5 là 01/01/2027');
+  assert.strictEqual(weeks[4].days.T6.holiday, true, '01/01 phải là ngày nghỉ lễ');
+  assert.deepStrictEqual(helper.getHolidayShiftIds(weeks[4]), ['T6_S', 'T6_C'],
+    'Cả hai ca của ngày lễ phải bị đóng');
+});
+
+runTest('2B.2: Tính công đủ 5 tuần, nhưng KHÔNG tính ca của ngày nghỉ lễ', () => {
+  const schedule = createFiveWeekSchedule();
+  const student = { id: 's_5w', studentId: 'FAKE2500020', fullName: 'Nguyễn Văn Giả', role: 'old' };
+
+  // 5 tuần x 2 ca = 10 ô, nhưng T6_C của tuần 5 là 01/01 (nghỉ lễ) -> 9 công.
+  const res = PayrollCalculator.calculateOfficeShifts(student, schedule);
+  assert.strictEqual(res.count, 9,
+    `Phải đếm 9 ca (10 ô trừ 1 ca ngày lễ). Thực tế: ${res.count}`);
+  assert.ok(res.details.some(d => d.includes('Tuần 5')),
+    'Phải có công của tuần 5 (không được bỏ tuần thứ 5)');
+  assert.ok(!res.details.some(d => d.includes('Tuần 5') && d.includes('T6_C')),
+    'Ca T6_C của tuần 5 (01/01 nghỉ lễ) KHÔNG được vào chi tiết công');
+});
+
+runTest('2B.3: Bảng công tháng của tháng 5 tuần cộng đúng tổng công (không có công ngày lễ)', () => {
+  const schedule = createFiveWeekSchedule();
+  const students = [{ id: 's_5w', studentId: 'FAKE2500020', fullName: 'Nguyễn Văn Giả', role: 'old' }];
+
+  const payroll = PayrollCalculator.calculateMonthlyPayroll(students, schedule, [], '2026-12');
+  assert.strictEqual(payroll.length, 1);
+  assert.strictEqual(payroll[0].officeShiftsCount, 9, 'Trực VP = 9 ca');
+  assert.strictEqual(payroll[0].totalWorkUnits, 9, 'Tổng công = 9 (không có công sự kiện)');
+
+  const summary = PayrollCalculator.getPayrollSummary(payroll);
+  assert.strictEqual(summary.totalOfficeShifts, 9, 'Tổng ca trực VP của cả ban = 9');
+});
+
+runTest('2B.4: Lịch 4 tuần đã lưu vẫn tính đúng 4 tuần (bản lưu trữ là nguồn sự thật)', () => {
+  const helper = window.MonthCalendarHelper;
+  const member = { id: 's_4w', studentId: 'FAKE2500021', fullName: 'Trần Thị Giả', role: 'new' };
+  const calendarWeeks = helper.getMonthWeeks(11, 2026);
+  const weeks = calendarWeeks.map((info, idx) => ({
+    weekNumber: idx + 1, month: 11, year: 2026, calendarInfo: info,
+    scheduleTable: { T3_S: { shiftId: 'T3_S', dayKey: 'T3', period: 'S', newMember: member } }
+  }));
+  const schedule = {
+    monthKey: '2026-11', month: 11, year: 2026,
+    totalWeeks: weeks.length, calendarWeeks, weeks
+  };
+
+  assert.strictEqual(weeks.length, 4, 'Tháng 11/2026 là tháng 4 tuần');
+  const res = PayrollCalculator.calculateOfficeShifts(member, schedule);
+  assert.strictEqual(res.count, 4, 'Tháng 4 tuần -> 4 ca, không hơn');
+  assert.ok(!res.details.some(d => d.includes('Tuần 5')),
+    'Không được bịa ra tuần 5 cho tháng 4 tuần');
+});
+
+runTest('2B.5: Lịch cũ không có calendarInfo vẫn tính công bình thường (không vỡ)', () => {
+  const member = { id: 's_old', studentId: 'FAKE2500022', fullName: 'Lê Văn Giả', role: 'old' };
+  const weeks = [];
+  for (let w = 1; w <= 5; w++) {
+    weeks.push({
+      weekNumber: w,
+      scheduleTable: { T6_C: { shiftId: 'T6_C', dayKey: 'T6', period: 'C', oldMember: member } }
+    });
+  }
+  const res = PayrollCalculator.calculateOfficeShifts(member, { month: 12, year: 2026, weeks });
+  assert.strictEqual(res.count, 5,
+    'Không có thông tin lịch thì không lọc ngày lễ, nhưng phải đếm đủ 5 tuần');
+});
+
+// ============================================================================
 // NHÓM 3: Quy đổi số công đi sự kiện (sáng = 1, chiều = 1, cả ngày = 2)
 // ============================================================================
 console.log('\n▶ [GROUP 3] Quy Đổi Số Công Đi Sự Kiện (Sáng = 1, Chiều = 1, Cả Ngày = 2):');
