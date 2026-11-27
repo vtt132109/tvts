@@ -378,6 +378,14 @@ function paintSlotAvailability() {
   let lookupMssv = '';
   let lookupMssvRaw = '';
 
+  // Số ca tô đỏ ĐANG CÓ TRÊN BẢNG VỪA VẼ và số ca của cả tháng. Hai số này do
+  // renderCommonSchedule() đo trên ĐÚNG bảng nó vừa in ra, không suy từ
+  // `viewWeek`: với kho lưu kiểu cũ (một tuần duy nhất) thì mọi tuần đều vẽ
+  // lại cùng một bảng, nên đếm theo `viewWeek` sẽ nói "0 ca" trong khi trên
+  // bảng vẫn còn ô đỏ.
+  let lookupViewWeekCount = 0;
+  let lookupMonthCount = 0;
+
   // Quản lý ca rảnh từng tuần trong tháng (MONTHREG-02)
   let currentRegWeek = 1; // 1, 2, 3, 4, hoặc 'all'
   let monthlyAvailableShifts = {
@@ -653,10 +661,8 @@ function paintSlotAvailability() {
         syncMonthLabelsUI();
         renderCommonSchedule();
         paintSlotAvailability();
-        // Dữ liệu lịch vừa đổi: tra cứu lại để số ca và phần tô đỏ khớp lịch mới.
-        if (lookupMssv) {
-          handleLookupMySchedule();
-        }
+        // Dữ liệu lịch vừa đổi: tính lại danh sách ca của MSSV ĐANG TÔ ĐỎ.
+        refreshLookupAfterDataChange();
         showToast('Lịch trực vừa được Admin cập nhật thời gian thực!', 'info');
       } else if (e.key === STORAGE_KEYS.REG_CONFIG) {
         evaluateRegistrationWindow();
@@ -675,7 +681,7 @@ function paintSlotAvailability() {
         syncMonthLabelsUI();
         switchRegWeek(currentRegWeek);
         renderCommonSchedule();
-        if (lookupMssv) handleLookupMySchedule();
+        refreshLookupAfterDataChange();
       }
       if (touched(STORAGE_KEYS.STUDENTS)) {
         // Dữ liệu công khai vừa tải xong: mở khoá ma trận nếu sinh viên đã gõ MSSV.
@@ -1983,12 +1989,14 @@ function paintSlotAvailability() {
    *
    * @param {Array} prevWeeks Cấu hình tuần tháng liền trước (hoặc []).
    * @param {Array} curWeeks  Cấu hình tuần tháng đang áp dụng.
-   * @param {boolean} hasPrevData Máy có lịch lưu trữ của tháng trước hay không.
+   * @param {boolean} includePrev Có đưa tháng liền trước vào chuỗi hay không
+   *        (máy có lịch lưu trữ, HOẶC người xem đang đứng ở tab "Tháng trước"
+   *        — khi đó chuỗi vẫn phải có mốc đó để "Tuần sau" quay về được).
    * @returns {Array<{month:'prev'|'current', week:number}>}
    */
-  function buildTimetableWeekSequence(prevWeeks, curWeeks, hasPrevData) {
+  function buildTimetableWeekSequence(prevWeeks, curWeeks, includePrev) {
     const seq = [];
-    if (hasPrevData) {
+    if (includePrev) {
       (Array.isArray(prevWeeks) ? prevWeeks : []).forEach(w => {
         seq.push({ month: 'prev', week: parseInt(w && w.weekNumber, 10) || 1 });
       });
@@ -2022,12 +2030,35 @@ function paintSlotAvailability() {
   function currentWeekSequence() {
     const cur = getActiveMonth();
     const prev = getPrevActiveMonth();
+    const curCfg = buildMonthWeeksConfig(cur.month, cur.year);
     const hasPrevData = !!getPrevMonthSchedule();
-    return buildTimetableWeekSequence(
-      hasPrevData ? buildMonthWeeksConfig(prev.month, prev.year) : [],
-      buildMonthWeeksConfig(cur.month, cur.year),
-      hasPrevData
-    );
+
+    if (hasPrevData) {
+      return buildTimetableWeekSequence(buildMonthWeeksConfig(prev.month, prev.year), curCfg, true);
+    }
+
+    // Máy KHÔNG có lịch lưu trữ tháng trước nhưng người xem vẫn bấm được tab
+    // "Tháng trước" (tab đó luôn mở, nó chính là chỗ báo "chưa có lịch lưu
+    // trữ"). Nếu chuỗi bỏ hẳn tháng trước thì mốc đang xem không nằm trong
+    // chuỗi, stepWeekSequence trả null cả hai chiều → CẢ HAI nút bước tuần bị
+    // tắt và người xem mắc kẹt ở một tháng trống. Cho đúng MỘT mốc (tuần đang
+    // xem) vào chuỗi: "Tuần trước" vẫn tắt (không có dữ liệu nào trước đó),
+    // còn "Tuần sau" quay về Tuần 1 tháng hiện tại — đúng điều spec yêu cầu.
+    if (selectedMonth === 'prev') {
+      return buildTimetableWeekSequence([{ weekNumber: viewWeek }], curCfg, true);
+    }
+
+    return buildTimetableWeekSequence([], curCfg, false);
+  }
+
+  /** Tháng đang xem có lịch thật trên máy hay không (quyết định cách nói BIÊN). */
+  function viewedMonthHasSchedule() {
+    try {
+      if (selectedMonth === 'prev') return !!getPrevMonthSchedule();
+      return !!(readMonthScheduleStore() || readWeekScheduleStore());
+    } catch (err) {
+      return false;
+    }
   }
 
   /** Cấu hình tuần của tháng đang được chọn trên hai tab tháng. */
@@ -2036,15 +2067,23 @@ function paintSlotAvailability() {
     return buildMonthWeeksConfig(target.month, target.year);
   }
 
-  /** Tuần "hiện tại" của tháng đang áp dụng (đã kẹp vào dữ liệu có thật). */
-  function todayWeekOfActiveMonth() {
-    return resolveTodayWeek(getCurrentMonthWeeksConfig(), new Date()).week;
+  /**
+   * Tuần "hiện tại" của tháng đang áp dụng, GIỮ NGUYÊN cả `position`.
+   *
+   * Phải giữ `position`: `resolveTodayWeek()` đã KẸP tuần về Tuần 1 ('before')
+   * hoặc tuần cuối ('after') khi hôm nay nằm ngoài tháng đang áp dụng. Nếu chỉ
+   * lấy `.week`, nhãn tuần (vùng aria-live) sẽ nói "tuần này" cho một tuần đã
+   * qua từ lâu và nút "Tuần hiện tại" bị bấm xuống sai — tức là đọc cho người
+   * dùng trình đọc màn hình một ngày tháng SAI.
+   */
+  function todayWeekInfo() {
+    return resolveTodayWeek(getCurrentMonthWeeksConfig(), new Date());
   }
 
   /** Mở lịch ở tuần chứa hôm nay (luôn thuộc tháng đang áp dụng). */
   function goToTodayWeek() {
     selectedMonth = 'current';
-    viewWeek = todayWeekOfActiveMonth();
+    viewWeek = todayWeekInfo().week;
     updateMonthSwitcherUI();
     renderCommonSchedule();
   }
@@ -2065,7 +2104,7 @@ function paintSlotAvailability() {
    */
   function initTimetableWeekSelection() {
     selectedMonth = 'current';
-    viewWeek = todayWeekOfActiveMonth();
+    viewWeek = todayWeekInfo().week;
   }
 
   /**
@@ -2086,8 +2125,15 @@ function paintSlotAvailability() {
     setDisabled(elements.btnWeekPrev, !canPrev);
     setDisabled(elements.btnWeekNext, !canNext);
 
-    // "Tuần hiện tại" được bấm xuống khi tuần đang xem ĐÚNG là tuần nó sẽ mở.
-    const isOnTodayWeek = selectedMonth === 'current' && viewWeek === todayWeekOfActiveMonth();
+    // "Tuần hiện tại" chỉ được bấm xuống khi tuần đang xem THẬT SỰ chứa hôm
+    // nay ('inside') hoặc là tuần làm việc sắp tới của cuối tuần này
+    // ('weekend'). Hôm nay nằm NGOÀI tháng đang áp dụng ('before' / 'after')
+    // thì tuần đã bị kẹp — không được nói đó là "tuần này".
+    const todayInfo = todayWeekInfo();
+    const todayWeekIsReal = todayInfo.position === 'inside' || todayInfo.position === 'weekend';
+    const isOnTodayWeek = selectedMonth === 'current'
+      && viewWeek === todayInfo.week
+      && todayWeekIsReal;
     if (elements.btnWeekToday) {
       elements.btnWeekToday.classList.toggle('active', isOnTodayWeek);
       elements.btnWeekToday.setAttribute('aria-pressed', isOnTodayWeek ? 'true' : 'false');
@@ -2099,9 +2145,22 @@ function paintSlotAvailability() {
       const monthLabel = formatMonthLabel(monthObj.month, monthObj.year);
       // Biên của chuỗi tuần được nói bằng CHỮ ở đây, không chỉ bằng nút bị
       // mờ đi: nút vô hiệu hoá nhìn gần giống nút thường trong bộ segmented.
+      //
+      // Tháng đang xem KHÔNG có lịch thì không được nói "tuần đầu/cuối có
+      // lịch" — chẳng tuần nào có lịch cả. Nói thẳng là chưa có lịch.
       const edge = [];
-      if (!canPrev) edge.push('tuần đầu có lịch');
-      if (!canNext) edge.push('tuần cuối có lịch');
+      if (!viewedMonthHasSchedule()) {
+        edge.push(selectedMonth === 'prev' ? 'chưa có lịch lưu trữ' : 'chưa có lịch công bố');
+      } else {
+        if (!canPrev) edge.push('tuần đầu có lịch');
+        if (!canNext) edge.push('tuần cuối có lịch');
+      }
+      // Hôm nay ngoài tháng đang áp dụng: nói bằng CHỮ thay cho "tuần này",
+      // để người đọc không tưởng tuần đang xem là tuần hiện hành.
+      if (!todayWeekIsReal && selectedMonth === 'current' && viewWeek === todayInfo.week) {
+        const curMonth = getActiveMonth();
+        edge.push(`hôm nay ngoài ${formatMonthLabel(curMonth.month, curMonth.year)}`);
+      }
 
       if (cfg) {
         // Năm lấy từ fullRange để tuần vắt qua năm mới không in sai năm.
@@ -2129,6 +2188,7 @@ function paintSlotAvailability() {
     // chúng được móc vào đây chứ không vá vào DOM sau mỗi chỗ gọi.
     updateWeekNavUI();
     if (!elements.timetableGrid) {
+      lookupViewWeekCount = 0;
       renderLookupStatus();
       return;
     }
@@ -2160,6 +2220,13 @@ function paintSlotAvailability() {
     }
 
     const schedule = scheduleResult?.scheduleTable || {};
+
+    // Đếm số ca tô đỏ TRÊN ĐÚNG BẢNG VỪA CHỌN, không suy từ `viewWeek`: kho
+    // lưu kiểu cũ chỉ có MỘT tuần và tuần nào cũng vẽ lại cùng bảng đó, nên
+    // đếm theo `viewWeek` sẽ nói "tuần đang xem: 0 ca" ngay cạnh những ô đang
+    // đỏ trên màn hình.
+    lookupViewWeekCount = countLookupInTable(schedule);
+
     const days = [
       { key: 'T2', name: 'Thứ Hai', sub: 'Thứ 2' },
       { key: 'T3', name: 'Thứ Ba', sub: 'Thứ 3' },
@@ -2435,15 +2502,34 @@ function paintSlotAvailability() {
       + `<span class="sr-only"> — MSSV ${escapeHtml(lookupMssvRaw)} có ca trực ở đây</span></span>`;
   }
 
-  /** Số ca của MSSV đang tra cứu trong một lịch tháng, theo từng tuần. */
+  /** Số ca của MSSV đang tra cứu trong một lịch tháng. */
   function countLookupShifts(scheduleObj) {
-    if (!lookupMssv || !scheduleObj) return { total: 0, byWeek: {} };
-    const shifts = extractStudentShiftsFromSchedule(lookupMssv, scheduleObj);
-    const byWeek = {};
-    shifts.forEach(s => {
-      byWeek[s.weekNum] = (byWeek[s.weekNum] || 0) + 1;
-    });
-    return { total: shifts.length, byWeek };
+    if (!lookupMssv || !scheduleObj) return { total: 0 };
+    return { total: extractStudentShiftsFromSchedule(lookupMssv, scheduleObj).length };
+  }
+
+  /** Số ô tô đỏ trong MỘT bảng lịch (scheduleTable) — đếm trên bảng thật. */
+  function countLookupInTable(table) {
+    if (!lookupMssv || !table) return 0;
+    return Object.values(table).filter(slot => slotHasLookupMssv(slot)).length;
+  }
+
+  /**
+   * Dữ liệu lịch vừa đổi (Admin ở tab khác, hoặc Cloud kéo về): tính lại ca
+   * của MSSV ĐANG ĐƯỢC TÔ ĐỎ rồi vẽ lại.
+   *
+   * KHÔNG được gọi handleLookupMySchedule() ở đây: hàm đó đọc Ô NHẬP chứ không
+   * đọc state. Một sự kiện nền sẽ áp dụng đúng những gì đang gõ dở trong ô —
+   * ô trống thì bắn toast cảnh báo và GIÀNH con trỏ, còn MSSV gõ dở của người
+   * khác thì âm thầm tô lại bảng cho một người mà không ai tra cứu.
+   */
+  function refreshLookupAfterDataChange() {
+    if (!lookupMssv) return;
+    const sched = selectedMonth === 'prev'
+      ? getPrevMonthSchedule()
+      : (readMonthScheduleStore() || readWeekScheduleStore());
+    currentLookupShifts = extractStudentShiftsFromSchedule(lookupMssv, sched);
+    renderCommonSchedule();
   }
 
   /**
@@ -2455,10 +2541,14 @@ function paintSlotAvailability() {
     const box = elements.lookupResult;
     if (!box) return;
 
+    // `flex` chứ không phải `block`: .sv-tt-lookup-status là một hàng flex
+    // (icon + câu chữ, cách nhau --sp-2). Gán 'block' ở style inline thắng cả
+    // stylesheet nên icon dính sát vào chữ.
     if (typeof overrideHtml === 'string') {
       box.innerHTML = overrideHtml;
       box.className = `sv-tt-lookup-status sv-tt-lookup-status--${overrideVariant || 'warn'}`;
-      box.style.display = 'block';
+      box.style.display = 'flex';
+      lookupMonthCount = 0;
       syncLookupClearButton();
       return;
     }
@@ -2466,6 +2556,7 @@ function paintSlotAvailability() {
     if (!lookupMssv) {
       box.innerHTML = '';
       box.style.display = 'none';
+      lookupMonthCount = 0;
       syncLookupClearButton();
       return;
     }
@@ -2476,7 +2567,10 @@ function paintSlotAvailability() {
       ? getPrevMonthSchedule()
       : (readMonthScheduleStore() || readWeekScheduleStore());
     const counts = countLookupShifts(sched);
-    const inWeek = counts.byWeek[viewWeek] || 0;
+    // Số ca của BẢNG ĐANG XEM do renderCommonSchedule() đếm trên đúng bảng nó
+    // vừa in ra (xem lookupViewWeekCount), nên không lệch với các ô đang đỏ.
+    const inWeek = lookupViewWeekCount;
+    lookupMonthCount = counts.total;
     const mssvHtml = `<strong>${escapeHtml(lookupMssvRaw)}</strong>`;
 
     if (counts.total === 0) {
@@ -2489,33 +2583,54 @@ function paintSlotAvailability() {
         + ` · tuần đang xem: <strong>${inWeek} ca</strong> (các ca của bạn được tô đỏ).</span>`;
       box.className = 'sv-tt-lookup-status sv-tt-lookup-status--found';
     }
-    box.style.display = 'block';
+    box.style.display = 'flex';
     syncLookupClearButton();
   }
 
-  /** Nút "Bỏ tô" chỉ có nghĩa khi đang có một MSSV được tô đỏ. */
+  /**
+   * Nút dọn kết quả tra cứu.
+   *
+   * Nhãn đi theo việc có THẬT SỰ tô đỏ được ô nào hay không: tra MSSV không có
+   * ca nào thì chẳng có gì để "bỏ tô", mời người ta bỏ tô một thứ không tồn
+   * tại là nói sai; khi đó nút chỉ còn việc xoá dòng kết quả.
+   */
   function syncLookupClearButton() {
-    if (!elements.btnLookupClear) return;
-    elements.btnLookupClear.hidden = !lookupMssv;
+    const btn = elements.btnLookupClear;
+    if (!btn) return;
+    btn.hidden = !lookupMssv;
+    const highlighted = lookupMonthCount > 0;
+    const label = highlighted ? 'Bỏ tô' : 'Xoá tra cứu';
+    btn.setAttribute('aria-label', highlighted
+      ? 'Bỏ tô đỏ các ca vừa tra cứu trên bảng lịch trực'
+      : 'Xoá dòng kết quả tra cứu');
+    const labelSpan = btn.querySelector('span:not(.sr-only)');
+    if (labelSpan && labelSpan.textContent !== label) labelSpan.textContent = label;
   }
 
   /** Bỏ tô đỏ và dọn dòng kết quả. */
   function clearLookupHighlight(options) {
     const silent = !!(options && options.silent);
     if (!lookupMssv) {
-      // Không có gì để dọn: vẫn hạ nút "Bỏ tô" rồi thoát, tránh vẽ lại vô ích.
-      syncLookupClearButton();
-      if (!silent && elements.lookupResult) {
+      // Không có gì để dọn: vẫn hạ nút rồi thoát, tránh vẽ lại vô ích.
+      if (elements.lookupResult) {
         elements.lookupResult.innerHTML = '';
         elements.lookupResult.style.display = 'none';
       }
+      lookupMonthCount = 0;
+      syncLookupClearButton();
       return;
     }
+    const hadHighlight = lookupMonthCount > 0;
     lookupMssv = '';
     lookupMssvRaw = '';
     currentLookupShifts = [];
+    lookupMonthCount = 0;
     renderCommonSchedule();
-    if (!silent) showToast('Đã bỏ tô đỏ ca trực tra cứu.', 'info');
+    if (!silent) {
+      showToast(hadHighlight
+        ? 'Đã bỏ tô đỏ ca trực tra cứu.'
+        : 'Đã xoá kết quả tra cứu.', 'info');
+    }
   }
 
   /**
@@ -2543,7 +2658,11 @@ function paintSlotAvailability() {
       Object.entries(table).forEach(([shiftId, slot]) => {
         if (!slot) return;
         const members = slotMemberList(slot);
-        const myIndex = members.findIndex(m => m.studentId.toLowerCase() === mssv);
+        // `.trim()` + String(): phải so khớp GIỐNG HỆT slotHasLookupMssv(),
+        // nếu không một MSSV lưu kèm khoảng trắng (dữ liệu cũ hoặc payload từ
+        // Cloud) sẽ được TÔ ĐỎ trên bảng mà dòng kết quả lại báo "không tìm
+        // thấy ca trực" — hai kênh nói ngược nhau về cùng một ô.
+        const myIndex = members.findIndex(m => String(m.studentId || '').trim().toLowerCase() === mssv);
         if (myIndex < 0) return;
         const self = members[myIndex];
         const others = members.filter((m, i) => i !== myIndex);
@@ -2956,7 +3075,9 @@ function paintSlotAvailability() {
       Object.entries(table).forEach(([shiftId, slot]) => {
         if (!slot) return;
         const members = slotMemberList(slot);
-        const myIndex = members.findIndex(m => m.studentId.toLowerCase() === mssv);
+        // Cùng cách so khớp với extractStudentShiftsFromSchedule() (trim + hạ
+        // chữ thường), để hộp thoại Đổi Ca nạp đúng những ca bảng đang tô đỏ.
+        const myIndex = members.findIndex(m => String(m.studentId || '').trim().toLowerCase() === mssv);
         if (myIndex < 0) return;
         const self = members[myIndex];
         const others = members.filter((m, i) => i !== myIndex);
@@ -3287,11 +3408,22 @@ window.dispatchEvent(new CustomEvent('ts:data-changed', { detail: { keys: [STORA
     resolveTodayWeek,
     buildTimetableWeekSequence,
     stepWeekSequence,
+    // Tuần chứa hôm nay KÈM `position`: test phải bắt được trường hợp hôm nay
+    // nằm ngoài tháng đang áp dụng (tuần bị kẹp, không phải "tuần này").
+    todayWeekInfo,
     // Trạng thái đang xem + MSSV đang được tô đỏ (chỉ ĐỌC, cho e2e/unit test).
-    getTimetableView: () => ({ month: selectedMonth, week: viewWeek, lookupMssv }),
+    getTimetableView: () => ({
+      month: selectedMonth,
+      week: viewWeek,
+      lookupMssv,
+      viewWeekCount: lookupViewWeekCount,
+      monthCount: lookupMonthCount
+    }),
     stepTimetableWeek,
     goToTodayWeek,
     handleLookupMySchedule,
+    // Dữ liệu lịch đổi ở nền: phải vẽ lại theo STATE, không đọc ô nhập.
+    refreshLookupAfterDataChange,
     clearLookupHighlight,
     // H24: đọc người trực của một ca ở dạng trung tính (chấp nhận cả payload cũ)
     slotMemberList,

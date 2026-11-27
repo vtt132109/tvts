@@ -430,7 +430,7 @@ runTest('Tra cứu MSSV: chỉ còn một dòng kết quả, không dựng lại
   input.value = '2102001';
   btn.dispatchEvent({ type: 'click' });
 
-  assert.strictEqual(result.style.display, 'block');
+  assert.strictEqual(result.style.display, 'flex');
   assert.ok(result.innerHTML.includes('1 ca'),
     'Dòng kết quả phải đếm 1 ca của tháng đang áp dụng');
   assert.ok(result.innerHTML.includes('Tháng 10/2026'), 'Phải nói rõ đang tính cho tháng nào');

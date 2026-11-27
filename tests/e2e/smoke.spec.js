@@ -235,10 +235,16 @@ test('student: tra cứu MSSV tô đỏ ca của mình, giữ nguyên khi đổi
   await expect(page.locator('#section-student-timetable')).toBeVisible();
   await expect(page.locator('#student-lookup-row')).toBeVisible();
 
-  // Mở sẵn ở tuần chứa hôm nay. Hôm nay nằm sau tháng 10/2026 nên kẹp về
-  // tuần cuối -> "Tuần sau" phải tắt, kèm aria-disabled (không chỉ đổi màu).
-  await expect(page.locator('#btn-student-week-today')).toHaveClass(/active/);
+  // Mở sẵn ở tuần chứa hôm nay. Hôm nay nằm sau tháng 10/2026 nên tuần bị KẸP
+  // về tuần cuối: đó KHÔNG phải "tuần này", nên nhãn aria-live không được nói
+  // "tuần này" và nút "Tuần hiện tại" không được bấm xuống (nếu không, trình
+  // đọc màn hình nghe một ngày tháng sai). "Tuần sau" phải tắt kèm
+  // aria-disabled (không chỉ đổi màu).
+  await expect(page.locator('#btn-student-week-today')).not.toHaveClass(/active/);
+  await expect(page.locator('#btn-student-week-today')).toHaveAttribute('aria-pressed', 'false');
   await expect(page.locator('#student-week-label')).toContainText('Tuần 4');
+  await expect(page.locator('#student-week-label')).not.toContainText('tuần này');
+  await expect(page.locator('#student-week-label')).toContainText('hôm nay ngoài Tháng 10/2026');
   await expect(page.locator('#btn-student-week-next')).toBeDisabled();
   await expect(page.locator('#btn-student-week-next')).toHaveAttribute('aria-disabled', 'true');
   await expect(page.locator('#btn-student-week-prev')).toBeEnabled();
@@ -277,12 +283,88 @@ test('student: tra cứu MSSV tô đỏ ca của mình, giữ nguyên khi đổi
   await page.click('#btn-student-week-today');
   await expect(page.locator('#student-week-label')).toContainText('Tuần 4');
 
+  // Dữ liệu đổi ở NỀN (Cloud kéo về / tab Admin ghi) không được đọc ô nhập:
+  // xoá ô nhập mà không bấm Tra Cứu rồi bắn sự kiện -> phần tô đỏ phải giữ
+  // nguyên theo MSSV đang tra, và tuyệt đối không bắn toast "Vui lòng nhập".
+  await page.fill('#input-lookup-mssv', '');
+  await page.evaluate(() => window.dispatchEvent(
+    new CustomEvent('ts:data-changed', { detail: { keys: ['ts_scheduler_month_result'] } })));
+  expect(await page.locator('#student-timetable-grid .shift-duty-slot.sv-mine').count())
+    .toBeGreaterThan(0);
+  await expect(page.locator('#lookup-result'))
+    .toContainText(fixtures.students[0].studentId);
+  await expect(page.locator('#toast-container')).not.toContainText('Vui lòng nhập MSSV');
+
+  // Bản in: khối in cũ ẩn cả trang rồi chỉ mở lại thẻ CTV (đã bị gỡ), nên nếu
+  // thiếu bản sửa thì Ctrl+P ra TỜ GIẤY TRẮNG. Bảng lịch, nhãn tuần, dòng kết
+  // quả và dấu "Ca của bạn" đều phải nhìn thấy được ở chế độ in.
+  await page.emulateMedia({ media: 'print' });
+  const printVisibility = await page.evaluate(() => {
+    const vis = (sel) => {
+      const el = document.querySelector(sel);
+      return el ? getComputedStyle(el).visibility : 'MISSING';
+    };
+    return {
+      grid: vis('#student-timetable-grid'),
+      mine: vis('#student-timetable-grid .shift-duty-slot.sv-mine'),
+      tag: vis('.sv-mine-tag'),
+      weekLabel: vis('#student-week-label'),
+      status: vis('#lookup-result')
+    };
+  });
+  expect(printVisibility).toEqual({
+    grid: 'visible',
+    mine: 'visible',
+    tag: 'visible',
+    weekLabel: 'visible',
+    status: 'visible'
+  });
+  await page.emulateMedia({ media: 'screen' });
+
   // Bỏ tô: không còn ô nào đỏ, dòng kết quả và nút Bỏ tô đều ẩn.
+  await page.fill('#input-lookup-mssv', fixtures.students[0].studentId);
+  await page.click('#btn-lookup');
   await page.click('#btn-lookup-clear');
   await expect(page.locator('#student-timetable-grid .shift-duty-slot.sv-mine')).toHaveCount(0);
   await expect(page.locator('#lookup-result')).toBeHidden();
   await expect(page.locator('#btn-lookup-clear')).toBeHidden();
   expect(await page.inputValue('#input-lookup-mssv')).toBe('');
+});
+
+// Máy chưa từng lưu lịch tháng trước: tab "Tháng trước" vẫn bấm được, nên
+// stepper KHÔNG được khoá cả hai chiều ở đó (trước đây người xem mắc kẹt) và
+// nhãn không được khoe "tuần đầu/cuối có lịch" cho một tháng trống trơn.
+test('student: tab Tháng trước không có lịch lưu trữ vẫn bước về được tháng hiện tại', async ({ page }) => {
+  await seed(page, { local: regConfigLocal(true), session: {}, testFlag: false });
+  await page.goto('/index.html');
+
+  await page.click('#btn-month-prev');
+  await expect(page.locator('#student-week-label')).toContainText('chưa có lịch lưu trữ');
+  await expect(page.locator('#student-week-label')).not.toContainText('tuần đầu có lịch');
+  await expect(page.locator('#btn-student-week-prev')).toBeDisabled();
+  await expect(page.locator('#btn-student-week-next')).toBeEnabled();
+
+  await page.click('#btn-student-week-next');
+  await expect(page.locator('#student-week-label')).toContainText('Tuần 1');
+  await expect(page.locator('#btn-month-current')).toHaveClass(/active/);
+  await expect(page.locator('#student-timetable-grid .grid-cell')).not.toHaveCount(0);
+});
+
+// Tra MSSV không có ca nào: không có gì để "bỏ tô" nên nút phải đổi nghĩa
+// thành "Xoá tra cứu" — không mời người dùng bỏ một thứ không tồn tại.
+test('student: tra MSSV không có ca -> nút đổi thành "Xoá tra cứu"', async ({ page }) => {
+  await seed(page, { local: regConfigLocal(true), session: {}, testFlag: false });
+  await page.goto('/index.html');
+
+  await page.fill('#input-lookup-mssv', '9999999');
+  await page.click('#btn-lookup');
+  await expect(page.locator('#lookup-result')).toContainText('Không tìm thấy ca trực');
+  await expect(page.locator('#student-timetable-grid .shift-duty-slot.sv-mine')).toHaveCount(0);
+  await expect(page.locator('#btn-lookup-clear')).toContainText('Xoá tra cứu');
+
+  await page.click('#btn-lookup-clear');
+  await expect(page.locator('#lookup-result')).toBeHidden();
+  await expect(page.locator('#btn-lookup-clear')).toBeHidden();
 });
 
 test('student: CHƯA công bố + cổng mở -> chọn được nhiều ca, lịch trực bị ẩn', async ({ page }) => {

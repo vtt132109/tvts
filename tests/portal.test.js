@@ -437,7 +437,7 @@ runTest('Tra cứu MSSV: Khi hệ thống chưa có dữ liệu lịch phân cô
   inputLookup.value = '2102001';
   btnLookup.dispatchEvent({ type: 'click' });
 
-  assert.strictEqual(lookupResult.style.display, 'block');
+  assert.strictEqual(lookupResult.style.display, 'flex');
   assert.ok(
     lookupResult.innerHTML.includes('Chưa có lịch trực công bố'),
     'Phải thông báo Ban điều hành đang hoàn thiện phân công'
@@ -474,7 +474,7 @@ runTest('Tra cứu MSSV: Có lịch 1 tuần -> tô đỏ đúng ô của MSSV v
   btnLookup.dispatchEvent({ type: 'click' });
 
   // 1. Dòng kết quả: một dòng CHỮ, không còn thẻ CTV điện tử.
-  assert.strictEqual(lookupResult.style.display, 'block');
+  assert.strictEqual(lookupResult.style.display, 'flex');
   assert.ok(lookupResult.innerHTML.includes('2102001'), 'Dòng kết quả phải nhắc lại MSSV đã tra');
   assert.ok(lookupResult.innerHTML.includes('2 ca'), 'Phải đếm đúng 2 ca của MSSV trong tháng');
   assert.ok(!/THẺ LỊCH TRỰC|personal-duty-card/i.test(lookupResult.innerHTML),
@@ -537,7 +537,7 @@ runTest('Tra cứu MSSV: MSSV không có ca nào -> báo không tìm thấy và 
   inputLookup.value = '9999999';
   btnLookup.dispatchEvent({ type: 'click' });
 
-  assert.strictEqual(lookupResult.style.display, 'block');
+  assert.strictEqual(lookupResult.style.display, 'flex');
   assert.ok(
     lookupResult.innerHTML.includes('Không tìm thấy ca trực của MSSV'),
     'Phải thông báo rõ ràng không tìm thấy ca trực của MSSV này'
@@ -712,11 +712,174 @@ runTest('Tuần: nút biên bị vô hiệu hoá thật (disabled), không chỉ
   assert.strictEqual(btnNext.disabled, true, 'Ở tuần cuối thì nút Tuần sau phải tắt');
   assert.strictEqual(btnPrev.disabled, false);
 
-  // Hôm nay nằm ngoài tháng đang áp dụng (tháng 10/2026) nên "tuần hiện tại"
-  // kẹp về tuần cuối -> nút "Tuần hiện tại" ở trạng thái đang chọn.
+  // Nút "Tuần hiện tại" chỉ được bấm xuống khi tuần đang xem THẬT SỰ chứa hôm
+  // nay. Tháng đang áp dụng của suite này là 10/2026, nên khi chạy ngoài tháng
+  // đó thì resolveTodayWeek() trả position 'before'/'after' (tuần đã bị kẹp) —
+  // lúc ấy nút phải KHÔNG được bấm xuống.
   helper.goToTodayWeek();
-  assert.ok(btnToday.classList.contains('active'),
-    'Nút Tuần hiện tại phải ở trạng thái đang chọn khi đang xem đúng tuần đó');
+  const pos = helper.todayWeekInfo().position;
+  const realTodayWeek = pos === 'inside' || pos === 'weekend';
+  assert.strictEqual(btnToday.classList.contains('active'), realTodayWeek,
+    'Nút Tuần hiện tại chỉ bấm xuống khi tuần đang xem đúng là tuần chứa hôm nay'
+    + ' (position hiện tại: ' + pos + ')');
+});
+
+// --------------------------------------------------------------------------
+// TEST GROUP 3b: HỒI QUY GĐ5b — những chỗ nhãn/nút nói SAI sự thật
+// --------------------------------------------------------------------------
+
+runTest('Tuần: hôm nay ngoài tháng đang áp dụng thì nhãn KHÔNG nói "tuần này"', () => {
+  const helper = global.window.studentTestHelper;
+  const label = elementsMap['student-week-label'];
+  helper.goToTodayWeek();
+  const pos = helper.todayWeekInfo().position;
+  if (pos === 'inside' || pos === 'weekend') {
+    assert.ok(label.textContent.includes('tuần này'),
+      'Tuần chứa hôm nay thì nhãn phải nói "tuần này"');
+  } else {
+    assert.ok(!label.textContent.includes('tuần này'),
+      'Hôm nay ngoài tháng đang áp dụng: nhãn aria-live KHÔNG được nói "tuần này"'
+      + ' (đang là: ' + label.textContent + ')');
+    assert.ok(label.textContent.includes('hôm nay ngoài'),
+      'Phải nói bằng CHỮ rằng hôm nay nằm ngoài tháng đang áp dụng');
+  }
+});
+
+runTest('Tuần: tháng trước KHÔNG có lịch lưu trữ -> vẫn bước về được tháng hiện tại', () => {
+  const helper = global.window.studentTestHelper;
+  const btnPrev = elementsMap['btn-student-week-prev'];
+  const btnNext = elementsMap['btn-student-week-next'];
+  const label = elementsMap['student-week-label'];
+
+  // Máy này chưa từng lưu lịch tháng 09/2026.
+  elementsMap['btn-month-prev'].dispatchEvent({ type: 'click' });
+  assert.strictEqual(helper.getTimetableView().month, 'prev');
+  assert.strictEqual(btnNext.disabled, false,
+    'Phải còn đường ra: "Tuần sau" đưa về Tuần 1 tháng hiện tại');
+  assert.strictEqual(btnPrev.disabled, true,
+    'Không có dữ liệu nào trước đó thì "Tuần trước" tắt');
+  assert.ok(!label.textContent.includes('tuần đầu có lịch'),
+    'Tháng không có lịch thì không được nói "tuần đầu có lịch": ' + label.textContent);
+  assert.ok(label.textContent.includes('chưa có lịch lưu trữ'),
+    'Phải nói thẳng là chưa có lịch lưu trữ: ' + label.textContent);
+
+  helper.stepTimetableWeek(1);
+  assert.deepStrictEqual(
+    { month: helper.getTimetableView().month, week: helper.getTimetableView().week },
+    { month: 'current', week: 1 },
+    '"Tuần sau" từ tháng trống phải quay về Tuần 1 tháng hiện tại');
+});
+
+runTest('Tra cứu: dữ liệu đổi ở NỀN thì tô lại theo state, không đọc ô nhập', () => {
+  const helper = global.window.studentTestHelper;
+  const toastsBefore = elementsMap['toast-container'] ? elementsMap['toast-container'].innerHTML : '';
+
+  helper.goToTodayWeek();
+  inputLookup.value = '2102001';
+  btnLookup.dispatchEvent({ type: 'click' });
+  const statusAfterLookup = lookupResult.innerHTML;
+  assert.ok(statusAfterLookup.includes('2102001'));
+
+  // Người dùng xoá ô nhập mà KHÔNG bấm Tra Cứu, rồi Cloud/tab khác đẩy dữ liệu
+  // mới về. Phần tô đỏ phải giữ nguyên theo MSSV đang tra, không bị xoá và
+  // không bắn toast "Vui lòng nhập MSSV".
+  inputLookup.value = '';
+  helper.refreshLookupAfterDataChange();
+  assert.strictEqual(helper.getTimetableView().lookupMssv, '2102001',
+    'Sự kiện nền không được xoá MSSV đang tô đỏ');
+  assert.ok(lookupResult.innerHTML.includes('2102001'),
+    'Dòng kết quả vẫn nói về MSSV đang tra cứu');
+
+  // Gõ dở MSSV của người khác cũng không được âm thầm đổi người đang tô đỏ.
+  inputLookup.value = '2211005';
+  helper.refreshLookupAfterDataChange();
+  assert.ok(!lookupResult.innerHTML.includes('2211005'),
+    'MSSV gõ dở trong ô nhập không được thay MSSV đang tô đỏ');
+  assert.strictEqual(toastsBefore, elementsMap['toast-container']
+    ? elementsMap['toast-container'].innerHTML
+    : '', 'Sự kiện nền không được bắn toast cảnh báo');
+
+  inputLookup.value = '';
+  helper.clearLookupHighlight({ silent: true });
+});
+
+runTest('Tra cứu: MSSV lưu kèm khoảng trắng -> bảng tô đỏ và dòng kết quả KHỚP nhau', () => {
+  const helper = global.window.studentTestHelper;
+  const monthStore = {
+    month: 10,
+    year: 2026,
+    timestamp: Date.now(),
+    weeks: [1, 2, 3, 4].map(w => ({
+      weekNumber: w,
+      month: 10,
+      year: 2026,
+      scheduleTable: w === 1 ? {
+        T2_S: {
+          shiftInfo: { id: 'T2_S', dayKey: 'T2', dayName: 'Thứ 2', period: 'Sáng', time: '07:30 - 11:30' },
+          capacity: 1,
+          // Payload cũ / từ Cloud có thể còn khoảng trắng quanh MSSV.
+          oldMember: { studentId: ' 9999001 ', fullName: 'Người Có Khoảng Trắng' },
+          newMember: null,
+          status: 'full'
+        }
+      } : {}
+    }))
+  };
+  mockLocalStorage.setItem('ts_scheduler_month_result', JSON.stringify(monthStore));
+  mockLocalStorage.removeItem('ts_scheduler_schedule_result');
+  mockLocalStorage.setItem('ts_scheduler_active_month_v1', JSON.stringify({ month: 10, year: 2026 }));
+
+  let guard = 0;
+  while (helper.getTimetableView().week !== 1 && guard++ < 8) helper.stepTimetableWeek(-1);
+  inputLookup.value = '9999001';
+  btnLookup.dispatchEvent({ type: 'click' });
+
+  assert.ok(timetableGrid.innerHTML.includes('sv-mine'), 'Ô đó phải được tô đỏ');
+  assert.ok(!lookupResult.innerHTML.includes('Không tìm thấy'),
+    'Dòng kết quả không được nói "không tìm thấy" khi bảng đang tô đỏ ô đó: '
+    + lookupResult.innerHTML);
+  assert.ok(lookupResult.innerHTML.includes('1 ca'), 'Phải đếm đúng 1 ca');
+
+  inputLookup.value = '';
+  helper.clearLookupHighlight({ silent: true });
+});
+
+runTest('Tra cứu: kho lưu kiểu cũ (một tuần) -> số ca "tuần đang xem" khớp ô đỏ', () => {
+  const helper = global.window.studentTestHelper;
+  mockLocalStorage.removeItem('ts_scheduler_month_result');
+  mockLocalStorage.setItem('ts_scheduler_schedule_result', JSON.stringify({
+    timestamp: Date.now(),
+    scheduleTable: {
+      T2_S: {
+        shiftInfo: { id: 'T2_S', dayKey: 'T2', dayName: 'Thứ 2', period: 'Sáng', time: '07:30 - 11:30' },
+        capacity: 1,
+        oldMember: { studentId: '2102001', fullName: 'Nguyễn Văn An' },
+        newMember: null,
+        status: 'full'
+      }
+    }
+  }));
+
+  inputLookup.value = '2102001';
+  btnLookup.dispatchEvent({ type: 'click' });
+
+  // Kho kiểu cũ chỉ có MỘT bảng và tuần nào cũng vẽ lại đúng bảng đó, nên số
+  // ca của "tuần đang xem" phải bằng số ô đỏ thật trên bảng ở MỌI tuần.
+  for (let w = 1; w <= 4; w++) {
+    let guard = 0;
+    while (helper.getTimetableView().week !== w && guard++ < 8) {
+      helper.stepTimetableWeek(helper.getTimetableView().week < w ? 1 : -1);
+    }
+    const painted = (timetableGrid.innerHTML.match(/shift-duty-slot sv-mine/g) || []).length;
+    assert.strictEqual(helper.getTimetableView().viewWeekCount, painted,
+      `Tuần ${w}: số ca báo ở dòng kết quả (${helper.getTimetableView().viewWeekCount})`
+      + ` phải bằng số ô đỏ trên bảng (${painted})`);
+    assert.ok(lookupResult.innerHTML.includes(`tuần đang xem: <strong>${painted} ca</strong>`),
+      `Tuần ${w}: dòng kết quả phải nói ${painted} ca`);
+  }
+
+  inputLookup.value = '';
+  helper.clearLookupHighlight({ silent: true });
 });
 
 console.log('\n================================================================');
