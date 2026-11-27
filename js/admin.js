@@ -6579,6 +6579,35 @@ window.adminDeleteStudent = async function(studentId) {
     elements.btnConfirmImport?.addEventListener('click', confirmImportStudents);
   }
 
+  /**
+   * Lịch tuần của tháng đang mở, dùng cho PHẦN CHỮ và BẢNG XEM TRƯỚC của hộp
+   * thoại nhập Google Form. Số tuần (4 hoặc 5) chỉ được hỏi MonthCalendarHelper,
+   * không suy ra từ hằng số 4 hay từ ngày hôm nay.
+   */
+  function getImportMonthCalendar() {
+    const month = state.currentMonth || 10;
+    const year = state.currentYear || 2026;
+    const helper = window.MonthCalendarHelper
+      || (window.SchedulerEngine && window.SchedulerEngine.MonthCalendarHelper);
+    const weeks = (helper && typeof helper.getMonthWeeks === 'function')
+      ? (helper.getMonthWeeks(month, year) || [])
+      : [];
+    const dmy = (full) => {
+      const m = String(full || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
+      return m ? `${m[3]}/${m[2]}/${m[1]}` : '';
+    };
+    const first = weeks[0];
+    const last = weeks[weeks.length - 1];
+    return {
+      month,
+      year,
+      monthLabel: `Tháng ${String(month).padStart(2, '0')}/${year}`,
+      weekCount: weeks.length,
+      rangeLabel: first && last ? `${dmy(first.startFullDate)} → ${dmy(last.endFullDate)}` : '',
+      weeks
+    };
+  }
+
   function openImportModal(mode) {
     state.importMode = mode === 'google_form' ? 'google_form' : 'roster';
     state.importedCandidates = [];
@@ -6596,9 +6625,14 @@ window.adminDeleteStudent = async function(studentId) {
 
     const hint = document.getElementById('import-mode-hint');
     if (hint) {
-      const monthLabel = `Tháng ${String(state.currentMonth || 10).padStart(2, '0')}/${state.currentYear || 2026}`;
+      const cal = getImportMonthCalendar();
+      const weekText = cal.weekCount > 0
+        ? `${cal.weekCount} tuần${cal.rangeLabel ? ` (${escapeHtml(cal.rangeLabel)})` : ''}`
+        : 'các tuần của tháng';
       hint.innerHTML = state.importMode === 'google_form'
-        ? `<strong>Google Form → ${escapeHtml(monthLabel)}:</strong> chọn file CSV phản hồi (cột Họ và tên, MSSV và các cột “Ngày … — Chọn các buổi có thể làm”). Hệ thống tự ánh xạ ngày vào 4 tuần và bỏ qua ngày của tháng khác.`
+        ? `<strong>Google Form → ${escapeHtml(cal.monthLabel)}:</strong> chọn file CSV phản hồi có cột Họ và tên, MSSV và các cột tuần. `
+          + `Nhận CẢ HAI mẫu: “Ngày … — Chọn các buổi có thể làm” (mẫu cũ) và “Đăng ký ca: Tuần N (dd/mm - dd/mm)” (mẫu mới). `
+          + `Mỗi lựa chọn được ánh xạ theo NGÀY THẬT vào ${weekText}, nên ngày đầu/cuối rơi sang tháng khác vẫn vào đúng tuần; ngày nghỉ lễ bị bỏ qua.`
         : 'File danh sách CTV: Họ và tên, MSSV, SĐT, Vai trò, Các ca rảnh. Nếu chọn file phản hồi Google Form, hệ thống vẫn tự nhận dạng.';
     }
     const replaceRadio = document.getElementById('import-mode-replace');
@@ -6731,7 +6765,8 @@ window.adminDeleteStudent = async function(studentId) {
     if (!box) return;
     const errors = (report && report.errors) || [];
     const warnings = (report && report.warnings) || [];
-    if (errors.length === 0 && warnings.length === 0) {
+    const unknownIds = (report && report.unmatchedStudentIds) || [];
+    if (errors.length === 0 && warnings.length === 0 && unknownIds.length === 0) {
       box.style.display = 'none';
       box.innerHTML = '';
       return;
@@ -6750,13 +6785,19 @@ window.adminDeleteStudent = async function(studentId) {
       ? `<div class="tonal-banner-title">⚠️ ${warnings.length} cảnh báo (vẫn có thể nhập):</div>
          <ul>${warnings.map(msg => `<li>${escapeHtml(msg)}</li>`).join('')}</ul>`
       : '';
+    // Liệt kê ĐẦY ĐỦ các MSSV lạ để admin tự quyết định (thêm CTV mới hay sửa
+    // MSSV trong phản hồi), thay vì chỉ thấy câu cảnh báo cắt còn 8 mã.
+    const unknownHtml = unknownIds.length
+      ? `<div class="tonal-banner-title">🆔 ${unknownIds.length} MSSV chưa có trong danh sách CTV (không được nhập):</div>
+         <ul>${unknownIds.map(id => `<li><code>${escapeHtml(id)}</code></li>`).join('')}</ul>`
+      : '';
 
     // Có lỗi chặn → banner đỏ, chỉ có cảnh báo → banner vàng. Trước A10 cả hai
     // trường hợp đều là một hộp vàng với sáu mã hex viết cứng trong template.
     box.classList.toggle('tonal-banner--error', errors.length > 0);
     box.classList.toggle('tonal-banner--warn', errors.length === 0);
     box.innerHTML = `<div class="tonal-banner-note">${escapeHtml(summary)}</div>`
-      + errorsHtml + warningsHtml;
+      + errorsHtml + warningsHtml + unknownHtml;
     box.style.display = 'block';
   }
 
@@ -6771,9 +6812,10 @@ window.adminDeleteStudent = async function(studentId) {
     reader.onload = (e) => {
       const text = e.target?.result;
       if (typeof text === 'string') {
-        // Tự nhận dạng file phản hồi Google Form (4 cột ngày) hoặc file
-        // danh sách CTV thông thường. Nút "Nhập Google Form" chỉ gợi ý
-        // trước; nội dung file vẫn là yếu tố quyết định.
+        // Tự nhận dạng file phản hồi Google Form (4 hoặc 5 cột tuần, mẫu cũ
+        // "Ngày … — Chọn các buổi" hoặc mẫu mới "Đăng ký ca: Tuần N (…)")
+        // hoặc file danh sách CTV thông thường. Nút "Nhập Google Form" chỉ
+        // gợi ý trước; nội dung file vẫn là yếu tố quyết định.
         const useForm = state.importMode === 'google_form' || isGoogleFormResponseCsv(text);
         const report = useForm
           ? analyzeGoogleFormCsv(text, { month: state.currentMonth, year: state.currentYear })
@@ -6829,28 +6871,30 @@ window.adminDeleteStudent = async function(studentId) {
     if (!elements.importPreviewSection || !elements.importPreviewTbody) return;
 
     const isForm = state.importMode === 'google_form';
+    const cal = getImportMonthCalendar();
+    // Số cột tuần trong phần đếm "T1..TN" đi theo LỊCH THÁNG, không cố định 4.
+    const previewWeekNums = cal.weeks.map(w => w.weekNumber);
     elements.importPreviewSection.style.display = 'block';
     if (elements.importFileNameLabel) {
       elements.importFileNameLabel.textContent = `File: ${filename}`;
     }
     if (elements.importPreviewCountLabel) {
       elements.importPreviewCountLabel.textContent = isForm
-        ? `📋 Google Form → Tháng ${String(state.currentMonth || 10).padStart(2, '0')}/${state.currentYear || 2026}: ${candidates.length} sinh viên`
+        ? `📋 Google Form → ${cal.monthLabel} (${cal.weekCount} tuần${cal.rangeLabel ? `, ${cal.rangeLabel}` : ''}): ${candidates.length} sinh viên`
         : `📋 Nhận diện được: ${candidates.length} sinh viên hợp lệ`;
     }
 
     elements.importPreviewTbody.innerHTML = candidates.map((c, idx) => {
-      const statusBadge = c.isExisting 
+      const statusBadge = c.isExisting
         ? `<span class="badge" style="background:#fef3c7; color:#92400e;">🔄 Ghi đè</span>`
         : `<span class="badge" style="background:#d1fae5; color:#065f46;">🌱 Thêm mới</span>`;
       let shiftCell = `<strong style="color:var(--primary);">${c.availableShifts.length}</strong> ca`;
-      if (isForm && c.monthlyAvailableShifts) {
-        const w1 = (c.monthlyAvailableShifts[1] || []).length;
-        const w2 = (c.monthlyAvailableShifts[2] || []).length;
-        const w3 = (c.monthlyAvailableShifts[3] || []).length;
-        const w4 = (c.monthlyAvailableShifts[4] || []).length;
+      if (isForm && c.monthlyAvailableShifts && previewWeekNums.length > 0) {
+        const perWeek = previewWeekNums
+          .map(n => `T${n}: ${(c.monthlyAvailableShifts[n] || []).length}`)
+          .join(' · ');
         shiftCell = `<strong style="color:var(--primary);">${c.availableShifts.length}</strong> ca
-          <span style="font-size:0.75rem; color:var(--text-muted); display:block;">T1: ${w1} · T2: ${w2} · T3: ${w3} · T4: ${w4}</span>`;
+          <span style="font-size:0.75rem; color:var(--text-muted); display:block;">${perWeek}</span>`;
       }
 
       return `
