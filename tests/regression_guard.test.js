@@ -200,9 +200,13 @@ runTest('1.7: Hàm sinh tuần trả về đúng 4 tuần hành chính', () => {
   const helper = global.MonthCalendarHelper;
   assert.ok(helper, 'MonthCalendarHelper không được export');
 
-  [[10, 2026], [11, 2026], [12, 2026], [1, 2027]].forEach(([m, y]) => {
+  // Số tuần phải LẤY TỪ helper (4 hoặc 5), không ghim cứng 4: từ 12/2026 một
+  // tháng có thể có 5 tuần, và getWeekCount là cửa duy nhất cho con số đó.
+  [[10, 2026, 4], [11, 2026, 4], [12, 2026, 5], [1, 2027, 4]].forEach(([m, y, expected]) => {
     const weeks = helper.getMonthWeeks(m, y);
-    assert.strictEqual(weeks.length, 4, `Tháng ${m}/${y} phải có đúng 4 tuần`);
+    assert.strictEqual(weeks.length, expected, `Tháng ${m}/${y} phải có đúng ${expected} tuần`);
+    assert.strictEqual(helper.getWeekCount(m, y), expected,
+      `getWeekCount(${m}, ${y}) phải khớp độ dài getMonthWeeks`);
     weeks.forEach(w => {
       assert.ok(w.days.T2 && w.days.T3 && w.days.T4 && w.days.T5 && w.days.T6,
         `Tuần ${w.weekNumber} của ${m}/${y} thiếu ngày T2..T6`);
@@ -1406,7 +1410,12 @@ runTest('9.7: MonthCalendarHelper chỉ có MỘT định nghĩa và luôn tính
       assert.ok(/^\d{4}-\d{2}-\d{2}$/.test(wk.days.T2.fullDate),
         `fullDate ${m}/${y} tuần ${i + 1} phải định dạng YYYY-MM-DD, thực tế: ${wk.days.T2.fullDate}`);
       Object.values(wk.days).forEach(d => {
-        assert.ok(d.fullDate.startsWith(String(y)) || d.fullDate.startsWith(String(y + 1)),
+        // Quy tắc "tuần thuộc tháng chứa ngày thứ Năm" cho phép tuần 1 bắt đầu
+        // ở THÁNG TRƯỚC, nên một tháng 1 có thể chứa ngày của năm y-1
+        // (vd 01/2032: tuần 1 = 29/12/2031 - 02/01/2032). Biên hợp lệ là
+        // y-1 | y | y+1, không còn chỉ y | y+1.
+        const okYear = [y - 1, y, y + 1].some(yy => d.fullDate.startsWith(String(yy)));
+        assert.ok(okYear,
           `fullDate ${d.fullDate} của tháng ${m}/${y} lệch năm so với tháng đang xếp`);
       });
     });
@@ -1427,10 +1436,11 @@ runTest('9.7: MonthCalendarHelper chỉ có MỘT định nghĩa và luôn tính
   assert.ok(solo[0].days.T2.fullDate.startsWith('2026-'),
     `getMonthWeeks(2026) 1 tham số phải ra năm 2026, thực tế: ${solo[0].days.T2.fullDate}`);
 
-  // Nhãn tuần cuối tháng 12/2026 phải kết thúc năm 2027
+  // Nhãn tuần CUỐI tháng 12/2026 phải kết thúc năm 2027 (tuần 5: 28/12 - 01/01)
   const dec = H.getMonthWeeks(12, 2026);
-  assert.ok(/\/2027\)?$/.test(dec[3].label),
-    `Nhãn tuần 4 tháng 12/2026 phải kết thúc bằng /2027, thực tế: ${dec[3].label}`);
+  const decLast = dec[dec.length - 1];
+  assert.ok(/\/2027\)?$/.test(decLast.label),
+    `Nhãn tuần cuối tháng 12/2026 phải kết thúc bằng /2027, thực tế: ${decLast.label}`);
 
   // scheduler.js phải dùng ĐÚNG bản canonical này, không phải bản khác.
   // Nạp tiếp vào CÙNG sandbox trên để window.MonthCalendarHelper là H.

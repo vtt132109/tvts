@@ -424,6 +424,30 @@
     };
 
     /**
+     * Mã ca BỊ ĐÓNG (ngày nghỉ lễ) của một tuần trong lịch tháng.
+     *
+     * Chỉ đọc lịch ĐÃ LƯU của chính bản lịch đó (D3): `week.calendarInfo`, rồi
+     * `monthSchedule.calendarWeeks[wIdx]`. Không tính lại theo lịch hiện hành —
+     * bản lưu trữ của tháng cũ phải chấm công đúng như lúc nó được xếp.
+     * Chưa nạp được MonthCalendarHelper -> trả [] (không lọc gì, không vỡ).
+     * @param {object} week
+     * @param {object} monthSchedule
+     * @param {number} wIdx
+     * @returns {string[]}
+     */
+    function holidayShiftIdsOf(week, monthSchedule, wIdx) {
+      const helper = (typeof window !== 'undefined' && window.MonthCalendarHelper) || null;
+      if (!helper || typeof helper.getHolidayShiftIds !== 'function') return [];
+      let info = (week && week.calendarInfo) || null;
+      if (!info && monthSchedule && Array.isArray(monthSchedule.calendarWeeks)) {
+        info = monthSchedule.calendarWeeks[wIdx] || null;
+      }
+      if (!info && week && week.days) info = week;
+      if (!info) return [];
+      return helper.getHolidayShiftIds(info) || [];
+    }
+
+    /**
      * ==========================================================================
      * 2. BỘ TÍNH CÔNG THÁNG & CHẤM CÔNG CTV (PAYROLL CALCULATOR)
      * ==========================================================================
@@ -444,9 +468,13 @@
         weeks.forEach((w, wIdx) => {
           const weekNum = w.weekNumber || w.weekNum || (wIdx + 1);
           const schedTable = w.scheduleTable || {};
+          // D2: ngày nghỉ lễ KHÔNG tính công, kể cả khi lịch cũ còn sót người ở
+          // ô đó (ô được gán tay trước khi ngày 01/01 thành ngày nghỉ).
+          const closedShiftIds = holidayShiftIdsOf(w, monthSchedule, wIdx);
 
           Object.entries(schedTable).forEach(([shiftId, slot]) => {
             if (!slot) return;
+            if (closedShiftIds.indexOf(shiftId) >= 0) return;
 
             const isMatch = (member) => {
               if (!member) return false;

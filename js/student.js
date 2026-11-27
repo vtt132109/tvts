@@ -25,24 +25,34 @@
   };
 
   /**
+   * Tháng/năm Admin đang áp dụng, ĐỌC THUẦN từ localStorage `ACTIVE_MONTH`
+   * (không dự phòng gì). Nhờ vậy readMonthScheduleStore dùng được hàm này mà
+   * không tạo vòng lặp getActiveMonth -> readMonthScheduleStore -> getActiveMonth.
+   * @returns {{month: number, year: number}|null} null khi Admin chưa ghi khoá này.
+   */
+  function readStoredActiveMonth() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEYS.ACTIVE_MONTH);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      if (!parsed || typeof parsed !== 'object') return null;
+      const month = parseInt(parsed.month, 10);
+      const year = parseInt(parsed.year, 10);
+      if (!month || !year) return null;
+      return { month, year };
+    } catch (e) {}
+    return null;
+  }
+
+  /**
    * Tháng/năm đang được Ban Điều Hành áp dụng.
    * Nguồn sự thật duy nhất: localStorage `ACTIVE_MONTH` (do Admin ghi khi chuyển kỳ).
    * Dự phòng: đọc từ chính lịch đang lưu, cuối cùng mới về 10/2026.
    */
   function getActiveMonth() {
-    let month = null;
-    let year = null;
-
-    try {
-      const raw = localStorage.getItem(STORAGE_KEYS.ACTIVE_MONTH);
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        if (parsed && typeof parsed === 'object') {
-          month = parseInt(parsed.month, 10);
-          year = parseInt(parsed.year, 10);
-        }
-      }
-    } catch (e) {}
+    const stored = readStoredActiveMonth();
+    let month = stored ? stored.month : null;
+    let year = stored ? stored.year : null;
 
     if (!month || !year) {
       try {
@@ -75,53 +85,325 @@
     return `Tháng ${String(month).padStart(2, '0')}/${year}`;
   }
 
-  /**
-   * Sinh cấu hình 4 tuần cho một tháng bất kỳ từ MonthCalendarHelper.
-   * Loại bỏ hoàn toàn việc hardcode ngày tháng trong mã nguồn.
-   */
-  function buildMonthWeeksConfig(month, year, weekSuffix = '') {
-    const helper = (window.SchedulerEngine && window.SchedulerEngine.MonthCalendarHelper)
-      || window.MonthCalendarHelper;
-    if (!helper || typeof helper.getMonthWeeks !== 'function') return [];
+  /** Mã các ngày làm việc trong tuần, theo đúng thứ tự hiển thị. */
+  const DAY_KEYS = ['T2', 'T3', 'T4', 'T5', 'T6'];
 
-    const weeks = helper.getMonthWeeks(month, year) || [];
+  /** Số tuần dùng khi KHÔNG đọc được MonthCalendarHelper (chỉ là lưới đỡ). */
+  const FALLBACK_WEEK_COUNT = 4;
+
+  /** Nhãn hiển thị cho ngày nghỉ lễ (giữ đúng chuỗi của MonthCalendarHelper). */
+  const HOLIDAY_LABEL = 'Nghỉ lễ';
+
+  /**
+   * MonthCalendarHelper — nguồn sự thật DUY NHẤT của số tuần N, ngày tháng và
+   * ngày lễ. Trả null khi js/month_calendar.js chưa nạp (sandbox test tối giản).
+   */
+  function calendarHelper() {
+    return (window.SchedulerEngine && window.SchedulerEngine.MonthCalendarHelper)
+      || window.MonthCalendarHelper
+      || null;
+  }
+
+  /**
+   * Số tuần N của một tháng. CHỈ được lấy qua MonthCalendarHelper.getWeekCount
+   * — không suy từ hôm nay, không từ một hằng số, không từ độ dài một mảng.
+   * @returns {number} 4 hoặc 5 (4 khi chưa nạp được helper).
+   */
+  function weekCountOf(month, year) {
+    const helper = calendarHelper();
+    if (!helper || typeof helper.getWeekCount !== 'function') return FALLBACK_WEEK_COUNT;
+    const n = parseInt(helper.getWeekCount(month, year), 10);
+    return (n >= 1 && n <= 6) ? n : FALLBACK_WEEK_COUNT;
+  }
+
+  /** Số tuần của tháng ĐANG MỞ ĐĂNG KÝ (tháng áp dụng). */
+  function regWeekCount() {
+    const cur = getActiveMonth();
+    return weekCountOf(cur.month, cur.year);
+  }
+
+  /** [1, 2, …, N] của tháng đang mở đăng ký. */
+  function regWeekNumbers() {
+    const out = [];
+    for (let w = 1; w <= regWeekCount(); w++) out.push(w);
+    return out;
+  }
+
+  /** Khung `{1: [], … N: []}` rỗng cho tháng đang mở đăng ký. */
+  function emptyMonthlyShifts() {
+    const helper = calendarHelper();
+    const n = regWeekCount();
+    if (helper && typeof helper.emptyWeeklyShape === 'function') {
+      return helper.emptyWeeklyShape(n);
+    }
+    const shape = {};
+    for (let w = 1; w <= n; w++) shape[w] = [];
+    return shape;
+  }
+
+  /**
+   * `week` có phải MỘT TUẦN CỤ THỂ của tháng đang mở đăng ký (không phải 'all',
+   * không vượt quá N)? Mọi nhánh ghi vào monthlyAvailableShifts phải đi qua
+   * hàm này — trước đây các nhánh viết `>= 1 && <= 4`, nên ở tuần 5 nút bấm
+   * không rơi vào nhánh nào: ô vẫn tick trên màn hình mà KHÔNG lưu gì.
+   */
+  function isConcreteRegWeek(week) {
+    const w = parseInt(week, 10);
+    return !isNaN(w) && w >= 1 && w <= regWeekCount();
+  }
+
+  /** Mã ca BỊ ĐÓNG (ngày lễ) của tuần số `week` trong tháng đang mở đăng ký. */
+  function closedShiftIdsOfRegWeek(week) {
+    const w = parseInt(week, 10);
+    if (!(w >= 1)) return [];
+    return holidayShiftIdsOf(getCurrentMonthWeeksConfig()[w - 1]);
+  }
+
+  /** Ca `shiftId` của tuần `week` có phải ca nghỉ lễ (bị đóng) không? */
+  function isClosedShiftOfWeek(week, shiftId) {
+    return closedShiftIdsOfRegWeek(week).indexOf(shiftId) >= 0;
+  }
+
+  /** Bản sao của `list` đã bỏ mọi ca nghỉ lễ của tuần `week`. */
+  function withoutClosedShifts(week, list) {
+    const closed = closedShiftIdsOfRegWeek(week);
+    const src = Array.isArray(list) ? list : [];
+    if (closed.length === 0) return [...src];
+    return src.filter(id => closed.indexOf(id) < 0);
+  }
+
+  /**
+   * Gỡ mọi ca nghỉ lễ khỏi TOÀN BỘ các tuần đang giữ trong bộ nhớ.
+   *
+   * Hồ sơ cũ (đăng ký trước khi bảng ngày lễ có mặt, hoặc sao chép từ tuần
+   * khác) có thể còn ca của ngày lễ. Nếu để nguyên, sinh viên thấy "N ca" mà
+   * một ca trong đó không bao giờ được xếp — con số trên trang nói sai.
+   */
+  function pruneClosedShiftsFromMonth() {
+    regWeekNumbers().forEach(w => {
+      monthlyAvailableShifts[w] = withoutClosedShifts(w, monthlyAvailableShifts[w]);
+    });
+  }
+
+  /** Mã ca BỊ ĐÓNG (ngày lễ) của một tuần trong cấu hình. */
+  function holidayShiftIdsOf(weekCfg) {
+    if (!weekCfg) return [];
+    if (Array.isArray(weekCfg.holidayShiftIds)) return weekCfg.holidayShiftIds;
+    const helper = calendarHelper();
+    if (helper && typeof helper.getHolidayShiftIds === 'function') {
+      return helper.getHolidayShiftIds(weekCfg) || [];
+    }
+    return [];
+  }
+
+  /**
+   * Chuyển danh sách MonthWeekInfo (của MonthCalendarHelper hoặc của một lịch
+   * ĐÃ LƯU) sang cấu hình mà giao diện sinh viên dùng.
+   *
+   * Năm đầy đủ luôn lấy từ `startFullDate` / `endFullDate` khi có: tuần có thể
+   * vắt qua năm mới ở CẢ HAI đầu (tuần 1 tháng 01/2032 bắt đầu 29/12/2031,
+   * tuần 5 tháng 12/2026 kết thúc 01/01/2027), nên suy năm từ số tháng là sai.
+   *
+   * Khi bản lưu KHÔNG kèm ngày đầy đủ (bản đã bị cắt bớt, hoặc bản từ xa chỉ
+   * còn 'DD/MM'), năm được suy bằng `nearestYearOf` — gần giữa tháng đang vẽ
+   * nhất — nên đúng cho CẢ HAI chiều vắt năm, không chỉ chiều cuối năm.
+   */
+  function mapWeeksToConfig(weeks, month, year, weekSuffix = '') {
     const fullDayNames = {
       T2: 'Thứ Hai', T3: 'Thứ Ba', T4: 'Thứ Tư', T5: 'Thứ Năm', T6: 'Thứ Sáu'
     };
 
-    return weeks.map(w => {
+    return (Array.isArray(weeks) ? weeks : []).map((w, idx) => {
       const days = {};
-      ['T2', 'T3', 'T4', 'T5', 'T6'].forEach(dayKey => {
-        const d = (w.days && w.days[dayKey]) || {};
+      DAY_KEYS.forEach(dayKey => {
+        const d = (w && w.days && w.days[dayKey]) || {};
         days[dayKey] = {
           name: fullDayNames[dayKey] || d.dayName || dayKey,
           dateStr: d.dateStr || '',
-          fullDate: d.fullDate || ''
+          // Ngày của từng ô cũng phải mang ĐỦ NĂM đúng: resolveShiftDate ưu
+          // tiên `fullDate`, nên một fullDate rỗng đẩy nó về `new Date(year,…)`
+          // và nhãn "✓ Đã qua / ⏳ Sắp tới" lệch nguyên một năm.
+          fullDate: d.fullDate || displayToIsoDate(expandNearYear(d.dateStr, month, year)),
+          holiday: d.holiday === true,
+          holidayName: d.holidayName || ''
         };
       });
 
-      const startFull = expandShortDate(w.startDateStr, year);
-
-      // Tuần có thể vắt qua năm mới (Tuần 4 của tháng 12: 28/12 - 01/01).
-      // Nếu tháng kết thúc nhỏ hơn tháng bắt đầu thì ngày kết thúc thuộc
-      // năm sau — chỉ dùng năm +1 cho endFull, không đụng tới startFull.
-      const startMonthNum = parseInt(String(w.startDateStr || '').split('/')[1], 10);
-      const endMonthNum = parseInt(String(w.endDateStr || '').split('/')[1], 10);
-      const endYear = (startMonthNum && endMonthNum && endMonthNum < startMonthNum)
-        ? year + 1
-        : year;
-      const endFull = expandShortDate(w.endDateStr, endYear);
+      const startFull = isoToDisplayDate(w && w.startFullDate)
+        || expandNearYear(w && w.startDateStr, month, year);
+      const endFull = isoToDisplayDate(w && w.endFullDate)
+        || expandNearYear(w && w.endDateStr, month, year);
+      const weekNumber = parseInt(w && w.weekNumber, 10) || (idx + 1);
 
       return {
-        weekNumber: w.weekNumber,
-        name: `Tuần ${w.weekNumber}${weekSuffix}`,
-        dateRange: `${w.startDateStr} - ${w.endDateStr}`,
+        weekNumber,
+        name: `Tuần ${weekNumber}${weekSuffix}`,
+        dateRange: `${(w && w.startDateStr) || ''} - ${(w && w.endDateStr) || ''}`,
         fullRange: `${startFull} - ${endFull}`,
-        startDateStr: w.startDateStr,
-        endDateStr: w.endDateStr,
+        startDateStr: (w && w.startDateStr) || '',
+        endDateStr: (w && w.endDateStr) || '',
+        startFullDate: (w && w.startFullDate) || days.T2.fullDate || '',
+        endFullDate: (w && w.endFullDate) || days.T6.fullDate || '',
+        hasHoliday: DAY_KEYS.some(k => days[k].holiday),
+        holidayShiftIds: DAY_KEYS.reduce((acc, k) => {
+          if (days[k].holiday) acc.push(`${k}_S`, `${k}_C`);
+          return acc;
+        }, []),
         days
       };
     });
+  }
+
+  /** '2027-01-01' -> '01/01/2027'; '' khi chuỗi không đúng định dạng ISO. */
+  function isoToDisplayDate(iso) {
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(iso || '').trim());
+    return m ? `${m[3]}/${m[2]}/${m[1]}` : '';
+  }
+
+  /** '01/01/2027' -> '2027-01-01'; '' khi chuỗi không đủ ba phần. */
+  function displayToIsoDate(display) {
+    const m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(String(display || '').trim());
+    if (!m) return '';
+    return `${m[3]}-${String(m[2]).padStart(2, '0')}-${String(m[1]).padStart(2, '0')}`;
+  }
+
+  /**
+   * Năm của một ngày chỉ có 'DD/MM' trong tháng đang vẽ: năm làm cho ngày đó
+   * GẦN GIỮA THÁNG nhất, xét cả `year - 1`, `year` và `year + 1`.
+   *
+   * So số tháng (cách cũ: "tháng cuối < tháng đầu thì +1") chỉ đúng một chiều
+   * — chiều tuần KẾT THÚC sang năm sau (tuần 5 của 12/2026 -> 01/01/2027).
+   * Chiều còn lại, tuần BẮT ĐẦU từ năm trước (tuần 1 của 01/2032 bắt đầu
+   * 29/12/2031), bị lệch cả hai đầu: 29/12 ra 2032 và 02/01 ra 2033. Đo
+   * khoảng cách tới giữa tháng đúng cho cả hai chiều và không cần biết đầu nào
+   * là đầu nào.
+   */
+  function nearestYearOf(shortStr, month, year) {
+    const parts = String(shortStr || '').split('/');
+    const day = parseInt(parts[0], 10);
+    const mon = parseInt(parts[1], 10);
+    const baseYear = parseInt(year, 10);
+    const baseMonth = parseInt(month, 10);
+    if (!day || !mon || !baseYear) return baseYear || year;
+    if (!baseMonth) return baseYear;
+
+    const anchor = new Date(baseYear, baseMonth - 1, 15).getTime();
+    let best = baseYear;
+    let bestGap = Infinity;
+    [baseYear - 1, baseYear, baseYear + 1].forEach(y => {
+      const gap = Math.abs(new Date(y, mon - 1, day).getTime() - anchor);
+      if (gap < bestGap) {
+        bestGap = gap;
+        best = y;
+      }
+    });
+    return best;
+  }
+
+  /** 'DD/MM' -> 'DD/MM/YYYY' với năm suy ra bằng `nearestYearOf`. */
+  function expandNearYear(shortStr, month, year) {
+    return expandShortDate(shortStr, nearestYearOf(shortStr, month, year));
+  }
+
+  /**
+   * Sinh cấu hình N tuần (4 hoặc 5) cho một tháng bất kỳ từ MonthCalendarHelper.
+   * Loại bỏ hoàn toàn việc hardcode ngày tháng trong mã nguồn.
+   */
+  function buildMonthWeeksConfig(month, year, weekSuffix = '') {
+    const helper = calendarHelper();
+    if (!helper || typeof helper.getMonthWeeks !== 'function') return [];
+    return mapWeeksToConfig(helper.getMonthWeeks(month, year) || [], month, year, weekSuffix);
+  }
+
+  /**
+   * Danh sách tuần của một lịch ĐÃ LƯU — bản đã lưu là nguồn sự thật cho CHÍNH
+   * NÓ (D3). Không bao giờ vẽ vượt quá số tuần nó có, và không bao giờ áp lịch
+   * hiện hành lên dữ liệu lưu trữ của một kỳ cũ.
+   *
+   * Thứ tự ưu tiên:
+   *   1. `calendarWeeks` / `weeks[].calendarInfo` đã lưu kèm lịch;
+   *   2. số tuần đã lưu KHỚP quy tắc hiện hành -> dùng lịch hiện hành;
+   *   3. đã lưu 4 tuần trong khi quy tắc nói 5 (bản lưu trước khi chuyển kỳ,
+   *      không kèm lịch) -> đọc lại bằng quy tắc CŨ, đúng ngày của bản lưu.
+   */
+  function storedWeeksConfig(schedule, month, year) {
+    const helper = calendarHelper();
+    const stored = (helper && typeof helper.getStoredWeeks === 'function')
+      ? helper.getStoredWeeks(schedule)
+      : [];
+    if (stored.length > 0) return mapWeeksToConfig(stored, month, year);
+
+    const live = buildMonthWeeksConfig(month, year);
+    const storedCount = (schedule && Array.isArray(schedule.weeks)) ? schedule.weeks.length : 0;
+    if (!storedCount || storedCount === live.length) return live;
+
+    if (storedCount === 4 && helper && typeof helper.getLegacyMonthWeeks === 'function') {
+      return mapWeeksToConfig(helper.getLegacyMonthWeeks(month, year) || [], month, year);
+    }
+    return live.slice(0, storedCount);
+  }
+
+  /**
+   * Lịch đã công bố của tháng đang áp dụng có LỆCH quy tắc lịch hiện hành
+   * không (D4). Có lệch thì cổng sinh viên coi như CHƯA CÔNG BỐ: thà hiện
+   * "đang tổng hợp lịch" còn hơn in sai ngày cho cả tháng.
+   *
+   * So theo tháng ghi TRONG chính bản lưu (không gọi getActiveMonth) để không
+   * tạo vòng lặp với getActiveMonth -> readMonthScheduleStore.
+   */
+  function monthScheduleCalendarIsStale(sched) {
+    if (!sched || typeof sched !== 'object') return false;
+    const m = parseInt(sched.month, 10);
+    const y = parseInt(sched.year, 10);
+    if (!m || !y) return false;
+    return calendarDisagreesWithRule(sched, m, y);
+  }
+
+  /**
+   * Bản công bố đang nằm trong store là lịch của MỘT THÁNG KHÁC tháng đang áp
+   * dụng (D4). Đây là ca "cũ" mà chốt chặn lịch KHÔNG bắt được: lịch 11/2026
+   * hoàn toàn đúng quy tắc của chính nó, nên chỉ so với quy tắc thì nó qua,
+   * rồi được vẽ dưới tiêu đề "Tháng 12/2026" — nhãn tuần nói 02/11–06/11 ngay
+   * bên dưới tên tháng 12. Cửa sổ này mở rộng nhất đúng lúc chuyển kỳ: D4 loại
+   * bỏ lịch tự động của tháng vừa đổi sang 5 tuần, nên tháng áp dụng đã là
+   * 12/2026 trong khi `monthSchedule` còn là bản 11/2026.
+   *
+   * Chỉ so khi CẢ HAI phía nói rõ tháng của mình:
+   *   • Admin chưa ghi ACTIVE_MONTH -> getActiveMonth lấy tháng TỪ chính bản
+   *     lưu này, hai bên không thể lệch.
+   *   • Bản lưu 2 tuần thời kỳ cũ không mang month/year -> không có gì để so.
+   */
+  function monthScheduleIsForOtherMonth(sched) {
+    if (!sched || typeof sched !== 'object') return false;
+    const active = readStoredActiveMonth();
+    if (!active) return false;
+    const m = parseInt(sched.month, 10);
+    const y = parseInt(sched.year, 10);
+    if (!m || !y) return false;
+    return m !== active.month || y !== active.year;
+  }
+
+  /**
+   * Lịch đã lưu có LỆCH quy tắc lịch tới mức không được vẽ không?
+   *
+   * Hai mức lệch rất khác nhau, và chỉ một trong hai là "sai ngày":
+   *   • 'start-date' — ngày bắt đầu tuần khác quy tắc: LUÔN là sai ngày, mọi
+   *     thời kỳ, không được vẽ.
+   *   • 'week-count' — thiếu/thừa tuần. Chỉ coi là chặn ở THỜI KỲ MỚI (từ
+   *     12/2026), nơi số tuần đổi vì quy tắc đổi, tức bản lưu được tạo bằng
+   *     quy tắc cũ và ngày của nó lệch cả tháng. Ở thời kỳ cũ, một bản lưu
+   *     ngắn hơn chỉ là lịch chưa xếp đủ tuần: vẽ đúng những tuần nó có
+   *     (weekResultOfSchedule không bao giờ đọc vượt weeks.length) vẫn đúng.
+   */
+  function calendarDisagreesWithRule(schedule, month, year) {
+    const helper = calendarHelper();
+    if (!helper || typeof helper.compareStoredCalendar !== 'function') return false;
+    const cmp = helper.compareStoredCalendar(schedule, month, year);
+    if (!cmp || cmp.matches !== false) return false;
+    if (cmp.reason === 'start-date') return true;
+    return typeof helper.isNewRuleMonth === 'function'
+      ? helper.isNewRuleMonth(month, year) === true
+      : false;
   }
 
   /** "05/10" -> "05/10/2026" (năm suy ra từ ngày đầu tháng của tháng đang xét). */
@@ -192,12 +474,27 @@
     return null;
   }
 
-  /** Đọc lịch tháng hiện tại từ store (có fallback về bản 2-tuần cũ). */
+  /**
+   * Đọc lịch tháng hiện tại từ store (có fallback về bản 2-tuần cũ).
+   *
+   * D4: bản công bố bị coi như CHƯA CÔNG BỐ trong HAI trường hợp — lịch tuần
+   * LỆCH quy tắc hiện hành của chính tháng nó, HOẶC nó là lịch của một tháng
+   * khác tháng đang áp dụng. In sai ngày cho cả tháng tệ hơn là hiện trạng
+   * thái "đang tổng hợp lịch".
+   *
+   * Lệch LỊCH thì dừng hẳn (bản lưu của đúng tháng này đã sai ngày). Lệch
+   * THÁNG thì chỉ bỏ qua bản đó rồi đi tiếp xuống kho ALL_MONTHS: ở đó có thể
+   * có đúng lịch của tháng đang áp dụng, và vẽ nó mới là điều đúng.
+   */
   function readMonthScheduleStore() {
     try {
       const raw = localStorage.getItem(STORAGE_KEYS.MONTH_SCHEDULE)
         || localStorage.getItem(STORAGE_KEYS.TWO_WEEK_SCHEDULE);
-      if (raw) return JSON.parse(raw);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (monthScheduleCalendarIsStale(parsed)) return null;
+        if (!monthScheduleIsForOtherMonth(parsed)) return parsed;
+      }
 
       // Nhánh công khai có thể chỉ có allMonthSchedules + activeMonth
       // (không kèm monthSchedule). Trước đây portal vì thế hiện "đang tổng
@@ -211,7 +508,10 @@
         const year = parseInt(active && active.year, 10);
         if (month && year && all && typeof all === 'object') {
           const key = `${year}-${String(month).padStart(2, '0')}`;
-          if (all[key]) return all[key];
+          const entry = all[key];
+          if (entry) {
+            return calendarDisagreesWithRule(entry, month, year) ? null : entry;
+          }
         }
       }
     } catch (e) {
@@ -283,20 +583,59 @@
  */
 function paintSlotAvailability() {
   let scheduleTable = null;
+  const weekNum = parseInt(currentRegWeek, 10);
   try {
-    const weekIdx = Math.min(Math.max(1, currentRegWeek || 1), 4) - 1;
     const month = readMonthScheduleStore();
-    const wk = month?.weeks?.[weekIdx];
+    // Không bao giờ đọc vượt quá số tuần CỦA BẢN LƯU (D3): tuần 5 của một
+    // tháng 4 tuần không được rơi về bảng của tuần 4.
+    const weeks = (month && Array.isArray(month.weeks)) ? month.weeks : [];
+    const wk = (weekNum >= 1 && weekNum <= weeks.length) ? weeks[weekNum - 1] : null;
     if (wk) scheduleTable = wk.scheduleTable;
   } catch (e) {
     scheduleTable = null;
   }
+
+  // Ca của ngày nghỉ lễ bị ĐÓNG: ô tick phải vô hiệu hoá và nói rõ "Nghỉ lễ",
+  // không được để sinh viên tick một ca mà Ban Điều Hành không thể xếp.
+  const weekCfg = (weekNum >= 1) ? getCurrentMonthWeeksConfig()[weekNum - 1] : null;
+  const closed = new Set(holidayShiftIdsOf(weekCfg));
 
   document.querySelectorAll('.slot-checkbox').forEach((cb) => {
     const td = cb.closest('td');
     if (!td) return;
     const text = document.getElementById(`slot-text-${cb.value}`);
     const slot = scheduleTable ? scheduleTable[cb.value] : null;
+
+    const isClosed = closed.has(cb.value);
+    const toggle = cb.closest('.slot-toggle');
+    // Nhãn gốc của ô ("Rảnh Sáng Thứ Hai") phải lấy lại được khi đổi sang một
+    // tuần không có lễ, nếu không ô mang mãi nhãn "Nghỉ lễ" của tuần trước.
+    if (cb.dataset && !cb.dataset.svBaseLabel) {
+      cb.dataset.svBaseLabel = cb.getAttribute('aria-label') || '';
+    }
+    cb.disabled = isClosed;
+    if (toggle) toggle.classList.toggle('sv-slot-holiday', isClosed);
+    td.classList.toggle('sv-slot-holiday', isClosed);
+    if (isClosed) {
+      cb.checked = false;
+      if (toggle) toggle.classList.remove('selected');
+      td.classList.remove('sv-slot-taken');
+      td.classList.remove('sv-slot-free');
+      const dayKey = String(cb.value).split('_')[0];
+      const holidayName = (weekCfg && weekCfg.days[dayKey] && weekCfg.days[dayKey].holidayName) || '';
+      // Ô ma trận chỉ rộng ~50px ở 390px: trong ô chỉ hai chữ "Nghỉ lễ", TÊN
+      // ngày lễ nằm ở title + aria-label (và ở Tổng Quan / lịch trực, nơi có
+      // chỗ cho cả câu).
+      if (text) text.textContent = HOLIDAY_LABEL;
+      const fullLabel = holidayName ? `${HOLIDAY_LABEL}: ${holidayName}` : HOLIDAY_LABEL;
+      if (toggle) toggle.setAttribute('title', fullLabel);
+      cb.setAttribute('aria-label', fullLabel);
+      cb.setAttribute('aria-disabled', 'true');
+      return;
+    }
+    cb.removeAttribute('aria-disabled');
+    if (toggle) toggle.removeAttribute('title');
+    if (cb.dataset && cb.dataset.svBaseLabel) cb.setAttribute('aria-label', cb.dataset.svBaseLabel);
 
     if (!slot) {
       // Chưa có lịch tháng, hoặc ca này chưa ai nhận → còn trống.
@@ -387,13 +726,13 @@ function paintSlotAvailability() {
   let lookupMonthCount = 0;
 
   // Quản lý ca rảnh từng tuần trong tháng (MONTHREG-02)
-  let currentRegWeek = 1; // 1, 2, 3, 4, hoặc 'all'
-  let monthlyAvailableShifts = {
-    1: [],
-    2: [],
-    3: [],
-    4: []
-  };
+  //
+  // Khung `{1 … N}` LẤY THEO THÁNG ĐANG ĐĂNG KÝ, không theo hôm nay: tháng 4
+  // tuần phải giữ đúng 4 khoá (không được ghi thêm `5: []` vào hồ sơ đã lưu
+  // của một kỳ 4 tuần), tháng 5 tuần phải có đủ khoá '5' từ đầu — nếu thiếu,
+  // ô tick của tuần 5 sẽ nhận giá trị rồi bị lần đồng bộ sau xoá sạch.
+  let currentRegWeek = 1; // 1 … N, hoặc 'all'
+  let monthlyAvailableShifts = emptyMonthlyShifts();
 
   function escapeHtml(str) {
     if (!str) return '';
@@ -459,11 +798,15 @@ function paintSlotAvailability() {
         T5: document.getElementById('date-badge-T5'),
         T6: document.getElementById('date-badge-T6')
       },
+      // Huy hiệu số ca trên từng tab tuần: lấy đủ cả tuần 5 (tháng 5 tuần).
+      // Tab nào không có trong tháng thì bị ẩn ở syncRegWeekTabs(), nhưng vẫn
+      // được cache ở đây để không phải truy vấn DOM lại khi đổi tháng.
       badgeWeekCounts: {
         1: document.getElementById('badge-week-count-1'),
         2: document.getElementById('badge-week-count-2'),
         3: document.getElementById('badge-week-count-3'),
         4: document.getElementById('badge-week-count-4'),
+        5: document.getElementById('badge-week-count-5'),
         all: document.getElementById('badge-week-count-all')
       },
 
@@ -572,15 +915,22 @@ function paintSlotAvailability() {
     return students;
   }
 
+  /** Số ca đã chọn của từng tuần 1…N, theo đúng số tuần của tháng đang mở. */
+  function weekShiftCounts() {
+    return regWeekNumbers().map(w => (monthlyAvailableShifts[w] || []).length);
+  }
+
+  /** "T1: 3 • T2: 0 • … • TN: 2" — số cột bằng đúng số tuần của tháng. */
+  function weekBreakdownText(counts) {
+    return counts.map((c, idx) => `T${idx + 1}: ${c}`).join(' • ');
+  }
+
   function updateIdentityCardShiftsSummary() {
     const cardShifts = document.getElementById('card-student-shifts-summary');
     if (!cardShifts) return;
-    const c1 = (monthlyAvailableShifts[1] || []).length;
-    const c2 = (monthlyAvailableShifts[2] || []).length;
-    const c3 = (monthlyAvailableShifts[3] || []).length;
-    const c4 = (monthlyAvailableShifts[4] || []).length;
-    const total = c1 + c2 + c3 + c4;
-    cardShifts.textContent = `${total} ca đã chọn (T1: ${c1} • T2: ${c2} • T3: ${c3} • T4: ${c4})`;
+    const counts = weekShiftCounts();
+    const total = counts.reduce((sum, c) => sum + c, 0);
+    cardShifts.textContent = `${total} ca đã chọn (${weekBreakdownText(counts)})`;
   }
 
   /**
@@ -628,6 +978,68 @@ function paintSlotAvailability() {
         elements.currentWeekLabel.innerHTML = `📍 Đang chọn ca cho: <strong>${escapeHtml(w.name)} (${escapeHtml(w.fullRange)})</strong>`;
       }
     });
+
+    syncRegWeekTabs(weeks.length);
+  }
+
+  /**
+   * Thanh tab tuần phải có ĐÚNG N thẻ tuần của tháng đang mở (4 hoặc 5).
+   *
+   * Thẻ ngoài phạm vi bị ẨN BẰNG `hidden` (không phải chỉ `display:none` qua
+   * style inline): `hidden` đưa thẻ ra khỏi CẢ chuỗi Tab của bàn phím LẪN cây
+   * trợ năng, nên nó không còn là một tab "có thật" mà trình đọc màn hình đếm
+   * vào nhóm. Danh sách điều hướng bàn phím cũng lọc theo đúng tập này.
+   *
+   * @param {number} totalWeeks Số tuần N của tháng đang mở đăng ký.
+   */
+  function syncRegWeekTabs(totalWeeks) {
+    const n = (totalWeeks >= 1 && totalWeeks <= 6) ? totalWeeks : regWeekCount();
+    const tabs = document.getElementById('reg-week-tabs');
+    if (tabs) tabs.setAttribute('data-week-count', String(n));
+
+    elements.regWeekTabs?.forEach(tab => {
+      const raw = tab.getAttribute('data-week');
+      if (raw === 'all') {
+        const dates = tab.querySelector('.tab-week-dates');
+        if (dates) dates.textContent = `Toàn bộ ${n} tuần`;
+        return;
+      }
+      const w = parseInt(raw, 10) || 0;
+      const outOfMonth = w < 1 || w > n;
+      tab.hidden = outOfMonth;
+      if (outOfMonth) {
+        tab.setAttribute('tabindex', '-1');
+        // Huy hiệu của tuần ngoài tháng phải im lặng: updateSelectedCount chỉ
+        // ghi N huy hiệu đầu, nên "2 ca" của tuần 5 cũ sẽ nằm lại trong DOM.
+        const badge = tab.querySelector('.tab-week-count');
+        if (badge) badge.textContent = '';
+      }
+    });
+
+    // Tuần đang chọn vừa biến mất khỏi tháng (đổi tháng 5 -> 4 tuần): phải
+    // kéo người dùng về một tuần có thật, nếu không ma trận đứng im ở một
+    // tuần không tồn tại.
+    const active = parseInt(currentRegWeek, 10);
+    if (active >= 1 && active > n) switchRegWeek(n);
+
+    // Số tuần N vừa đổi ngay giữa phiên (Admin chuyển kỳ ở tab khác): bỏ các
+    // tuần KHÔNG CÒN trong tháng khỏi bộ nhớ rồi vẽ lại bộ đếm. Thiếu bước
+    // này, trang vẫn khoe "T5: 2" và "2 ca đã chọn / tháng" cho những ca mà
+    // nút Gửi không bao giờ gửi đi (processStudentRegistration chỉ lưu 1…N) —
+    // con số trên màn hình nói nhiều hơn bản ghi thật.
+    Object.keys(monthlyAvailableShifts).forEach(key => {
+      const w = parseInt(key, 10);
+      if (!(w >= 1) || w > n) delete monthlyAvailableShifts[key];
+    });
+    for (let w = 1; w <= n; w++) {
+      if (!Array.isArray(monthlyAvailableShifts[w])) monthlyAvailableShifts[w] = [];
+    }
+    updateSelectedCount();
+  }
+
+  /** Các tab tuần ĐANG HIỂN THỊ (dùng cho điều hướng bàn phím ARIA Tabs). */
+  function visibleRegWeekTabs() {
+    return Array.from(elements.regWeekTabs || []).filter(tab => !tab.hidden);
   }
 
   function initStudentPortal() {
@@ -714,7 +1126,10 @@ function paintSlotAvailability() {
       // không có, nên người dùng bàn phím chỉ có thể chuyển tab bằng Tab+Enter
       // và không có manh mốc trực quan nào rằng đây là nhóm chọn một.
       tab.addEventListener('keydown', (e) => {
-        const tabs = Array.from(elements.regWeekTabs || []);
+        // CHỈ các tab đang hiển thị: tháng 4 tuần thì tab "Tuần 5" bị ẩn và
+        // không được nằm trong vòng cuộn ←/→ (nếu không, người dùng bàn phím
+        // nhấn phải một lần vào hư không).
+        const tabs = visibleRegWeekTabs();
         const idx = tabs.indexOf(tab);
         if (idx < 0 || tabs.length === 0) return;
 
@@ -779,15 +1194,21 @@ function paintSlotAvailability() {
     // Chọn Cả Tuần (10 ca)
     elements.btnQuickAll?.addEventListener('click', (e) => {
       e.preventDefault();
-      if (currentRegWeek >= 1 && currentRegWeek <= 4) {
-        elements.matrixCheckboxes?.forEach(cb => {
-          cb.checked = true;
-          updateCheckboxVisual(cb);
-        });
-        monthlyAvailableShifts[currentRegWeek] = getSelectedShiftsFromDOM();
-        updateSelectedCount();
-        showToast(`Đã chọn toàn bộ 10 ca cho Tuần ${currentRegWeek}!`, 'info');
+      if (!isConcreteRegWeek(currentRegWeek)) {
+        showToast(`Vui lòng chọn một tuần cụ thể (Tuần 1 - Tuần ${regWeekCount()}) trước.`, 'warning');
+        return;
       }
+      // Ô của ngày nghỉ lễ đang `disabled`: không tick, không đếm vào ca rảnh.
+      let picked = 0;
+      elements.matrixCheckboxes?.forEach(cb => {
+        if (cb.disabled) return;
+        cb.checked = true;
+        picked++;
+        updateCheckboxVisual(cb);
+      });
+      monthlyAvailableShifts[currentRegWeek] = getSelectedShiftsFromDOM();
+      updateSelectedCount();
+      showToast(`Đã chọn toàn bộ ${picked} ca cho Tuần ${currentRegWeek}!`, 'info');
     });
 
     // Xóa hết ca rảnh cả tháng
@@ -840,7 +1261,8 @@ function paintSlotAvailability() {
     elements.btnMonthCurrent?.addEventListener('click', () => {
       selectedMonth = 'current';
       const resolved = resolveTodayWeek(getCurrentMonthWeeksConfig(), new Date());
-      viewWeek = (resolved.position === 'before' || resolved.position === 'after') ? 1 : resolved.week;
+      const wanted = (resolved.position === 'before' || resolved.position === 'after') ? 1 : resolved.week;
+      viewWeek = clampViewWeek(wanted, 'current');
       updateMonthSwitcherUI();
       renderCommonSchedule();
     });
@@ -1069,8 +1491,13 @@ function paintSlotAvailability() {
     }
 
     // Vô hiệu hoá từng ô chọn ca để không sửa được bằng bàn phím khi đã khoá.
+    //
+    // Hàm này còn chạy lại mỗi 30 giây (setInterval) và mỗi lần Admin đổi cấu
+    // hình: nếu chỉ gán `!canRegisterShifts` thì ô của NGÀY NGHỈ LỄ được mở
+    // lại sau lần chạy kế tiếp, dù trên màn hình nó vẫn ghi "Nghỉ lễ".
+    const closedNow = closedShiftIdsOfRegWeek(currentRegWeek);
     elements.matrixCheckboxes?.forEach(cb => {
-      cb.disabled = !canRegisterShifts;
+      cb.disabled = !canRegisterShifts || closedNow.indexOf(cb.value) >= 0;
     });
 
     // Cập nhật nhãn nút Submit nếu cổng đóng
@@ -1271,7 +1698,7 @@ function paintSlotAvailability() {
         setMssvFieldState(null);
       }
 
-      monthlyAvailableShifts = { 1: [], 2: [], 3: [], 4: [] };
+      monthlyAvailableShifts = emptyMonthlyShifts();
       syncCheckboxesWithActiveWeek();
       updateSelectedCount();
       updateSubmitButtonState();
@@ -1316,8 +1743,7 @@ function paintSlotAvailability() {
 
     let step = forceStep;
     if (!step) {
-      const total = [1, 2, 3, 4]
-        .reduce((sum, w) => sum + ((monthlyAvailableShifts[w] || []).length), 0);
+      const total = weekShiftCounts().reduce((sum, c) => sum + c, 0);
       if (!detectedStudent) step = '1';
       else if (total === 0) step = '2';
       else step = '3';
@@ -1345,25 +1771,25 @@ function paintSlotAvailability() {
       elements.inputPhone.value = '';
     }
 
-    // Nạp lại ca rảnh theo từng tuần (monthlyAvailableShifts)
+    // Nạp lại ca rảnh theo từng tuần (monthlyAvailableShifts).
+    //
+    // Khung đọc về là {1 … N} CỦA THÁNG ĐANG MỞ: hồ sơ đã lưu không mang mốc
+    // tháng nào, nên một khoá '5' còn sót của kỳ 5 tuần trước KHÔNG được mang
+    // sang một tháng 4 tuần (sẽ thành ca rảnh mà sinh viên chưa bao giờ chọn
+    // cho tháng này). Ngược lại, tháng 5 tuần đọc đủ cả khoá '5'.
+    const shape = emptyMonthlyShifts();
+    const weekNums = regWeekNumbers();
     if (student.monthlyAvailableShifts && typeof student.monthlyAvailableShifts === 'object') {
-      monthlyAvailableShifts = {
-        1: Array.isArray(student.monthlyAvailableShifts[1]) ? [...student.monthlyAvailableShifts[1]] : [],
-        2: Array.isArray(student.monthlyAvailableShifts[2]) ? [...student.monthlyAvailableShifts[2]] : [],
-        3: Array.isArray(student.monthlyAvailableShifts[3]) ? [...student.monthlyAvailableShifts[3]] : [],
-        4: Array.isArray(student.monthlyAvailableShifts[4]) ? [...student.monthlyAvailableShifts[4]] : []
-      };
+      weekNums.forEach(w => {
+        const list = student.monthlyAvailableShifts[w];
+        shape[w] = Array.isArray(list) ? [...list] : [];
+      });
     } else if (Array.isArray(student.availableShifts) && student.availableShifts.length > 0) {
-      // Tương thích ngược: Điền đều cho cả 4 tuần
-      monthlyAvailableShifts = {
-        1: [...student.availableShifts],
-        2: [...student.availableShifts],
-        3: [...student.availableShifts],
-        4: [...student.availableShifts]
-      };
-    } else {
-      monthlyAvailableShifts = { 1: [], 2: [], 3: [], 4: [] };
+      // Tương thích ngược: Điền đều cho cả N tuần
+      weekNums.forEach(w => { shape[w] = [...student.availableShifts]; });
     }
+    monthlyAvailableShifts = shape;
+    pruneClosedShiftsFromMonth();
 
     syncCheckboxesWithActiveWeek();
     updateSelectedCount();
@@ -1389,7 +1815,7 @@ function paintSlotAvailability() {
       if (parent) parent.classList.remove('pre-checked');
     });
     if (resetInputs) {
-      monthlyAvailableShifts = { 1: [], 2: [], 3: [], 4: [] };
+      monthlyAvailableShifts = emptyMonthlyShifts();
       syncCheckboxesWithActiveWeek();
       updateSelectedCount();
     }
@@ -1400,13 +1826,13 @@ function paintSlotAvailability() {
    * Xóa các ca rảnh đã chọn của tuần hiện tại (Task 3)
    */
   function clearCurrentWeekShifts() {
-    if (currentRegWeek >= 1 && currentRegWeek <= 4) {
+    if (isConcreteRegWeek(currentRegWeek)) {
       monthlyAvailableShifts[currentRegWeek] = [];
       syncCheckboxesWithActiveWeek();
       updateSelectedCount();
       showToast(`Đã xóa sạch ca rảnh của Tuần ${currentRegWeek}.`, 'info');
-    } else if (currentRegWeek === 'all') {
-      showToast('Vui lòng chọn một tuần cụ thể (Tuần 1 - Tuần 4) để xóa ca tuần đó.', 'warning');
+    } else {
+      showToast(`Vui lòng chọn một tuần cụ thể (Tuần 1 - Tuần ${regWeekCount()}) để xóa ca tuần đó.`, 'warning');
     }
   }
 
@@ -1417,7 +1843,7 @@ function paintSlotAvailability() {
     const confirmed = confirm('Bạn có chắc muốn xóa sạch toàn bộ ca rảnh trong tháng này (về 0 ca)?');
     if (!confirmed) return;
 
-    monthlyAvailableShifts = { 1: [], 2: [], 3: [], 4: [] };
+    monthlyAvailableShifts = emptyMonthlyShifts();
     syncCheckboxesWithActiveWeek();
     updateSelectedCount();
     if (currentRegWeek === 'all') {
@@ -1438,7 +1864,7 @@ function paintSlotAvailability() {
       if (existingIndex !== -1) {
         students[existingIndex] = {
           ...students[existingIndex],
-          monthlyAvailableShifts: { 1: [], 2: [], 3: [], 4: [] },
+          monthlyAvailableShifts: emptyMonthlyShifts(),
           availableShifts: [],
           updatedAt: Date.now()
         };
@@ -1446,7 +1872,7 @@ function paintSlotAvailability() {
         submitRegistrationRequestToCloud(
           students[existingIndex],
           studentId,
-          { 1: [], 2: [], 3: [], 4: [] },
+          emptyMonthlyShifts(),
           []
         );
         handleMssvAutoDetect();
@@ -1465,7 +1891,14 @@ function paintSlotAvailability() {
   }
 
   function handleShiftCheckboxToggle(cb) {
-    if (currentRegWeek >= 1 && currentRegWeek <= 4) {
+    // Ca của ngày nghỉ lễ không bao giờ được ghi vào ca rảnh, kể cả khi ô bị
+    // tick bằng cách nào khác (script, dữ liệu cũ).
+    if (cb.disabled || isClosedShiftOfWeek(currentRegWeek, cb.value)) {
+      cb.checked = false;
+      updateCheckboxVisual(cb);
+      return;
+    }
+    if (isConcreteRegWeek(currentRegWeek)) {
       const activeList = new Set(monthlyAvailableShifts[currentRegWeek] || []);
       if (cb.checked) {
         activeList.add(cb.value);
@@ -1479,7 +1912,7 @@ function paintSlotAvailability() {
   }
 
   function handleQuickCopyCurrentWeekToMonth() {
-    const srcWeek = (currentRegWeek >= 1 && currentRegWeek <= 4) ? currentRegWeek : 1;
+    const srcWeek = isConcreteRegWeek(currentRegWeek) ? currentRegWeek : 1;
     const currentWeekShifts = [...(monthlyAvailableShifts[srcWeek] || [])];
     
     if (currentWeekShifts.length === 0) {
@@ -1487,9 +1920,9 @@ function paintSlotAvailability() {
       return;
     }
 
-    for (let w = 1; w <= 4; w++) {
-      monthlyAvailableShifts[w] = [...currentWeekShifts];
-    }
+    regWeekNumbers().forEach(w => {
+      monthlyAvailableShifts[w] = withoutClosedShifts(w, currentWeekShifts);
+    });
 
     syncCheckboxesWithActiveWeek();
     updateSelectedCount();
@@ -1500,37 +1933,39 @@ function paintSlotAvailability() {
   }
 
   function handleQuickMorningAllMonth() {
-    const morningShifts = ['T2_S', 'T3_S', 'T4_S', 'T5_S', 'T6_S'];
-    for (let w = 1; w <= 4; w++) {
+    const morningShifts = DAY_KEYS.map(k => `${k}_S`);
+    const weeks = regWeekNumbers();
+    weeks.forEach(w => {
       const set = new Set(monthlyAvailableShifts[w] || []);
       morningShifts.forEach(s => set.add(s));
-      monthlyAvailableShifts[w] = Array.from(set);
-    }
+      monthlyAvailableShifts[w] = withoutClosedShifts(w, Array.from(set));
+    });
     syncCheckboxesWithActiveWeek();
     updateSelectedCount();
     if (currentRegWeek === 'all') {
       renderMonthOverview();
     }
-    showToast('☀️ Đã chọn tất cả ca Sáng (Thứ 2 - Thứ 6) cho cả 4 tuần trong tháng!', 'info');
+    showToast(`☀️ Đã chọn tất cả ca Sáng (Thứ 2 - Thứ 6) cho cả ${weeks.length} tuần trong tháng!`, 'info');
   }
 
   function handleQuickAfternoonAllMonth() {
-    const afternoonShifts = ['T2_C', 'T3_C', 'T4_C', 'T5_C', 'T6_C'];
-    for (let w = 1; w <= 4; w++) {
+    const afternoonShifts = DAY_KEYS.map(k => `${k}_C`);
+    const weeks = regWeekNumbers();
+    weeks.forEach(w => {
       const set = new Set(monthlyAvailableShifts[w] || []);
       afternoonShifts.forEach(s => set.add(s));
-      monthlyAvailableShifts[w] = Array.from(set);
-    }
+      monthlyAvailableShifts[w] = withoutClosedShifts(w, Array.from(set));
+    });
     syncCheckboxesWithActiveWeek();
     updateSelectedCount();
     if (currentRegWeek === 'all') {
       renderMonthOverview();
     }
-    showToast('⛅ Đã chọn tất cả ca Chiều (Thứ 2 - Thứ 6) cho cả 4 tuần trong tháng!', 'info');
+    showToast(`⛅ Đã chọn tất cả ca Chiều (Thứ 2 - Thứ 6) cho cả ${weeks.length} tuần trong tháng!`, 'info');
   }
 
   function handleQuickClearAllMonth() {
-    monthlyAvailableShifts = { 1: [], 2: [], 3: [], 4: [] };
+    monthlyAvailableShifts = emptyMonthlyShifts();
     syncCheckboxesWithActiveWeek();
     updateSelectedCount();
     if (currentRegWeek === 'all') {
@@ -1568,7 +2003,7 @@ function paintSlotAvailability() {
       }
       if (elements.currentWeekLabel) {
         const cur = getActiveMonth();
-        elements.currentWeekLabel.innerHTML = `📊 Đang xem: <strong>Tổng Quan Lịch Rảnh Trọn ${escapeHtml(formatMonthLabel(cur.month, cur.year))} (4 Tuần)</strong>`;
+        elements.currentWeekLabel.innerHTML = `📊 Đang xem: <strong>Tổng Quan Lịch Rảnh Trọn ${escapeHtml(formatMonthLabel(cur.month, cur.year))} (${regWeekCount()} Tuần)</strong>`;
       }
     } else {
       // Hiển thị bảng chọn ca tuần cụ thể
@@ -1582,7 +2017,7 @@ function paintSlotAvailability() {
           elements.currentWeekLabel.innerHTML = `📍 Đang chọn ca cho: <strong>${escapeHtml(weekCfg.name)} (${escapeHtml(weekCfg.fullRange)})</strong>`;
         }
         // Cập nhật badge ngày trên tiêu đề từng cột T2 -> T6
-        ['T2', 'T3', 'T4', 'T5', 'T6'].forEach(dayKey => {
+        DAY_KEYS.forEach(dayKey => {
           const badgeEl = elements.dateBadges ? elements.dateBadges[dayKey] : null;
           if (badgeEl && weekCfg.days[dayKey]) {
             badgeEl.textContent = weekCfg.days[dayKey].dateStr;
@@ -1609,10 +2044,13 @@ function paintSlotAvailability() {
   }
 
   function syncCheckboxesWithActiveWeek() {
-    if (currentRegWeek < 1 || currentRegWeek > 4) return;
+    // Tuần 5 của tháng 5 tuần cũng phải đi qua đây: trước đây chặn ở `> 4`
+    // nên ma trận tuần 5 luôn vẽ rỗng dù dữ liệu có thật.
+    if (!isConcreteRegWeek(currentRegWeek)) return;
+    const closed = closedShiftIdsOfRegWeek(currentRegWeek);
     const activeList = monthlyAvailableShifts[currentRegWeek] || [];
     elements.matrixCheckboxes?.forEach(cb => {
-      const isChecked = activeList.includes(cb.value);
+      const isChecked = activeList.includes(cb.value) && closed.indexOf(cb.value) < 0;
       cb.checked = isChecked;
       updateCheckboxVisual(cb);
     });
@@ -1638,25 +2076,31 @@ function paintSlotAvailability() {
           <div class="overview-days-grid">
       `;
 
-      ['T2', 'T3', 'T4', 'T5', 'T6'].forEach(dayKey => {
+      DAY_KEYS.forEach(dayKey => {
         const dInfo = cfg.days[dayKey];
         const hasS = wShifts.includes(`${dayKey}_S`);
         const hasC = wShifts.includes(`${dayKey}_C`);
 
-        html += `
-          <div class="overview-day-row">
-            <div class="overview-day-info">
-              <span>${dInfo.name}</span>
-              <span class="overview-day-date">(${dInfo.dateStr})</span>
-            </div>
-            <div class="overview-shifts-status">
+        // Ngày nghỉ lễ: cả hai ca đều ĐÓNG. Nói bằng CHỮ ngay trong ô, không
+        // để người đọc tự suy ra từ việc hai pill đều xám như ngày chưa chọn.
+        const status = dInfo.holiday
+          ? `<span class="overview-shift-pill overview-shift-pill--holiday">🎉 ${escapeHtml(HOLIDAY_LABEL)}${dInfo.holidayName ? ` · ${escapeHtml(dInfo.holidayName)}` : ''}</span>`
+          : `
               <span class="overview-shift-pill ${hasS ? 'active' : 'inactive'}">
                 ${hasS ? '☀️ Sáng' : 'Sáng'}
               </span>
               <span class="overview-shift-pill ${hasC ? 'active' : 'inactive'}">
                 ${hasC ? '⛅ Chiều' : 'Chiều'}
               </span>
+            `;
+
+        html += `
+          <div class="overview-day-row${dInfo.holiday ? ' is-holiday' : ''}">
+            <div class="overview-day-info">
+              <span>${dInfo.name}</span>
+              <span class="overview-day-date">(${dInfo.dateStr})</span>
             </div>
+            <div class="overview-shifts-status">${status}</div>
           </div>
         `;
       });
@@ -1679,14 +2123,35 @@ function paintSlotAvailability() {
    * Chuyển từ chế độ "Xem cả tháng" sang chỉnh sửa một tuần cụ thể.
    * (Nút ✏️ trong bảng tổng quan trước đây gọi hàm này nhưng hàm chưa
    *  tồn tại, khiến nút bấm không có tác dụng gì.)
-   * @param {number} week - 1..4
+   * @param {number} week - 1 … N (N = số tuần của tháng đang mở đăng ký)
    */
   window.studentSwitchToWeek = (week) => {
-    const w = Math.min(Math.max(parseInt(week, 10) || 1, 1), 4);
+    // Kẹp theo N THẬT: kẹp cứng vào 4 làm nút ✏️ của thẻ "Tuần 5" mở SAI tuần
+    // (tuần 4) mà không báo gì.
+    const w = Math.min(Math.max(parseInt(week, 10) || 1, 1), regWeekCount());
     switchRegWeek(w);
     if (elements.studentMatrixArea) {
       elements.studentMatrixArea.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     }
+  };
+
+  /**
+   * Hai nút ‹ › cạnh nhãn tuần (index.html) bước một tuần trong phạm vi 1 … N.
+   *
+   * Trước đây hai nút đó mang cả biểu thức kẹp `Math.min(..., 4)` NGAY TRONG
+   * thuộc tính onclick, nên số tuần của tháng bị viết cứng trong HTML ở một
+   * chỗ không ai nghĩ tới. Nay HTML chỉ nói "lùi/tiến một tuần", còn N do
+   * MonthCalendarHelper quyết định.
+   *
+   * @param {number} delta -1 (tuần trước) hoặc +1 (tuần sau).
+   */
+  window.studentStepRegWeek = (delta) => {
+    const n = regWeekCount();
+    const step = (parseInt(delta, 10) || 0) < 0 ? -1 : 1;
+    const cur = parseInt(currentRegWeek, 10);
+    // Đang ở "Cả Tháng": ‹ về tuần cuối, › về Tuần 1.
+    const next = isNaN(cur) ? (step < 0 ? n : 1) : cur + step;
+    window.studentSwitchToWeek(Math.min(Math.max(next, 1), n));
   };
 
   function updateCheckboxVisual(cb) {
@@ -1701,18 +2166,16 @@ function paintSlotAvailability() {
   }
 
   function updateSelectedCount() {
-    const c1 = (monthlyAvailableShifts[1] || []).length;
-    const c2 = (monthlyAvailableShifts[2] || []).length;
-    const c3 = (monthlyAvailableShifts[3] || []).length;
-    const c4 = (monthlyAvailableShifts[4] || []).length;
-    const total = c1 + c2 + c3 + c4;
+    const counts = weekShiftCounts();
+    const total = counts.reduce((sum, c) => sum + c, 0);
 
-    // Update tab badges
+    // Update tab badges (đủ N tuần — tuần 5 có huy hiệu riêng, không gộp vào
+    // tuần 4, nếu không con số trên tab nói sai về tuần của nó)
     if (elements.badgeWeekCounts) {
-      if (elements.badgeWeekCounts[1]) elements.badgeWeekCounts[1].textContent = `${c1} ca`;
-      if (elements.badgeWeekCounts[2]) elements.badgeWeekCounts[2].textContent = `${c2} ca`;
-      if (elements.badgeWeekCounts[3]) elements.badgeWeekCounts[3].textContent = `${c3} ca`;
-      if (elements.badgeWeekCounts[4]) elements.badgeWeekCounts[4].textContent = `${c4} ca`;
+      counts.forEach((c, idx) => {
+        const badge = elements.badgeWeekCounts[idx + 1];
+        if (badge) badge.textContent = `${c} ca`;
+      });
       if (elements.badgeWeekCounts.all) elements.badgeWeekCounts.all.textContent = `${total} ca`;
     }
 
@@ -1723,7 +2186,7 @@ function paintSlotAvailability() {
       // thoại. Chuỗi hiển thị không đổi một ký tự nào (E2E so "40 ca đã chọn").
       elements.selectedCountDisplay.innerHTML = `
         <span class="counter-total"><b>${total}</b> ca đã chọn / tháng</span>
-        <span class="counter-breakdown">T1: ${c1} • T2: ${c2} • T3: ${c3} • T4: ${c4}</span>
+        <span class="counter-breakdown">${weekBreakdownText(counts)}</span>
       `;
       try {
         elements.selectedCountDisplay.classList.remove('counter-pop');
@@ -1757,19 +2220,20 @@ function paintSlotAvailability() {
       return;
     }
     const activeM = getActiveMonth();
-    const cleanShifts = {
-      1: [...((shifts && shifts[1]) || [])],
-      2: [...((shifts && shifts[2]) || [])],
-      3: [...((shifts && shifts[3]) || [])],
-      4: [...((shifts && shifts[4]) || [])]
-    };
+    // Khung {1 … N} theo ĐÚNG số tuần của tháng được gửi kèm trong `month`:
+    // phía nhận (cloud_sync) đọc được tháng nên suy ra được N, còn ở đây một
+    // khung cứng 4 khoá sẽ bỏ rơi tuần 5 ngay trước khi lên mạng.
+    const cleanShifts = {};
+    regWeekNumbers().forEach(w => {
+      cleanShifts[w] = [...((shifts && shifts[w]) || [])];
+    });
     window.CloudSyncManager.submitRegistration(studentId, {
       fullName: (existingStudent && existingStudent.fullName) || '',
       month: { month: activeM.month, year: activeM.year },
       shifts: cleanShifts,
       // Firebase bỏ mảng rỗng: đăng ký 0 ca sẽ mất `shifts`. shiftCount giữ lại
       // ý định "đã đăng ký và chọn 0 ca" để Rules chấp nhận và admin xoá ca cũ.
-      shiftCount: [1, 2, 3, 4].reduce((sum, w) => sum + cleanShifts[w].length, 0),
+      shiftCount: Object.keys(cleanShifts).reduce((sum, w) => sum + cleanShifts[w].length, 0),
       availableShifts: [...(availableShifts || [])],
       submittedAt: new Date().toISOString(),
       status: 'registered'
@@ -1843,30 +2307,28 @@ function paintSlotAvailability() {
 
     const existingStudent = students[existingIndex];
 
-    const c1 = (monthlyAvailableShifts[1] || []).length;
-    const c2 = (monthlyAvailableShifts[2] || []).length;
-    const c3 = (monthlyAvailableShifts[3] || []).length;
-    const c4 = (monthlyAvailableShifts[4] || []).length;
-    const totalMonthShifts = c1 + c2 + c3 + c4;
+    // Ca của ngày nghỉ lễ không bao giờ được gửi đi: Ban Điều Hành không xếp
+    // được chúng, mà con số "N ca rảnh" lại tính cả.
+    pruneClosedShiftsFromMonth();
 
-    // Hợp nhất (Union) toàn bộ ca rảnh trong tháng
-    const unionShiftsSet = new Set([
-      ...(monthlyAvailableShifts[1] || []),
-      ...(monthlyAvailableShifts[2] || []),
-      ...(monthlyAvailableShifts[3] || []),
-      ...(monthlyAvailableShifts[4] || [])
-    ]);
+    const weekNums = regWeekNumbers();
+    const counts = weekShiftCounts();
+    const totalMonthShifts = counts.reduce((sum, c) => sum + c, 0);
+
+    // Hợp nhất (Union) toàn bộ ca rảnh trong tháng — ĐỦ N tuần
+    const unionShiftsSet = new Set();
+    const monthlyToSave = {};
+    weekNums.forEach(w => {
+      const list = monthlyAvailableShifts[w] || [];
+      monthlyToSave[w] = [...list];
+      list.forEach(id => unionShiftsSet.add(id));
+    });
     const availableShifts = Array.from(unionShiftsSet);
 
     // Cập nhật bản ghi sinh viên trong danh sách có sẵn
     students[existingIndex] = {
       ...existingStudent,
-      monthlyAvailableShifts: {
-        1: [...(monthlyAvailableShifts[1] || [])],
-        2: [...(monthlyAvailableShifts[2] || [])],
-        3: [...(monthlyAvailableShifts[3] || [])],
-        4: [...(monthlyAvailableShifts[4] || [])]
-      },
+      monthlyAvailableShifts: monthlyToSave,
       availableShifts: availableShifts,
       updatedAt: Date.now()
     };
@@ -1886,7 +2348,7 @@ function paintSlotAvailability() {
       showToast('🎉 Đã ghi nhận đăng ký của bạn: 0 ca rảnh (nghỉ tháng này)!', 'success');
     } else {
       const activeM = getActiveMonth();
-      showSuccessBanner(`Cập nhật thành công! Đã lưu <strong>${totalMonthShifts} ca rảnh trong ${escapeHtml(formatMonthLabel(activeM.month, activeM.year))}</strong> (T1: ${c1}, T2: ${c2}, T3: ${c3}, T4: ${c4}) cho CTV: <strong>${escapeHtml(existingStudent.fullName)}</strong> (MSSV: <strong>${escapeHtml(studentId)}</strong>). Ban Điều Hành sẽ thấy ca rảnh và xếp lịch sau — <strong>không cần chờ duyệt</strong>.`);
+      showSuccessBanner(`Cập nhật thành công! Đã lưu <strong>${totalMonthShifts} ca rảnh trong ${escapeHtml(formatMonthLabel(activeM.month, activeM.year))}</strong> (${counts.map((c, i) => `T${i + 1}: ${c}`).join(', ')}) cho CTV: <strong>${escapeHtml(existingStudent.fullName)}</strong> (MSSV: <strong>${escapeHtml(studentId)}</strong>). Ban Điều Hành sẽ thấy ca rảnh và xếp lịch sau — <strong>không cần chờ duyệt</strong>.`);
       showToast(`Đã cập nhật ${totalMonthShifts} ca rảnh của bạn trong tháng thành công!`, 'success');
     }
 
@@ -2028,13 +2490,14 @@ function paintSlotAvailability() {
 
   /** Chuỗi tuần hiện hành, tính từ dữ liệu thật đang có trên máy. */
   function currentWeekSequence() {
-    const cur = getActiveMonth();
-    const prev = getPrevActiveMonth();
-    const curCfg = buildMonthWeeksConfig(cur.month, cur.year);
+    // Danh sách tuần theo ĐÚNG lịch đã lưu của từng tháng (D3): tháng 5 tuần
+    // cho 5 mốc, tháng lưu trữ 4 tuần chỉ cho 4 mốc — bước tuần không bao giờ
+    // đi tới một tuần mà bản lưu không có.
+    const curCfg = weeksConfigOfMonthView('current');
     const hasPrevData = !!getPrevMonthSchedule();
 
     if (hasPrevData) {
-      return buildTimetableWeekSequence(buildMonthWeeksConfig(prev.month, prev.year), curCfg, true);
+      return buildTimetableWeekSequence(weeksConfigOfMonthView('prev'), curCfg, true);
     }
 
     // Máy KHÔNG có lịch lưu trữ tháng trước nhưng người xem vẫn bấm được tab
@@ -2061,10 +2524,30 @@ function paintSlotAvailability() {
     }
   }
 
+  /** Lịch tháng đang hiển thị trên một trong hai tab tháng ('current' | 'prev'). */
+  function scheduleOfMonthView(which) {
+    try {
+      return which === 'prev' ? getPrevMonthSchedule() : readMonthScheduleStore();
+    } catch (err) {
+      return null;
+    }
+  }
+
+  /**
+   * Cấu hình tuần của một tab tháng. Có lịch đã lưu thì ĐỌC THEO BẢN LƯU
+   * (nguồn sự thật cho chính nó), chưa có lịch thì mới dựng theo quy tắc hiện
+   * hành để thanh điều hướng còn chỗ mà đứng.
+   */
+  function weeksConfigOfMonthView(which) {
+    const target = which === 'prev' ? getPrevActiveMonth() : getActiveMonth();
+    const sched = scheduleOfMonthView(which);
+    if (sched) return storedWeeksConfig(sched, target.month, target.year);
+    return buildMonthWeeksConfig(target.month, target.year);
+  }
+
   /** Cấu hình tuần của tháng đang được chọn trên hai tab tháng. */
   function weeksConfigOfSelectedMonth() {
-    const target = selectedMonth === 'prev' ? getPrevActiveMonth() : getActiveMonth();
-    return buildMonthWeeksConfig(target.month, target.year);
+    return weeksConfigOfMonthView(selectedMonth);
   }
 
   /**
@@ -2080,10 +2563,22 @@ function paintSlotAvailability() {
     return resolveTodayWeek(getCurrentMonthWeeksConfig(), new Date());
   }
 
+  /**
+   * Kẹp số tuần vào phạm vi tuần CÓ THẬT của tháng đang xem.
+   * Thiếu bước này, một tuần ngoài phạm vi khiến stepWeekSequence() trả null
+   * ở cả hai chiều -> cả hai nút bước tuần bị tắt và người xem mắc kẹt.
+   */
+  function clampViewWeek(week, which) {
+    const list = weeksConfigOfMonthView(which || selectedMonth);
+    const n = list.length || 1;
+    const w = parseInt(week, 10) || 1;
+    return Math.min(Math.max(w, 1), n);
+  }
+
   /** Mở lịch ở tuần chứa hôm nay (luôn thuộc tháng đang áp dụng). */
   function goToTodayWeek() {
     selectedMonth = 'current';
-    viewWeek = todayWeekInfo().week;
+    viewWeek = clampViewWeek(todayWeekInfo().week, 'current');
     updateMonthSwitcherUI();
     renderCommonSchedule();
   }
@@ -2104,7 +2599,7 @@ function paintSlotAvailability() {
    */
   function initTimetableWeekSelection() {
     selectedMonth = 'current';
-    viewWeek = todayWeekInfo().week;
+    viewWeek = clampViewWeek(todayWeekInfo().week, 'current');
   }
 
   /**
@@ -2140,7 +2635,11 @@ function paintSlotAvailability() {
     }
 
     if (elements.weekLabel) {
-      const cfg = weeksConfigOfSelectedMonth()[Math.min(Math.max(1, viewWeek), 4) - 1];
+      // Nhãn phải lấy ĐÚNG tuần đang xem: kẹp cứng vào 4 làm tuần 5 in ra
+      // ngày của tuần 4 trong vùng aria-live — đọc cho người dùng trình đọc
+      // màn hình một ngày tháng SAI.
+      const weeksOfView = weeksConfigOfSelectedMonth();
+      const cfg = weeksOfView[clampViewWeek(viewWeek) - 1];
       const monthObj = selectedMonth === 'prev' ? getPrevActiveMonth() : getActiveMonth();
       const monthLabel = formatMonthLabel(monthObj.month, monthObj.year);
       // Biên của chuỗi tuần được nói bằng CHỮ ở đây, không chỉ bằng nút bị
@@ -2179,6 +2678,30 @@ function paintSlotAvailability() {
   }
 
   /**
+   * Bảng phân công của tuần `week` trong một lịch tháng đã lưu.
+   *
+   * KHÔNG BAO GIỜ đọc vượt quá `weeks.length` của bản lưu (D3): trước đây chỉ
+   * số bị kẹp vào 4, nên với tháng 5 tuần thì "Tuần 5" vẽ ra phân công của
+   * TUẦN 4 dưới nhãn "Tuần 5" — sinh viên đọc sai người, sai ngày.
+   *
+   * Bí danh `week1`/`week2` (dữ liệu kho 2 tuần kiểu cũ) chỉ dùng khi bản lưu
+   * KHÔNG có mảng weeks, nếu không nó sẽ hồi sinh lại đúng lỗi trên.
+   *
+   * @param {object} schedule Lịch tháng đã lưu.
+   * @param {number} week Tuần đang xem.
+   * @returns {object|null}
+   */
+  function weekResultOfSchedule(schedule, week) {
+    if (!schedule || typeof schedule !== 'object') return null;
+    const w = parseInt(week, 10) || 1;
+    if (Array.isArray(schedule.weeks) && schedule.weeks.length > 0) {
+      return (w >= 1 && w <= schedule.weeks.length) ? schedule.weeks[w - 1] : null;
+    }
+    if (w === 2 && schedule.week2) return schedule.week2;
+    return schedule.week1 || null;
+  }
+
+  /**
    * Hiển thị Lịch Trực Chung (Read-Only)
    * Hỗ trợ xem tháng đang áp dụng và tháng liền trước (tự động theo ACTIVE_MONTH)
    */
@@ -2203,14 +2726,12 @@ function paintSlotAvailability() {
       if (selectedMonth === 'prev') {
         const prevSched = getPrevMonthSchedule();
         if (prevSched) {
-          const wIdx = Math.min(Math.max(1, viewWeek), 4) - 1;
-          scheduleResult = prevSched.weeks?.[wIdx] || (viewWeek === 2 ? prevSched.week2 : prevSched.week1);
+          scheduleResult = weekResultOfSchedule(prevSched, viewWeek);
         }
       } else {
         const month = readMonthScheduleStore();
         if (month) {
-          const wIdx = Math.min(Math.max(1, viewWeek), 4) - 1;
-          scheduleResult = month.weeks?.[wIdx] || (viewWeek === 2 ? month.week2 : month.week1);
+          scheduleResult = weekResultOfSchedule(month, viewWeek);
         } else {
           scheduleResult = readWeekScheduleStore();
         }
@@ -2295,16 +2816,21 @@ function paintSlotAvailability() {
 
     let gridHtml = '';
 
-    // Ngày cụ thể của từng thứ (05/10, 06/10…) dùng cho agenda mobile.
+    // Ngày cụ thể của từng thứ (05/10, 06/10…) dùng cho agenda mobile, lấy từ
+    // LỊCH ĐÃ LƯU của tháng đang xem (D3) và đúng tuần đang xem — không kẹp
+    // vào 4, nếu không agenda điện thoại đóng ngày của tuần 4 lên ca tuần 5.
     let weekDates = {};
+    let weekClosedShifts = [];
     try {
-      const target = selectedMonth === 'prev' ? prevMonth : curMonth;
-      const weeksCfg = buildMonthWeeksConfig(target.month, target.year);
-      const wk = weeksCfg[Math.min(Math.max(1, viewWeek), 4) - 1];
+      const weeksCfg = weeksConfigOfSelectedMonth();
+      const wk = weeksCfg[clampViewWeek(viewWeek) - 1];
       if (wk && wk.days) weekDates = wk.days;
+      weekClosedShifts = holidayShiftIdsOf(wk);
     } catch (e) {
       weekDates = {};
+      weekClosedShifts = [];
     }
+    const closedSet = new Set(weekClosedShifts);
 
     gridHtml += `<div class="grid-cell grid-header"><span class="day-name">Ca / Ngày</span></div>`;
     days.forEach(day => {
@@ -2326,7 +2852,10 @@ function paintSlotAvailability() {
     days.forEach(day => {
       const shiftId = `${day.key}_S`;
       const slot = schedule[shiftId];
-      gridHtml += renderReadOnlyShiftSlot(shiftId, slot, slotHasLookupMssv(slot));
+      gridHtml += renderReadOnlyShiftSlot(shiftId, slot, slotHasLookupMssv(slot), {
+        closed: closedSet.has(shiftId),
+        holidayName: (weekDates[day.key] && weekDates[day.key].holidayName) || ''
+      });
     });
 
     // Chiều (13:00 - 16:30)
@@ -2339,7 +2868,10 @@ function paintSlotAvailability() {
     days.forEach(day => {
       const shiftId = `${day.key}_C`;
       const slot = schedule[shiftId];
-      gridHtml += renderReadOnlyShiftSlot(shiftId, slot, slotHasLookupMssv(slot));
+      gridHtml += renderReadOnlyShiftSlot(shiftId, slot, slotHasLookupMssv(slot), {
+        closed: closedSet.has(shiftId),
+        holidayName: (weekDates[day.key] && weekDates[day.key].holidayName) || ''
+      });
     });
 
     elements.timetableGrid.innerHTML = gridHtml;
@@ -2373,8 +2905,18 @@ function paintSlotAvailability() {
       const dateInfo = weekDates[day.key] || {};
       const dateStr = dateInfo.dateStr || '';
 
+      const isHolidayDay = dateInfo.holiday === true;
+
       const shiftsHtml = periods.map(period => {
         const slot = schedule[`${day.key}_${period.key}`];
+        // Ngày nghỉ lễ: nói rõ "Nghỉ lễ" thay cho "Chưa phân công".
+        if (isHolidayDay) {
+          const name = dateInfo.holidayName ? ` · ${escapeHtml(dateInfo.holidayName)}` : '';
+          return `<div class="sv-agenda-shift sv-slot-holiday">
+            <div class="sv-agenda-shift-head"><span>${period.label}</span><span>${period.time}</span></div>
+            <div class="sv-agenda-empty">🎉 ${escapeHtml(HOLIDAY_LABEL)}${name}</div>
+          </div>`;
+        }
         const members = [];
         slotMemberList(slot).forEach(member => {
           if (member.fullName) {
@@ -2398,7 +2940,7 @@ function paintSlotAvailability() {
           </div>`;
       }).join('');
 
-      return `<article class="sv-agenda-day" role="listitem">
+      return `<article class="sv-agenda-day${isHolidayDay ? ' is-holiday' : ''}" role="listitem">
           <header class="sv-agenda-day-head">
             <span class="sv-agenda-day-name">${day.name}</span>
             ${dateStr ? `<span class="sv-agenda-day-date">${escapeHtml(dateStr)}</span>` : ''}
@@ -2416,8 +2958,17 @@ function paintSlotAvailability() {
    * @param {string} shiftId Mã ca ('T2_S'…).
    * @param {Object} slot    Ô lịch trong scheduleTable.
    * @param {boolean} [isMine] Ca này thuộc MSSV đang tra cứu -> tô đỏ.
+   * @param {{closed?: boolean, holidayName?: string}} [dayInfo]
+   *        Ca của ngày nghỉ lễ: ô phải nói "Nghỉ lễ", KHÔNG phải "Trống" hay
+   *        "Đang xếp…" — hai chữ đó khiến người đọc chờ một phân công sẽ không
+   *        bao giờ tới.
    */
-  function renderReadOnlyShiftSlot(shiftId, slot, isMine = false) {
+  function renderReadOnlyShiftSlot(shiftId, slot, isMine = false, dayInfo = null) {
+    if (dayInfo && dayInfo.closed) {
+      const name = dayInfo.holidayName ? ` · ${escapeHtml(dayInfo.holidayName)}` : '';
+      return `<div class="grid-cell shift-duty-slot sv-slot-holiday">`
+        + `<div class="empty-state">🎉 ${escapeHtml(HOLIDAY_LABEL)}${name}</div></div>`;
+    }
     if (!slot) {
       return `<div class="grid-cell shift-duty-slot"><div class="empty-state">Trống</div></div>`;
     }
@@ -2642,19 +3193,26 @@ function paintSlotAvailability() {
    */
   function extractStudentShiftsFromSchedule(mssv, scheduleObj) {
     if (!scheduleObj || !mssv) return [];
+    // Số tuần lấy từ CHÍNH bản lưu (`weekNumber`), không từ vị trí trong mảng:
+    // một mảng tuần thưa hoặc đã xếp lại sẽ làm mọi nhãn "Tuần N", mọi lựa
+    // chọn trong hộp thoại Đổi Ca và cả lịch sử ca trực lệch đi đúng chỗ hổng.
     let weekTables = [];
     if (scheduleObj.weeks && scheduleObj.weeks.length > 0) {
-      weekTables = scheduleObj.weeks.map(w => w.scheduleTable);
+      weekTables = scheduleObj.weeks.map((w, idx) => ({
+        table: w && w.scheduleTable,
+        weekNum: parseInt(w && w.weekNumber, 10) || (idx + 1)
+      }));
     } else {
-      if (scheduleObj.week1) weekTables.push(scheduleObj.week1.scheduleTable);
-      if (scheduleObj.week2) weekTables.push(scheduleObj.week2.scheduleTable);
-      if (scheduleObj.scheduleTable) weekTables.push(scheduleObj.scheduleTable);
+      if (scheduleObj.week1) weekTables.push({ table: scheduleObj.week1.scheduleTable, weekNum: 1 });
+      if (scheduleObj.week2) weekTables.push({ table: scheduleObj.week2.scheduleTable, weekNum: 2 });
+      if (scheduleObj.scheduleTable) {
+        weekTables.push({ table: scheduleObj.scheduleTable, weekNum: weekTables.length + 1 });
+      }
     }
 
     const myShifts = [];
-    weekTables.forEach((table, idx) => {
+    weekTables.forEach(({ table, weekNum }) => {
       if (!table) return;
-      const weekNum = idx + 1;
       Object.entries(table).forEach(([shiftId, slot]) => {
         if (!slot) return;
         const members = slotMemberList(slot);
@@ -2861,23 +3419,30 @@ function paintSlotAvailability() {
    * Ngày diễn ra ca trực, suy ra từ MonthCalendarHelper.
    * shiftId dạng 'T2_S' -> lấy ngày Thứ Hai của tuần tương ứng.
    */
-  function resolveShiftDate(year, month, weekNum, shiftId) {
+  function resolveShiftDate(year, month, weekNum, shiftId, schedule) {
     const dayKey = String(shiftId || '').split('_')[0];
     if (!dayKey) return null;
 
     let weeks = [];
     try {
-      weeks = buildMonthWeeksConfig(month, year) || [];
+      // Lịch của CHÍNH tháng đã lưu (D3): tháng lưu trữ 4 tuần không được đọc
+      // bằng lịch 5 tuần hiện hành, và ngược lại.
+      weeks = (schedule ? storedWeeksConfig(schedule, month, year) : buildMonthWeeksConfig(month, year)) || [];
     } catch (e) {
       return null;
     }
 
     const week = weeks[parseInt(weekNum, 10) - 1];
     const day = week && week.days ? week.days[dayKey] : null;
-    const dateStr = day && day.dateStr;
-    if (!dateStr) return null;
+    if (!day) return null;
 
-    const parts = String(dateStr).split('/');
+    // `fullDate` mang ĐỦ NĂM, nên ca ngày 01/01 của tuần cuối tháng 12 ra
+    // 01/01/2027. Dựng ngày từ 'DD/MM' + năm của tháng cho ra 01/01/2026 và
+    // lịch sử ca trực dán nhãn "✓ Đã qua" cho một ca còn chưa tới.
+    const fromFull = parseIsoDateLocal(day.fullDate);
+    if (fromFull) return fromFull;
+
+    const parts = String(day.dateStr || '').split('/');
     if (parts.length !== 2) return null;
     const d = parseInt(parts[0], 10);
     const m = parseInt(parts[1], 10);
@@ -2890,7 +3455,9 @@ function paintSlotAvailability() {
     shift.timing = 'unknown';
     shift.dateLabel = '';
 
-    const date = resolveShiftDate(monthMeta.year, monthMeta.month, shift.weekNum, shift.shiftId);
+    const date = resolveShiftDate(
+      monthMeta.year, monthMeta.month, shift.weekNum, shift.shiftId, monthMeta.schedule
+    );
     if (date && !isNaN(date.getTime())) {
       shift.dateLabel = `${String(date.getDate()).padStart(2, '0')}/${String(date.getMonth() + 1).padStart(2, '0')}/${date.getFullYear()}`;
       const today = new Date();
@@ -3039,22 +3606,31 @@ function paintSlotAvailability() {
    */
   function findStudentAndShiftsByMssv(inputMssv) {
     const mssv = (inputMssv || '').trim().toLowerCase();
-    if (!mssv) return { studentInfo: null, myShifts: [] };
+    if (!mssv) return { studentInfo: null, myShifts: [], schedulePublished: true };
 
+    // D4: hộp thoại Đổi Ca phải đọc lịch qua ĐÚNG MỘT CỬA với bảng lịch trực và
+    // ô tra cứu (readMonthScheduleStore), không đọc thẳng localStorage. Bản
+    // công bố lệch lịch — hoặc của tháng khác — bị chốt chặn trả null; đọc
+    // thẳng store thì hộp thoại vẫn nạp những ca đó và sinh viên gửi lên Cloud
+    // một đề xuất mang cặp (weekNum, shiftId) trỏ vào NGÀY KHÁC ngày thật.
     let weekTables = [];
+    let schedulePublished = false;
     try {
-      const rawMonth = localStorage.getItem(STORAGE_KEYS.MONTH_SCHEDULE) || localStorage.getItem(STORAGE_KEYS.TWO_WEEK_SCHEDULE);
-      if (rawMonth) {
-        const parsed = JSON.parse(rawMonth);
-        if (parsed.weeks && parsed.weeks.length > 0) {
-          weekTables = parsed.weeks.map(w => w.scheduleTable);
-        } else {
-          if (parsed.week1) weekTables.push(parsed.week1.scheduleTable);
-          if (parsed.week2) weekTables.push(parsed.week2.scheduleTable);
-        }
-      } else {
-        const raw = localStorage.getItem(STORAGE_KEYS.SCHEDULE);
-        if (raw) weekTables.push(JSON.parse(raw)?.scheduleTable);
+      const monthSched = readMonthScheduleStore();
+      const sched = monthSched || readWeekScheduleStore();
+      schedulePublished = !!sched;
+      if (monthSched && Array.isArray(monthSched.weeks) && monthSched.weeks.length > 0) {
+        // Giữ `weekNumber` của bản lưu: hộp thoại Đổi Ca gửi weekNum lên
+        // Cloud, một số tuần lệch là một đề xuất đổi SAI CA.
+        weekTables = monthSched.weeks.map((w, idx) => ({
+          table: w && w.scheduleTable,
+          weekNum: parseInt(w && w.weekNumber, 10) || (idx + 1)
+        }));
+      } else if (monthSched) {
+        if (monthSched.week1) weekTables.push({ table: monthSched.week1.scheduleTable, weekNum: 1 });
+        if (monthSched.week2) weekTables.push({ table: monthSched.week2.scheduleTable, weekNum: 2 });
+      } else if (sched) {
+        weekTables.push({ table: sched.scheduleTable, weekNum: 1 });
       }
     } catch (err) {
       console.error(err);
@@ -3108,19 +3684,36 @@ function paintSlotAvailability() {
       });
     }
 
-    weekTables.forEach((table, idx) => {
-      findInTable(table, idx + 1);
+    weekTables.forEach(({ table, weekNum }) => {
+      findInTable(table, weekNum);
     });
 
-    return { studentInfo, myShifts };
+    return { studentInfo, myShifts, schedulePublished };
   }
 
   function loadStudentShiftsForSwap(mssv, preselectedShiftId = null, preselectedWeek = null) {
     if (!mssv) return;
-    const { studentInfo, myShifts } = findStudentAndShiftsByMssv(mssv);
+    const { studentInfo, myShifts, schedulePublished } = findStudentAndShiftsByMssv(mssv);
 
     if (elements.inputSwapSenderMssv) {
       elements.inputSwapSenderMssv.value = mssv;
+    }
+
+    // Chưa có lịch công bố nào đọc được (chưa xếp, hoặc bản công bố bị chốt
+    // chặn D4 vì lệch lịch / sai tháng): nói ĐÚNG lý do và không mở một ca nào
+    // để chọn. Đây cũng là câu mà bảng lịch trực và ô tra cứu đang hiện.
+    if (!schedulePublished) {
+      currentLookupStudent = studentInfo || null;
+      currentLookupShifts = [];
+      if (elements.swapSenderStatusMsg) {
+        elements.swapSenderStatusMsg.innerHTML = `<span class="sv-swap-status-line sv-swap-status-line--warn">${svIcon('info')}<span>Lịch trực chính thức của tháng này <strong>chưa được công bố</strong>. Ban Điều Hành đang hoàn thiện phân công ca trực — bạn chưa thể đề xuất đổi ca.</span></span>`;
+      }
+      if (elements.swapSenderRoleBadge) elements.swapSenderRoleBadge.style.display = 'none';
+      if (elements.selectMyShift) {
+        elements.selectMyShift.innerHTML = `<option value="">-- Lịch trực chưa được công bố --</option>`;
+      }
+      if (elements.swapMyHistorySection) elements.swapMyHistorySection.style.display = 'none';
+      return;
     }
 
     if (!studentInfo && myShifts.length === 0) {
@@ -3144,7 +3737,7 @@ function paintSlotAvailability() {
 
     if (myShifts.length === 0) {
       if (elements.swapSenderStatusMsg) {
-        elements.swapSenderStatusMsg.innerHTML = `<span class="sv-swap-status-line sv-swap-status-line--warn">${svIcon('info')}<span>Chào <strong>${escapeHtml(currentLookupStudent.fullName)}</strong>! Bạn chưa được xếp ca trực nào trong lịch 4 tuần nên chưa thể đổi ca.</span></span>`;
+        elements.swapSenderStatusMsg.innerHTML = `<span class="sv-swap-status-line sv-swap-status-line--warn">${svIcon('info')}<span>Chào <strong>${escapeHtml(currentLookupStudent.fullName)}</strong>! Bạn chưa được xếp ca trực nào trong lịch tháng này nên chưa thể đổi ca.</span></span>`;
       }
       if (elements.selectMyShift) {
         elements.selectMyShift.innerHTML = `<option value="">-- Bạn chưa có ca trực nào để đổi --</option>`;
@@ -3383,16 +3976,32 @@ window.dispatchEvent(new CustomEvent('ts:data-changed', { detail: { keys: [STORA
         elements.inputStudentId.value = studentId;
       }
       if (monthlyShifts) {
-        monthlyAvailableShifts = {
-          1: [...(monthlyShifts[1] || [])],
-          2: [...(monthlyShifts[2] || [])],
-          3: [...(monthlyShifts[3] || [])],
-          4: [...(monthlyShifts[4] || [])]
-        };
+        const shape = emptyMonthlyShifts();
+        regWeekNumbers().forEach(w => { shape[w] = [...(monthlyShifts[w] || [])]; });
+        monthlyAvailableShifts = shape;
       }
       return processStudentRegistration();
     },
     getMonthlyShifts: () => monthlyAvailableShifts,
+    // Lịch 4|5 tuần: số tuần N, khung {1…N} và danh sách ca nghỉ lễ của tuần.
+    getRegWeekCount: regWeekCount,
+    // Các nút chọn nhanh: phải phủ ĐỦ N tuần và né ca nghỉ lễ.
+    copyCurrentWeekToMonth: handleQuickCopyCurrentWeekToMonth,
+    quickMorningAllMonth: handleQuickMorningAllMonth,
+    quickAfternoonAllMonth: handleQuickAfternoonAllMonth,
+    clearCurrentWeekShifts,
+    // Chạy lại mỗi 30 giây trong giao diện: không được mở lại ô nghỉ lễ.
+    evaluateRegistrationWindow,
+    getEmptyMonthlyShifts: emptyMonthlyShifts,
+    getClosedShiftIdsOfRegWeek: closedShiftIdsOfRegWeek,
+    // Admin chuyển kỳ ở tab khác: đây là hàm mà listener 'storage' gọi, nên
+    // test mô phỏng được việc N đổi ngay giữa phiên đăng ký.
+    syncMonthLabelsUI,
+    // Lịch đã lưu là nguồn sự thật cho chính nó (D3) + chốt chặn D4.
+    getStoredWeeksConfig: storedWeeksConfig,
+    getWeekResultOfSchedule: weekResultOfSchedule,
+    isMonthScheduleCalendarStale: monthScheduleCalendarIsStale,
+    resolveShiftDate,
     loadAllStudents,
     switchRegWeek,
     renderMonthOverview,

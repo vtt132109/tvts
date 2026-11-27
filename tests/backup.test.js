@@ -141,6 +141,9 @@ const adminJsPath = path.resolve(__dirname, '../js/admin.js');
 const adminJsContent = fs.readFileSync(adminJsPath, 'utf8');
 
 // Tiện ích dùng chung phải nạp trước (giống thứ tự <script> trong admin.html).
+// js/month_calendar.js: nguồn DUY NHẤT cho số tuần N (4 hoặc 5). Nạp trước
+// web_backup.js giống thứ tự <script> trong admin.html.
+eval(fs.readFileSync(path.resolve(__dirname, '..', 'js', 'month_calendar.js'), 'utf8'));
 eval(fs.readFileSync(path.resolve(__dirname, '../js/common.js'), 'utf8'));
 eval(fs.readFileSync(path.resolve(__dirname, '..', 'js', 'payroll_events.js'), 'utf8'));
 eval(fs.readFileSync(path.resolve(__dirname, '..', 'js', 'web_backup.js'), 'utf8'));
@@ -419,6 +422,73 @@ runTest('Tích hợp Khởi tạo Tháng Mới: Tự động tạo snapshot sao 
     'Tên bản sao lưu tự động phải thể hiện rõ snapshot tháng mới'
   );
   assert.strictEqual(backups[0].payload.students[0].studentId, '2001111', 'Snapshot phải lưu giữ đúng danh sách sinh viên cũ');
+});
+
+/// -----------------------------------------------------------------------------
+// THÁNG 4|5 TUẦN: stats.weekCount phải nói THẬT (D3)
+// -----------------------------------------------------------------------------
+// Bản sao lưu là đường khôi phục của tháng lưu trữ, nên con số tuần in trên
+// bảng sao lưu không được là hằng số 4: tháng 12/2026 trở đi có thể 5 tuần, còn
+// bản lưu của tháng cũ phải mãi là 4 tuần dù lịch hiện hành đã sang kỳ mới.
+function fakeStoredMonth(month, year, weekCount) {
+  const weeks = [];
+  for (let w = 1; w <= weekCount; w++) {
+    weeks.push({ weekNumber: w, month, year, scheduleTable: {} });
+  }
+  return {
+    monthKey: `${year}-${String(month).padStart(2, '0')}`,
+    month, year, totalWeeks: weekCount, weeks
+  };
+}
+
+// state.monthSchedule tồn tại xuyên suốt phiên admin, nên phải nạp lịch cần
+// kiểm tra qua ĐÚNG đường khôi phục bản sao lưu (đường duy nhất test có).
+async function loadStoredMonthIntoState(monthSchedule) {
+  mockLocalStorage.clear();
+  mockLocalStorage.setItem('ts_scheduler_web_backups_v1', JSON.stringify([{
+    id: 'wbk_setup_weeks',
+    name: 'Setup lịch tháng',
+    createdAt: Date.now(),
+    expiresAt: Date.now() + WebBackupManager.RETENTION_PERIOD_MS,
+    payload: {
+      students: [{ id: 's1', fullName: 'Nguyễn Văn Giả', studentId: 'FAKE2500010', role: 'old' }],
+      monthSchedule
+    }
+  }]));
+  global.confirm = () => true;
+  global.window.confirm = () => true;
+  await WebBackupManager.restoreFromWebBackup('wbk_setup_weeks');
+  mockLocalStorage.removeItem('ts_scheduler_web_backups_v1');
+}
+
+runTest('weekCount của bản sao lưu lấy theo SỐ TUẦN THẬT của lịch đã lưu (4 tuần)', async () => {
+  await loadStoredMonthIntoState(fakeStoredMonth(11, 2026, 4));
+
+  const backup = WebBackupManager.createWebBackup('Bản lưu tháng 4 tuần');
+  assert.strictEqual(backup.stats.weekCount, 4, 'Lịch 4 tuần -> weekCount = 4');
+});
+
+runTest('weekCount của bản sao lưu là 5 khi lịch đã lưu có 5 tuần (không bị cắt về 4)', async () => {
+  await loadStoredMonthIntoState(fakeStoredMonth(12, 2026, 5));
+
+  const backup = WebBackupManager.createWebBackup('Bản lưu tháng 5 tuần');
+  assert.strictEqual(backup.stats.weekCount, 5, 'Lịch 5 tuần -> weekCount = 5');
+  assert.strictEqual(backup.payload.monthSchedule.weeks.length, 5,
+    'Payload phải giữ nguyên cả 5 tuần để khôi phục lại được');
+});
+
+runTest('Lịch chưa xếp (weeks rỗng) thì weekCount lấy từ LỊCH của tháng, không mặc định 4', async () => {
+  // Tháng 12/2026 là tháng 5 tuần (30/11 -> 01/01). Bản sao lưu tạo khi lịch
+  // chưa xếp phải báo 5, vì `|| 4` cũ sẽ nói sai ngay ở tháng chuyển kỳ.
+  await loadStoredMonthIntoState({ monthKey: '2026-12', month: 12, year: 2026, weeks: [] });
+
+  const helper = global.window.MonthCalendarHelper;
+  assert.ok(helper, 'MonthCalendarHelper phải được nạp (nguồn duy nhất cho số tuần)');
+  assert.strictEqual(helper.getWeekCount(12, 2026), 5, 'Tháng 12/2026 phải là 5 tuần');
+
+  const backup = WebBackupManager.createWebBackup('Bản lưu lịch chưa xếp');
+  assert.strictEqual(backup.stats.weekCount, 5,
+    `Lịch rỗng của tháng 5 tuần -> weekCount = 5. Thực tế: ${backup.stats.weekCount}`);
 });
 
 // Cho het cac test async truoc khi in tong ket

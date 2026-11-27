@@ -2096,7 +2096,7 @@
       }
 
       const weekNum = Number(remote.weekNum);
-      if (Number.isInteger(weekNum) && weekNum >= 1 && weekNum <= 4
+      if (Number.isInteger(weekNum) && weekNum >= 1 && weekNum <= maxWeekCount()
         && current.weekNum !== weekNum) {
         current.weekNum = weekNum;
         changed = true;
@@ -3003,7 +3003,8 @@
    * Trạng thái 'registered' nghĩa là đã ghi nhận — cán bộ KHÔNG phải duyệt
    * từng đăng ký; ca rảnh được gộp tự động khi cán bộ nhận dữ liệu.
    * @param {string} mssv
-   * @param {object} payload { fullName, month:{month,year}, shifts:{1..4}, availableShifts }
+   * @param {object} payload { fullName, month:{month,year}, shifts:{1..N}, availableShifts }
+   *   `shifts` mang 4 HOẶC 5 khoá tuần tuỳ tháng (MonthCalendarHelper.getWeekCount).
    */
   async function submitRegistration(mssv, payload, customCfg) {
     const id = String(mssv || '').trim();
@@ -3032,6 +3033,14 @@
     body.mssv = id;
     body.status = body.status || 'registered';
     body.submittedAt = body.submittedAt || new Date().toISOString();
+    // Biểu mẫu này có bao nhiêu tuần. Firebase bỏ mảng rỗng nên phía nhận
+    // KHÔNG đếm được khoá tuần của `shifts`; chỉ bản gửi biết sự thật này, và
+    // nhờ nó admin phân biệt được "tuần đó tôi rảnh 0 ca" với "biểu mẫu của
+    // tôi không có tuần đó" (xem registeredWeekCountOf).
+    if (body.weekCount === undefined) {
+      const sentKeys = weekKeysForMonth(monthKeyOf(body.month));
+      if (sentKeys.length > 0) body.weekCount = sentKeys.length;
+    }
 
     const res = await putRequestNode('registrations/' + encodeURIComponent(id), body, cfg, writer);
     if (res.success) {
@@ -3193,7 +3202,10 @@
       studentName: sanitizeSwapText(item.studentName, 100),
       studentRole: sanitizeSwapText(item.studentRole, 20),
       swapType: item.swapType === 'cover' ? 'cover' : 'swap',
-      weekNum: Number.isInteger(weekNum) && weekNum >= 1 && weekNum <= 4 ? weekNum : 0,
+      // Miền hợp lệ 1..MAX_WEEKS (tháng 5 tuần có tuần 5). 0 vẫn là giá trị
+      // "không hợp lệ" để giao diện biết yêu cầu không trỏ vào ca nào.
+      weekNum: Number.isInteger(weekNum) && weekNum >= 1 && weekNum <= maxWeekCount()
+        ? weekNum : 0,
       shiftId,
       shiftName: sanitizeSwapText(item.shiftName, 100),
       targetStudentId: sanitizeSwapText(item.targetStudentId, 32),
@@ -3242,8 +3254,126 @@
   // ---- Kiểm tra dữ liệu yêu cầu trước khi gộp vào danh sách CTV -------------
   // Yêu cầu đến từ client sinh viên nên KHÔNG đáng tin: Rules chỉ kiểm tra có
   // trường, không kiểm tra nội dung. Mọi ca phải khớp mã ca chuẩn của app.
-  const WEEK_KEYS = ['1', '2', '3', '4'];
+  // Số tuần N (4 hoặc 5) KHÔNG được hardcode ở đây: lấy từ tháng mà payload
+  // khai báo, qua MonthCalendarHelper (xem weekKeysForMonth).
   const MAX_SHIFTS_PER_WEEK = 10;
+
+  /**
+   * Trình trợ giúp lịch tháng (js/month_calendar.js) — nguồn DUY NHẤT cho số
+   * tuần N của một tháng.
+   *
+   * ⚠️ Phải đọc `window.MonthCalendarHelper` tại THỜI ĐIỂM GỌI: index.html và
+   * admin.html nạp js/cloud_sync.js TRƯỚC js/month_calendar.js, nên một hằng số
+   * lấy ở lúc khởi tạo module sẽ luôn là undefined.
+   */
+  function monthCalendar() {
+    return (typeof window !== 'undefined' && window.MonthCalendarHelper) || null;
+  }
+
+  /**
+   * Số tuần TỐI ĐA một payload đăng ký được phép mang. Dùng khi không biết
+   * payload thuộc tháng nào — nhận rộng còn hơn làm mất tuần 5 của sinh viên.
+   */
+  function maxWeekCount() {
+    const helper = monthCalendar();
+    const n = helper ? parseInt(helper.MAX_WEEKS, 10) : 0;
+    return n >= 1 && n <= 10 ? n : 5;
+  }
+
+  function buildWeekKeys(totalWeeks) {
+    const count = Math.max(1, parseInt(totalWeeks, 10) || maxWeekCount());
+    const out = [];
+    for (let w = 1; w <= count; w++) out.push(String(w));
+    return out;
+  }
+
+  /**
+   * Khoá tuần hợp lệ ('1'..'N') của tháng mà payload thuộc về.
+   * Khoá tháng rỗng/rác hoặc chưa nạp được helper -> lấy MAX_WEEKS để KHÔNG
+   * âm thầm xoá tuần 5 (khác với việc tin dữ liệu: mọi mã ca vẫn bị lọc).
+   * @param {string} monthKey 'YYYY-MM'
+   * @returns {string[]}
+   */
+  function weekKeysForMonth(monthKey) {
+    const helper = monthCalendar();
+    const key = String(monthKey || '');
+    if (!helper || !/^\d{4}-\d{1,2}$/.test(key)) return buildWeekKeys(maxWeekCount());
+    const count = parseInt(helper.getWeekCount(key), 10);
+    if (!(count >= 1)) return buildWeekKeys(maxWeekCount());
+    return buildWeekKeys(Math.min(count, maxWeekCount()));
+  }
+
+  /**
+   * Số tuần mà BIỂU MẪU của người gửi thực sự có.
+   *
+   * Vì sao phải có dấu riêng: sanitizeWeeklyAvailability bồi mọi tuần thiếu
+   * thành [] (D3 "thiếu khoá tuần nghĩa là 0 ca"), nên sau khi gộp, bản ghi
+   * LUÔN đủ {1..N} và sự VẮNG khoá không còn nói được gì. Cảnh báo "đăng ký
+   * thiếu tuần" của admin (findMissingWeekRegistrations) dựa vào sự vắng khoá
+   * nên im lặng với mọi đăng ký đi qua Cloud — tức là với đúng con đường bình
+   * thường của sinh viên. Và cũng KHÔNG thể đếm khoá trong payload: Firebase
+   * bỏ mảng rỗng, nên một đăng ký đủ 5 tuần mà tuần 2,3 rỗng quay về chỉ còn
+   * {1,4,5}; đếm khoá sẽ báo thiếu oan.
+   *
+   * Thứ tự tin cậy:
+   *   1. `weekCount` do bản gửi tự khai (bản hiện hành luôn khai);
+   *   2. khoá tuần CAO NHẤT có trong payload — chặn dưới cho bản gửi kiểu cũ
+   *      (biểu mẫu 4 tuần gửi vào tháng 5 tuần: cao nhất là 4 -> báo thiếu T5);
+   *   3. không có `shifts` nào (đăng ký 0 ca): coi như đủ N, không báo thiếu.
+   * @returns {number}
+   */
+  function registeredWeekCountOf(req, weekKeys) {
+    const keys = Array.isArray(weekKeys) && weekKeys.length
+      ? weekKeys : buildWeekKeys(maxWeekCount());
+    const declared = parseInt(req && req.weekCount, 10);
+    if (Number.isFinite(declared) && declared > 0) {
+      return Math.min(declared, maxWeekCount());
+    }
+    const shifts = (req && req.shifts && typeof req.shifts === 'object') ? req.shifts : null;
+    if (!shifts) return keys.length;
+    let highest = 0;
+    keys.forEach(week => {
+      const hasKey = Object.prototype.hasOwnProperty.call(shifts, week)
+        || Object.prototype.hasOwnProperty.call(shifts, Number(week));
+      if (hasKey) highest = Math.max(highest, Number(week));
+    });
+    return highest > 0 ? highest : keys.length;
+  }
+
+  /** { '1': [], ... 'N': [] } cho đúng danh sách khoá tuần đã cho. */
+  function emptyWeekShape(weekKeys) {
+    const keys = Array.isArray(weekKeys) && weekKeys.length
+      ? weekKeys : buildWeekKeys(maxWeekCount());
+    const out = {};
+    keys.forEach(week => { out[week] = []; });
+    return out;
+  }
+
+  /**
+   * Có tuần nào còn ca không — ĐỌC MỌI KHOÁ của object.
+   * Trước đây phía payload dùng hằng số WEEK_KEYS còn phía bản ghi đã lưu dùng
+   * Object.keys, nên hai nhánh của phép so sánh "gộp dở" đếm trên hai tập khoá
+   * khác nhau (critic R11). Giờ cả hai đi qua đúng hàm này.
+   */
+  function hasAnyWeeklyShifts(map) {
+    if (!map || typeof map !== 'object') return false;
+    return Object.keys(map).some(
+      week => Array.isArray(map[week]) && map[week].length > 0
+    );
+  }
+
+  /** Hợp của mọi tuần trong object ca rảnh (giữ thứ tự tuần tăng dần). */
+  function unionWeeklyShifts(map) {
+    const union = [];
+    if (!map || typeof map !== 'object') return union;
+    Object.keys(map).forEach(week => {
+      const list = Array.isArray(map[week]) ? map[week] : [];
+      list.forEach(shiftId => {
+        if (!union.includes(shiftId)) union.push(shiftId);
+      });
+    });
+    return union;
+  }
 
   function getCanonicalShiftIds() {
     const engine = (typeof window !== 'undefined' && window.SchedulerEngine) || {};
@@ -3267,20 +3397,35 @@
   }
 
   /**
-   * Lọc ca rảnh theo tuần: chỉ nhận khoá 1..4, mỗi tuần là mảng mã ca hợp lệ.
-   * Firebase RTDB lưu object có khoá số 1..4 thành MẢNG ([null, [...], ...]),
+   * Lọc ca rảnh theo tuần: chỉ nhận khoá 1..N của ĐÚNG tháng payload thuộc về
+   * (N = 4 hoặc 5, do MonthCalendarHelper.getWeekCount quyết định), mỗi tuần là
+   * mảng mã ca hợp lệ.
+   *
+   * Firebase RTDB lưu object có khoá số 1..N thành MẢNG ([null, [...], ...]),
    * nên phải chấp nhận cả hai dạng — trước đây chặn Array làm admin không
    * nhận được ca rảnh sinh viên gửi lên.
+   *
+   * Kết quả LUÔN có đủ N khoá: Firebase bỏ mảng rỗng nên một payload 5 tuần
+   * quay về có thể chỉ còn {1:[...],5:[...]}. Theo D3 "thiếu khoá tuần nghĩa là
+   * 0 ca", nên phải điền [] chứ không để undefined — nếu không, bản ghi đã lưu
+   * bị đọc thành undefined ở tuần giữa (critic R11).
+   * @param {object} value
+   * @param {string[]} [weekKeys] - ['1'..'N']; thiếu thì lấy MAX_WEEKS
    */
-  function sanitizeWeeklyAvailability(value) {
+  function sanitizeWeeklyAvailability(value, weekKeys) {
     if (!value || typeof value !== 'object') return null;
+    const keys = Array.isArray(weekKeys) && weekKeys.length
+      ? weekKeys : buildWeekKeys(maxWeekCount());
     const validIds = getCanonicalShiftIds();
     const out = {};
     let hasStructure = false;
-    WEEK_KEYS.forEach(week => {
+    keys.forEach(week => {
       const hasKey = Object.prototype.hasOwnProperty.call(value, week)
         || Object.prototype.hasOwnProperty.call(value, Number(week));
-      if (!hasKey) return;
+      if (!hasKey) {
+        out[week] = [];
+        return;
+      }
       hasStructure = true;
       const source = value[week] !== undefined ? value[week] : value[Number(week)];
       const cleaned = sanitizeShiftIdList(source, validIds);
@@ -3321,22 +3466,18 @@
       const reqMonthKey = monthKeyOf(req.month);
       if (targetMonthKey && reqMonthKey && reqMonthKey !== targetMonthKey) return;
 
+      // Số tuần của tháng payload thuộc về (ưu tiên tháng ghi trong payload,
+      // sau đó tháng đang quản lý). Đây là cửa duy nhất để biết N.
+      const weekKeys = weekKeysForMonth(reqMonthKey || targetMonthKey);
+
       const idx = indexByMssv.get(mssv.toLowerCase());
       if (idx === undefined) {
         // MSSV chưa có trong danh sách: KHÔNG tự thêm. Đưa vào hàng chờ để
         // cán bộ xác minh, tránh người lạ chiếm MSSV và tự đưa ca rảnh vào lịch.
-        const safeShifts = sanitizeWeeklyAvailability(req.shifts);
+        const safeShifts = sanitizeWeeklyAvailability(req.shifts, weekKeys);
         const safeAvailable = sanitizeShiftIdList(req.availableShifts, getCanonicalShiftIds());
-        const hasWeeklyShifts = Boolean(safeShifts)
-          && WEEK_KEYS.some(week => (safeShifts[week] || []).length > 0);
-        const union = [];
-        if (safeShifts) {
-          WEEK_KEYS.forEach(week => {
-            (safeShifts[week] || []).forEach(shiftId => {
-              if (!union.includes(shiftId)) union.push(shiftId);
-            });
-          });
-        }
+        const hasWeeklyShifts = hasAnyWeeklyShifts(safeShifts);
+        const union = unionWeeklyShifts(safeShifts);
         const availableShifts = safeAvailable && safeAvailable.length ? safeAvailable : union;
         if (!hasWeeklyShifts && availableShifts.length === 0) return;
         const submittedAt = typeof req.submittedAt === 'string'
@@ -3345,7 +3486,8 @@
           mssv,
           fullName: typeof req.fullName === 'string' ? req.fullName.trim().slice(0, 100) : '',
           monthKey: reqMonthKey,
-          shifts: safeShifts || { 1: [], 2: [], 3: [], 4: [] },
+          registeredWeekCount: registeredWeekCountOf(req, weekKeys),
+          shifts: safeShifts || emptyWeekShape(weekKeys),
           availableShifts,
           submittedAt,
           uid: typeof req.uid === 'string' ? req.uid.slice(0, 128) : ''
@@ -3364,42 +3506,44 @@
       // shiftCount === 0 nghĩa là sinh viên chủ động chọn không ca -> phải xoá
       // ca cũ chứ không được coi là "không có thay đổi".
       const isZeroRegistration = req.shiftCount !== undefined && Number(req.shiftCount) === 0;
-      const safeShifts = sanitizeWeeklyAvailability(req.shifts)
-        || (isZeroRegistration ? { 1: [], 2: [], 3: [], 4: [] } : null);
+      // Đăng ký 0 ca phải xoá ca rảnh của ĐỦ N tuần. Hình dạng 4 khoá cứng để
+      // lại tuần 5 của lần đăng ký trước -> sinh viên bị xếp vào tuần họ đã bỏ.
+      const safeShifts = sanitizeWeeklyAvailability(req.shifts, weekKeys)
+        || (isZeroRegistration ? emptyWeekShape(weekKeys) : null);
       const safeAvailable = isZeroRegistration
         ? []
         : sanitizeShiftIdList(req.availableShifts, getCanonicalShiftIds());
 
-      const hasWeeklyShifts = Boolean(safeShifts)
-        && WEEK_KEYS.some(week => (safeShifts[week] || []).length > 0);
-      const currentHasWeekly = current.monthlyAvailableShifts
-        && typeof current.monthlyAvailableShifts === 'object'
-        && Object.keys(current.monthlyAvailableShifts).some(
-          week => Array.isArray(current.monthlyAvailableShifts[week])
-            && current.monthlyAvailableShifts[week].length > 0
-        );
+      // Payload CÓ node `shifts` nhưng không khoá tuần nào thuộc 1..N của tháng
+      // này (vd gửi {"5":[...]} cho tháng 4 tuần, hay {"x":[...]}): BỎ QUA hẳn.
+      // Trước đây nhánh này vẫn ghi đè availableShifts bằng danh sách phẳng của
+      // client rồi đẩy updatedAt lên, nên bản ghi vừa sai vừa làm lần đăng ký
+      // ĐÚNG sau đó bị coi là cũ (critic R11).
+      const sentWeeklyNode = Boolean(req.shifts) && typeof req.shifts === 'object';
+      if (sentWeeklyNode && !safeShifts) return;
+
+      const hasWeeklyShifts = hasAnyWeeklyShifts(safeShifts);
+      const currentHasWeekly = hasAnyWeeklyShifts(current.monthlyAvailableShifts);
       // Bản ghi có thể đã bị "gộp dở" bởi bản cũ: updatedAt đã tiến nhưng ca
       // rảnh vẫn rỗng vì shifts dạng mảng bị bỏ. Lần kéo này phải vá lại.
       const repairStaleMerge = reqStamp && reqStamp <= currentStamp
         && hasWeeklyShifts && !currentHasWeekly;
       if (reqStamp && reqStamp <= currentStamp && !repairStaleMerge) return;
 
-      // availableShifts là hợp của 4 tuần. Lấy từ chính shifts đã lọc để không
-      // tin danh sách phẳng do client gửi kèm.
+      // availableShifts là hợp của N tuần (4 hoặc 5 tuỳ tháng). Lấy từ chính
+      // shifts đã lọc để không tin danh sách phẳng do client gửi kèm.
       let nextAvailable = safeAvailable || current.availableShifts;
       if (safeShifts) {
-        const union = [];
-        WEEK_KEYS.forEach(week => {
-          (safeShifts[week] || []).forEach(shiftId => {
-            if (!union.includes(shiftId)) union.push(shiftId);
-          });
-        });
-        nextAvailable = union;
+        nextAvailable = unionWeeklyShifts(safeShifts);
       }
 
       students[idx] = Object.assign({}, current, {
         monthlyAvailableShifts: safeShifts || current.monthlyAvailableShifts,
         availableShifts: nextAvailable,
+        // Số tuần THẬT của biểu mẫu đã gửi — xem registeredWeekCountOf. Phải
+        // đi kèm bản ghi, vì sau khi bồi đủ {1..N} thì chính bản ghi không còn
+        // mang được sự thật này nữa.
+        registeredWeekCount: registeredWeekCountOf(req, weekKeys),
         // Giữ mốc thời gian đơn điệu: bản vá không được kéo lùi updatedAt.
         updatedAt: Math.max(currentStamp, reqStamp || 0) || Date.now()
       });
@@ -4158,6 +4302,9 @@
     staffRemoveEventReg,
     eventReasonText,
     mergeRegistrationRequests,
+    sanitizeWeeklyAvailability,
+    registeredWeekCountOf,
+    weekKeysForMonth,
     mergeSwapRequests,
     sanitizeSwapRequestRecord,
     normalizeAvailabilityMonthKey,

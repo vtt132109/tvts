@@ -277,11 +277,19 @@ runTest('1.2: MonthCalendarHelper tính chính xác 4 tuần cho Tháng 11/2026 
   assert.strictEqual(weeks[3].endDateStr, '27/11', 'Tuần 4 kết thúc Thứ 6 ngày 27/11');
 });
 
-runTest('1.3: MonthCalendarHelper tính chính xác 4 tuần cho Tháng 12/2026 (07/12 - 01/01)', () => {
+runTest('1.3: MonthCalendarHelper tính chính xác 5 tuần cho Tháng 12/2026 (30/11 - 01/01)', () => {
+  // Từ 12/2026 áp quy tắc mới: một tuần thuộc tháng chứa ngày THỨ NĂM của nó,
+  // nên 12/2026 có 5 tuần và tuần 1 bắt đầu 30/11 (thứ 2 của tháng trước).
   const weeks = window.SchedulerEngine.MonthCalendarHelper.getMonthWeeks(12, 2026);
-  assert.strictEqual(weeks.length, 4, 'Phải có đúng 4 tuần làm việc');
-  assert.strictEqual(weeks[0].startDateStr, '07/12', 'Tuần 1 bắt đầu Thứ 2 ngày 07/12');
-  assert.strictEqual(weeks[0].endDateStr, '11/12', 'Tuần 1 kết thúc Thứ 6 ngày 11/12');
+  assert.strictEqual(weeks.length, 5, 'Phải có đúng 5 tuần làm việc');
+  assert.strictEqual(weeks[0].startDateStr, '30/11', 'Tuần 1 bắt đầu Thứ 2 ngày 30/11');
+  assert.strictEqual(weeks[0].endDateStr, '04/12', 'Tuần 1 kết thúc Thứ 6 ngày 04/12');
+  assert.strictEqual(weeks[4].startDateStr, '28/12', 'Tuần 5 bắt đầu Thứ 2 ngày 28/12');
+  assert.strictEqual(weeks[4].endDateStr, '01/01', 'Tuần 5 kết thúc Thứ 6 ngày 01/01/2027');
+  assert.strictEqual(
+    window.SchedulerEngine.MonthCalendarHelper.getWeekCount(12, 2026), 5,
+    'getWeekCount phải là cửa duy nhất cho số tuần và trả về 5'
+  );
 });
 
 runTest('1.4: MonthCalendarHelper tính chính xác Kỳ 13 (Tháng 01/2027: 04/01 - 29/01)', () => {
