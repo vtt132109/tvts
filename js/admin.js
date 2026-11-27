@@ -225,6 +225,34 @@
   }
 
   /**
+   * Tháng mà BẢNG CA RẢNH trong hồ sơ CTV thể hiện, kèm số tuần và lịch tuần.
+   *
+   * Ca rảnh thuộc về THÁNG ĐĂNG KÝ (khoá ts_scheduler_availability_month_v1),
+   * không phải tháng đang xem: resetAvailabilityIfNewMonth giữ nguyên ca rảnh
+   * khi admin lùi về xem một tháng trước đó. Nếu dựng bảng theo tháng đang xem
+   * thì đứng ở 11/2026 (4 tuần) mà sửa SĐT của một CTV đã đăng ký 12/2026
+   * (5 tuần) là bấm Lưu xoá luôn ca rảnh tuần 5 (28/12–31/12), và bốn thẻ còn
+   * lại vẽ ca của tháng 12 dưới ngày của tháng 11.
+   * Khoá tháng trống, hỏng hoặc không muộn hơn tháng đang xem -> tháng đang xem
+   * (giữ nguyên hành vi cũ, kể cả lịch đã lưu theo quy tắc cũ của tháng đó).
+   * @returns {{month: number, year: number, isViewed: boolean,
+   *            weekCount: number, calWeeks: Array}}
+   */
+  function getAvailabilityEditorMonth() {
+    const viewM = state.currentMonth || 10;
+    const viewY = state.currentYear || 2026;
+    const match = /^(\d{4})-(\d{2})$/.exec(readAvailabilityMonthKey() || '');
+    if (match) {
+      const y = Number(match[1]);
+      const m = Number(match[2]);
+      if (m >= 1 && m <= 12 && (y * 100 + m) > (viewY * 100 + viewM)) {
+        return { month: m, year: y, isViewed: false, weekCount: getWeekCount(m, y), calWeeks: getCalendarWeeks(m, y) };
+      }
+    }
+    return { month: viewM, year: viewY, isViewed: true, weekCount: getCurrentWeekCount(), calWeeks: getActiveCalendarWeeks() };
+  }
+
+  /**
    * Nhân một danh sách ca rảnh "mọi tuần như nhau" ra đủ {1..N} tuần của tháng
    * đang mở. Dùng cho file danh sách CTV (không ghi theo tuần như Google Form).
    * Ca của ngày NGHỈ LỄ (T6_S/T6_C tuần 5 của 12/2026 = 01/01) bị bỏ, giống
@@ -311,7 +339,11 @@
    * @returns {Object<string, string[]>}
    */
   function collectWeeklyShiftsFromCheckboxes() {
-    const weeklyShifts = emptyWeeklyShapeForMonth();
+    // Khung {1..N} theo THÁNG ĐĂNG KÝ mà bảng tick đang thể hiện (xem
+    // getAvailabilityEditorMonth), không theo tháng đang xem.
+    const editorMonth = getAvailabilityEditorMonth();
+    const weeklyShifts = {};
+    for (let w = 1; w <= editorMonth.weekCount; w++) weeklyShifts[w] = [];
     getAdminSlotCheckboxes().forEach((cb) => {
       if (!cb.checked || cb.disabled) return;
       const week = parseInt(cb.dataset && cb.dataset.week, 10) || 1;
@@ -4310,6 +4342,10 @@ function runFullSchedule() {
     // Bảng chọn ca rảnh trong hộp thoại hồ sơ CTV phải có đúng N thẻ tuần.
     buildWeeklyAvailabilityEditor();
 
+    // Ô ngày bắt đầu + phạm vi của bảng xuất HCM-UTE theo kỳ mới: nút sao chép
+    // nhanh đọc thẳng hai ô này mà không mở hộp thoại.
+    syncExportControlsToMonth();
+
     updateShiftCapacityButtonLabel();
   }
 
@@ -5170,7 +5206,7 @@ async function switchAdminMonth(targetMonth, targetYear, autoBackup = true) {
     });
 
     // Thay đổi cấu hình ngày / phạm vi -> render lại preview bảng tính
-    elements.exportStartDate?.addEventListener('change', renderUteSheetPreview);
+    elements.exportStartDate?.addEventListener('change', onExportStartDateChange);
     elements.exportRangeSelect?.addEventListener('change', renderUteSheetPreview);
 
     // Các nút thao tác trong modal Excel
@@ -5726,11 +5762,22 @@ function buildWeeklyAvailabilityEditor() {
   // Dựng theo SỐ TUẦN của tháng đang mở (4 hoặc 5) và dựng LẠI khi con số đó
   // đổi. Bản cũ chốt cứng 4 thẻ và chặn bằng dataset.built nên tháng 5 tuần
   // không có chỗ tick tuần 5.
-  const weekCount = getCurrentWeekCount();
-  if (host.dataset && host.dataset.built === String(weekCount)) return;
+  // Bảng theo THÁNG ĐĂNG KÝ ca rảnh (thường trùng tháng đang xem).
+  const editorMonth = getAvailabilityEditorMonth();
+  const weekCount = editorMonth.weekCount;
+  const calWeeks = editorMonth.calWeeks;
+  // Khoá cache theo CHÍNH LỊCH của tháng, không chỉ số tuần: tiêu đề thẻ ghi
+  // khoảng ngày và ô ngày lễ bị vô hiệu đều đổi theo tháng. Khoá cũ
+  // String(weekCount) giữ nguyên ngày của 10/2026 cho mọi tháng 4 tuần, và giữ
+  // ô 01/01 bị vô hiệu khi nhảy 12/2026 -> 04/2027 (cùng 5 tuần) nên Lưu âm
+  // thầm bỏ ca T6 tuần 5 của tháng 4.
+  const builtSig = [
+    editorMonth.year, editorMonth.month, weekCount,
+    calWeeks.slice(0, weekCount).map(w => (w && w.startFullDate) || '').join(',')
+  ].join('|');
+  if (host.dataset && host.dataset.built === builtSig) return;
   const weekList = [];
   for (let w = 1; w <= weekCount; w++) weekList.push(w);
-  const calWeeks = getActiveCalendarWeeks();
   const days = [
     { key: 'T2', label: 'T2' }, { key: 'T3', label: 'T3' }, { key: 'T4', label: 'T4' },
     { key: 'T5', label: 'T5' }, { key: 'T6', label: 'T6' }
@@ -5776,7 +5823,7 @@ function buildWeeklyAvailabilityEditor() {
     </div>
   `;
   }).join('');
-  if (host.dataset) host.dataset.built = String(weekCount);
+  if (host.dataset) host.dataset.built = builtSig;
   updateStudentModalShiftSummary();
 }
 
@@ -5786,7 +5833,8 @@ function updateStudentModalShiftSummary() {
   const checkboxes = getAdminSlotCheckboxes();
   // Khung đếm theo SỐ TUẦN thật, không phải 4 khoá cứng: bản cũ vẫn cộng tick
   // của tuần 5 vào `total` nhưng chip "N ca" của tuần đó không bao giờ đổi.
-  const weekCount = getCurrentWeekCount();
+  const editorMonth = getAvailabilityEditorMonth();
+  const weekCount = editorMonth.weekCount;
   const counts = {};
   for (let w = 1; w <= weekCount; w++) counts[w] = 0;
   let total = 0;
@@ -5799,9 +5847,13 @@ function updateStudentModalShiftSummary() {
     counts[week] = (counts[week] || 0) + 1;
     total++;
   });
-  const month = state.currentMonth || 10;
-  const year = state.currentYear || 2026;
-  summary.textContent = `Tháng ${String(month).padStart(2, '0')}/${year}: ${total} lượt ca đã đăng ký`;
+  const month = editorMonth.month;
+  const year = editorMonth.year;
+  // Ca rảnh của tháng đăng ký khác tháng đang xem thì phải nói rõ, để ai sửa
+  // hồ sơ ở 11/2026 biết các ô tick là của 12/2026.
+  const viewedNote = editorMonth.isViewed ? ''
+    : ` (tháng đăng ký; đang xem ${String(state.currentMonth || 10).padStart(2, '0')}/${state.currentYear || 2026})`;
+  summary.textContent = `Tháng ${String(month).padStart(2, '0')}/${year}: ${total} lượt ca đã đăng ký${viewedNote}`;
   Object.keys(counts).forEach(week => {
     const el = document.getElementById(`admin-week-count-${week}`);
     if (el) el.textContent = `${counts[week] || 0} ca`;
@@ -7398,7 +7450,7 @@ function renderStudentTable() {
     const weekly = (student.monthlyAvailableShifts && typeof student.monthlyAvailableShifts === 'object')
       ? student.monthlyAvailableShifts
       : ((helper && typeof helper.cloneWeekToMonth === 'function')
-        ? helper.cloneWeekToMonth([...flat], getCurrentWeekCount())
+        ? helper.cloneWeekToMonth([...flat], getAvailabilityEditorMonth().weekCount)
         : { 1: [...flat], 2: [...flat], 3: [...flat], 4: [...flat] });
     getAdminSlotCheckboxes().forEach(cb => {
       const week = parseInt(cb.dataset && cb.dataset.week, 10) || 1;
@@ -11889,8 +11941,28 @@ window.dispatchEvent(new CustomEvent('ts:data-changed', { detail: { keys: [STORA
     let csvContent = '\uFEFF';
     csvContent += 'STT,Thứ,Buổi,Khung Giờ,Người Trực 1,MSSV Người Trực 1,Người Trực 2 / Người Thêm,MSSV Người Trực 2 / Người Thêm,Người Thứ 3 (Gán Tay),MSSV Người Thứ 3,Mức Nền (Người/Ca),Trạng Thái Ca\r\n';
 
+    // Ca của ngày NGHỈ LỄ (01/01) đóng hẳn: in "Nghỉ lễ" như lưới và bảng
+    // HCM-UTE. Bản cũ in hai ca thứ 6 của tuần 5 kỳ 12/2026 thành "Chưa có",
+    // mức nền 2, "Trống ca" — như thể còn thiếu 4 người trực ngày lễ.
+    const csvClosedIds = getClosedShiftIdsForWeekData(state.currentSchedule, state.monthSchedule);
+    const csvHolidayLabel = getHolidayLabel();
+
     SHIFTS.forEach((shift, index) => {
       const slot = schedule[shift.id];
+      if (csvClosedIds.indexOf(shift.id) !== -1 || slot?.status === 'closed') {
+        csvContent += [
+          escapeCsvCell(index + 1),
+          escapeCsvCell(shift.dayName),
+          escapeCsvCell(shift.period),
+          escapeCsvCell(shift.time),
+          escapeCsvCell(csvHolidayLabel), escapeCsvCell('-'),
+          escapeCsvCell(csvHolidayLabel), escapeCsvCell('-'),
+          escapeCsvCell('-'), escapeCsvCell('-'),
+          escapeCsvCell(0),
+          escapeCsvCell(csvHolidayLabel)
+        ].join(',') + '\r\n';
+        return;
+      }
       // capacity 3 là dữ liệu kiểu cũ: 2 người nền + 1 người thêm.
       const capacity = slot?.capacity === 1 ? 1 : 2;
       const oldName = slot?.oldMember?.fullName || 'Chưa có';
@@ -12039,6 +12111,42 @@ window.dispatchEvent(new CustomEvent('ts:data-changed', { detail: { keys: [STORA
     if (selectedGotDisabled) select.value = '30days_month';
   }
 
+  /**
+   * Kéo ô "Ngày Bắt Đầu" về ngày trực đầu kỳ nếu nó nằm ngoài kỳ đang xem, và
+   * gỡ phạm vi của tuần mà kỳ này không có. Ngày tự chọn TRONG kỳ được giữ.
+   */
+  function syncExportControlsToMonth() {
+    const span = getExportMonthSpan();
+    const input = elements.exportStartDate;
+    let snapped = false;
+    if (span && input) {
+      const v = String(input.value || '');
+      if (!v || v < span.startIso || v > span.endIso) {
+        snapped = Boolean(v) && v !== span.startIso;
+        input.value = span.startIso;
+      }
+    }
+    syncExcelRangeOptions();
+    return snapped;
+  }
+
+  /**
+   * Người dùng gõ ngày bắt đầu: ngày ngoài kỳ đang xem bị generateUteExportData
+   * bỏ qua, nên ô nhập phải được kéo về ngày trực đầu kỳ NGAY lúc đó (và báo),
+   * để ô nhập và bảng xuất luôn nói cùng một ngày.
+   */
+  function onExportStartDateChange() {
+    if (syncExportControlsToMonth()) {
+      const m = state.currentMonth || 10;
+      const y = state.currentYear || 2026;
+      showToast(
+        `Ngày bắt đầu nằm ngoài kỳ ${String(m).padStart(2, '0')}/${y} — đã đưa về ngày trực đầu kỳ`,
+        'info'
+      );
+    }
+    renderUteSheetPreview();
+  }
+
   function openExcelModal() {
     if (!elements.excelModal) {
       elements.excelModal = document.getElementById('excel-export-modal');
@@ -12095,7 +12203,15 @@ window.dispatchEvent(new CustomEvent('ts:data-changed', { detail: { keys: [STORA
     const exportSpan = getExportMonthSpan();
     const fallbackStart = (exportSpan && exportSpan.startIso)
       || `${state.currentYear || 2026}-${pad2d(state.currentMonth || 10)}-01`;
-    const rangeMode = elements.exportRangeSelect?.value || '30days_month';
+    let rangeMode = elements.exportRangeSelect?.value || '30days_month';
+    // Phạm vi của một tuần mà kỳ này không có (Tuần 5 / "5 tuần" ở kỳ 4 tuần)
+    // -> trọn kỳ, đúng như syncExcelRangeOptions làm khi mở hộp thoại. Nút sao
+    // chép nhanh không mở hộp thoại nên có thể còn giữ lựa chọn của kỳ trước.
+    const wantedWeekMatch = /^5days_w(\d+)$/.exec(rangeMode);
+    if (exportSpan && ((wantedWeekMatch && parseInt(wantedWeekMatch[1], 10) > exportSpan.weekCount)
+      || (rangeMode === '25days_5weeks' && exportSpan.weekCount < 5))) {
+      rangeMode = '30days_month';
+    }
 
     let daysToGenerate = (exportSpan && exportSpan.dayCount) || 30;
     let onlyWorkdays = false;
@@ -12144,8 +12260,16 @@ window.dispatchEvent(new CustomEvent('ts:data-changed', { detail: { keys: [STORA
     // nhập (mặc định là đầu tháng dương lịch) nên in bảng của tuần 5 lên dãy
     // ngày của tuần 1 — người của tuần 5 bị gán sai ngày trên tờ chính thức.
     const forcedWeekCal = (forceWeek && exportSpan) ? exportSpan.weeks[forceWeek - 1] : null;
+    // Ô "Ngày Bắt Đầu" chỉ được điền khi mở hộp thoại (openExcelModal); nút
+    // sao chép nhanh đọc nó khi nó còn giá trị gốc 2026-07-01 của admin.html
+    // hoặc ngày đầu của kỳ đã xem trước đó -> cả tờ HCM-UTE thành "Không thuộc
+    // kỳ" mà toast vẫn báo đã sao chép. Ngày nằm NGOÀI kỳ đang xem thì bỏ, neo
+    // về ngày trực đầu kỳ. (Chuỗi ISO so sánh được theo thứ tự từ điển.)
+    const typedStart = String(elements.exportStartDate?.value || '').trim();
+    const typedStartUsable = /^\d{4}-\d{2}-\d{2}$/.test(typedStart)
+      && (!exportSpan || (typedStart >= exportSpan.startIso && typedStart <= exportSpan.endIso));
     const startDateVal = (forcedWeekCal && forcedWeekCal.startFullDate)
-      || elements.exportStartDate?.value
+      || (typedStartUsable ? typedStart : '')
       || fallbackStart;
 
     // Parse ngày bắt đầu an toàn
