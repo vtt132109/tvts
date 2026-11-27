@@ -258,6 +258,64 @@ async function runAdminTests() {
         'listener ts:data-changed không được tự đẩy Cloud');
     });
   });
+
+  // Hệ quả của cờ dirty: lượt kéo tự động sau đăng nhập Google trả
+  // {success:true, skipped:true}. Trước đây nhánh này IM LẶNG — cán bộ không
+  // biết máy chưa có dữ liệu Cloud, còn trang sinh viên vẫn hiện sự kiện cũ.
+  console.log('\n--- NHÓM 1b: Đăng nhập Google bỏ qua lượt kéo vì máy còn thay đổi chưa đẩy ---');
+
+  /** Đăng nhập Google với CloudSyncManager giả; trả các toast đã hiện. */
+  async function loginWithPullResult(pullResult) {
+    seedAdmin();
+    const toasts = [];
+    const rawCreate = document.createElement;
+    document.createElement = (t) => {
+      const e = mockEl('', t);
+      toasts.push(e);
+      return e;
+    };
+    const calls = [];
+    global.window.CloudSyncManager = {
+      getConfig: () => ({ enabled: true, databaseUrl: 'https://gia-lap.firebaseio.test', apiKey: 'khoa-gia-lap' }),
+      signInWithGoogle: async () => ({ success: true, user: { uid: 'uid_gia_lap', email: 'canbo.gialap@example.test' } }),
+      getCurrentAuthUser: () => ({ uid: 'uid_gia_lap', email: 'canbo.gialap@example.test' }),
+      checkStaffAccess: async () => ({ success: true, allowed: true, via: 'uid' }),
+      pullFromCloud: async (cfg, opts) => { calls.push(['pullFromCloud', opts]); return pullResult; }
+    };
+    try {
+      const btn = document.getElementById('btn-admin-google-login');
+      ok(btn.listeners.click && btn.listeners.click.length > 0, 'nút đăng nhập Google phải được gắn sự kiện');
+      await btn.listeners.click[0]({ type: 'click', target: btn });
+      for (let i = 0; i < 5; i++) await new Promise(r => setImmediate(r));
+    } finally {
+      document.createElement = rawCreate;
+    }
+    const shown = toasts
+      .filter(e => /\btoast\b/.test(e.className || ''))
+      .map(e => ({ type: e.className.replace(/^toast\s*/, ''), text: e.innerHTML }));
+    return { calls, shown };
+  }
+
+  await runTest('1.8: Kéo tự động bị bỏ qua (máy còn thay đổi chưa đẩy) → cảnh báo, không im lặng', async () => {
+    const { calls, shown } = await loginWithPullResult({
+      success: true, skipped: true, conflict: true,
+      message: 'Giữ thay đổi cục bộ chưa đẩy — không tự ghi đè bằng bản Cloud.'
+    });
+    ok(calls.length === 1 && calls[0][1] && calls[0][1].auto === true, 'phải kéo ở chế độ auto');
+    const warn = shown.find(t => t.type === 'warning' && /CHƯA đẩy lên Cloud/.test(t.text));
+    ok(warn, 'phải có toast cảnh báo: ' + JSON.stringify(shown));
+    ok(/Trung tâm Đồng bộ/.test(warn.text), 'cảnh báo phải chỉ chỗ xử lý');
+    const status = document.getElementById('admin-google-auth-status');
+    ok(!/Đã kéo dữ liệu Cloud\./.test(status.textContent || ''), 'không được báo đã kéo Cloud');
+    ok(/Chưa kéo dữ liệu Cloud/.test(status.textContent || ''),
+      'dòng trạng thái phải nói chưa kéo Cloud: ' + status.textContent);
+  });
+
+  await runTest('1.9: Kéo tự động thành công → không có cảnh báo "chưa đẩy"', async () => {
+    const { shown } = await loginWithPullResult({ success: true, data: null });
+    ok(!shown.some(t => /CHƯA đẩy lên Cloud/.test(t.text)),
+      'kéo thành công không được cảnh báo: ' + JSON.stringify(shown));
+  });
 }
 
 // ============================================================================
