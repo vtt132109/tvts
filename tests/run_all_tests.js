@@ -36,6 +36,7 @@ const suites = [
   { name: 'Đồng Bộ Tài Khoản Cán Bộ Giữa Hai Máy (Credential Sync E2E)', script: 'credential_sync_e2e.test.js' },
   { name: 'Nhập CSV, Trùng MSSV & Cảnh Báo Vai Trò (CSV Import Validation)', script: 'csv_import.test.js' },
   { name: 'Cổng Sinh Viên: Năm Tuần Cuối, Lịch Tháng Trước & A11y Modal (Portal Bug Guards)', script: 'student_portal_bugs.test.js' },
+  { name: 'Cổng Sinh Viên: Tháng 5 Tuần, Ngày Nghỉ Lễ & Lịch Đã Lưu (Student Five Weeks)', script: 'student_five_weeks.test.js' },
   { name: 'Hồi Quy: Chống Tái Phát Các Bug Đã Sửa (Regression Guard)', script: 'regression_guard.test.js' },
   { name: 'Danh Sách File Deploy Khớp Thẻ Script & Stylesheet (Deploy Manifest Guard)', script: 'deploy_manifest.test.js' },
   { name: 'Hợp Đồng Giao Diện & Ratchet Ngân Sách UI (UI Contract Guard)', script: 'ui_contract.test.js' },
