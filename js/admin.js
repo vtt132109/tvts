@@ -9795,7 +9795,30 @@ async function handleDeleteWebBackup(backupId) {
 
     closeEventModal();
     showToast(`Đã lưu sự kiện "${savedItem.title}" thành công!`, 'success');
+    publishEventChange();
     return savedItem;
+  }
+
+  /**
+   * Cán bộ vừa thêm / sửa / xoá sự kiện: đưa thay đổi lên Cloud để bảng sự
+   * kiện công khai (`tvts_public/eventBoard`, dựng lại trong pushToCloud) bỏ
+   * hoặc cập nhật sự kiện đó trên trang sinh viên.
+   *
+   * 1. Đánh dấu "máy có thay đổi chưa đẩy" NGAY (đồng bộ): nếu tải lại trang
+   *    trước khi đẩy xong, lượt kéo tự động sẽ giữ bản trên máy thay vì kéo
+   *    bản Cloud cũ về — trước đây sự kiện vừa xoá "sống lại" theo đường này.
+   * 2. Đẩy giống saveStudents (tôn trọng canAutoPushToCloud / phiên khôi phục).
+   *
+   * KHÔNG gắn vào 'ts:data-changed': lượt kéo Cloud cũng phát sự kiện đó, gắn
+   * vào sẽ thành vòng lặp kéo → đẩy.
+   */
+  function publishEventChange() {
+    const csm = window.CloudSyncManager;
+    if (!csm) return;
+    if (typeof csm.markLocalDirty === 'function') {
+      try { csm.markLocalDirty(); } catch (e) { /* không đánh dấu được thì vẫn đẩy */ }
+    }
+    if (canAutoPushToCloud()) pushCloudWithWarning();
   }
 
 async function handleDeleteEvent(id) {
@@ -9810,7 +9833,12 @@ async function handleDeleteEvent(id) {
         return;
       }
     const updated = EventManager.deleteEvent(id);
+    if (!updated) {
+      showToast('Không tìm thấy sự kiện cần xóa!', 'error');
+      return updated;
+    }
     showToast('Đã xóa sự kiện thành công!', 'info');
+    publishEventChange();
     return updated;
   }
 
