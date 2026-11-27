@@ -566,10 +566,12 @@ runTest('E8.1: index.html có mục sự kiện với tên truy cập, không st
     'Phải có vùng aria-live để đọc kết quả thao tác');
   assert.ok(markup.includes('role="list"'), 'Danh sách sự kiện phải có role="list"');
   assert.ok(/aria-label="[^"]+"/.test(markup), 'Nút Làm Mới phải có tên truy cập');
-  // Mục phải nằm GIỮA đăng ký ca rảnh và tra cứu MSSV.
+  // Mục phải nằm GIỮA đăng ký ca rảnh và bảng lịch trực chung. (Thẻ "Tra Cứu
+  // Ca Trực" riêng đã bị gỡ ở GĐ5: ô tra cứu MSSV nay nằm TRONG thẻ lịch
+  // trực, nên mốc dưới là #section-student-timetable.)
   assert.ok(indexHtmlSrc.indexOf('id="section-student-registration"') < start
-    && start < indexHtmlSrc.indexOf('id="section-student-lookup"'),
-  'Mục sự kiện phải nằm giữa mục đăng ký ca rảnh và mục tra cứu MSSV');
+    && start < indexHtmlSrc.indexOf('id="section-student-timetable"'),
+  'Mục sự kiện phải nằm giữa mục đăng ký ca rảnh và bảng lịch trực chung');
 });
 
 runTest('E8.2: Mục sự kiện ẩn mặc định bằng CSS, bật/tắt bằng style.display (H5)', () => {

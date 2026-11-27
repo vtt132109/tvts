@@ -15330,6 +15330,184 @@ input.admin-checkbox:focus-visible::before,
 
 
 /* ==========================================================================
+   GĐ5  CỔNG SINH VIÊN — TRA CỨU TÔ ĐỎ + ĐIỀU HƯỚNG TUẦN
+   --------------------------------------------------------------------------
+   Ba thay đổi của bước này, theo yêu cầu của chủ sở hữu:
+     1. Ô tra cứu MSSV chuyển vào TRONG thẻ lịch trực, một hàng ngang ngay
+        dưới hai tab tháng (#student-month-selector).
+     2. Tra cứu không dựng "thẻ CTV" nữa: mọi ca của MSSV đó được TÔ ĐỎ ngay
+        trên bảng và trên agenda điện thoại.
+     3. Bốn nút Tuần 1..Tuần 4 thành ba bước Tuần trước / hiện tại / sau.
+
+   Màu đỏ đi qua bộ token error của M3 (--m3-error*), nên chế độ tối tự có
+   bảng màu riêng và không cần bản vá [data-theme="dark"] nào.
+
+   KHÔNG ĐƯỢC chỉ dùng màu để nói "đây là ca của bạn" (WCAG 1.4.1): mỗi ô tô
+   đỏ có thêm vạch viền trái 4px, chữ "Ca của bạn" nhìn thấy kèm icon, và một
+   câu đầy đủ cho trình đọc màn hình (.sr-only trong .sv-mine-tag).
+   ========================================================================== */
+
+/* --- 1. Nhãn tuần đang xem (bên cạnh ba nút bước tuần) ------------------- */
+.sv-tt-week-label {
+  margin: 0;
+  font-size: var(--m3-label-l);
+  font-weight: 700;
+  line-height: 1.3;
+  color: var(--m3-on-surface-variant);
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+/* Nhóm ba nút bước tuần dùng nguyên công thức segmented của .filter-group;
+   chỉ cần chặn gãy dòng để "Tuần hiện tại" đứng nguyên một dòng ở 820px. */
+.sv-tt-weeknav {
+  flex: 0 1 auto;
+}
+
+.sv-tt-weekstep {
+  white-space: nowrap;
+}
+
+/* Nút biên: mờ đi là KÊNH PHỤ. Kênh chính là chữ — #student-week-label nói
+   thẳng "tuần đầu có lịch" / "tuần cuối có lịch" — cộng với thuộc tính
+   disabled + aria-disabled cho bàn phím và trình đọc màn hình. */
+.sv-tt-weekstep:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+/* --- 2. Hàng tra cứu MSSV ----------------------------------------------- */
+.sv-tt-lookup {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  margin-bottom: var(--sp-3);
+}
+
+/* Ô nhập chiếm phần còn lại của hàng nhưng không bao giờ hẹp hơn 12ch, nên ở
+   390px nó tự xuống dòng nguyên khối thay vì bị bóp còn vài ký tự. */
+.sv-tt-lookup-input {
+  flex: 1 1 14rem;
+  min-width: 12ch;
+  width: auto;
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+.sv-tt-lookup-btn,
+.sv-tt-lookup-clear {
+  flex: 0 0 auto;
+  min-height: var(--touch-sm);
+}
+
+/* Nút "Bỏ tô" chỉ hiện khi đang có MSSV được tô đỏ (JS bật/tắt thuộc tính
+   `hidden`). .btn đặt display: inline-flex nên phải nói lại ở đây. */
+.sv-tt-lookup-clear[hidden] {
+  display: none;
+}
+
+/* --- 3. Dòng kết quả tra cứu (#lookup-result, aria-live) ---------------- */
+.sv-tt-lookup-status {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sp-2);
+  margin: 0 0 var(--sp-4);
+  padding: var(--sp-2) var(--sp-3);
+  font-size: var(--m3-body-m);
+  line-height: 1.5;
+  background: var(--m3-surface-c-high);
+  color: var(--m3-on-surface);
+  border: 1px solid transparent;
+  border-radius: var(--m3-shape-md);
+}
+
+.sv-tt-lookup-status .icon {
+  flex: 0 0 auto;
+  margin-top: 0.15em;
+}
+
+.sv-tt-lookup-status--found {
+  background: var(--m3-error-container);
+  color: var(--m3-on-error-container);
+  border-color: var(--m3-error);
+}
+
+.sv-tt-lookup-status--empty {
+  background: var(--m3-surface-c-high);
+  color: var(--m3-on-surface-variant);
+  border-color: var(--m3-outline-variant);
+}
+
+.sv-tt-lookup-status--warn {
+  background: var(--m3-warning-container);
+  color: var(--m3-on-warning-container);
+  border-color: var(--m3-warning);
+}
+
+/* --- 4. Ô ca trực được tô đỏ (bảng rộng + agenda điện thoại) ------------ */
+/* Selector mang thêm #student-timetable-grid để đạt (1,1,0): phải thắng quy
+   tắc nền/viền của `#student-timetable-grid .shift-duty-slot` ở khối S5.7. */
+#student-timetable-grid .shift-duty-slot.sv-mine,
+.sv-agenda-shift.sv-mine {
+  background: var(--m3-error-container);
+  color: var(--m3-on-error-container);
+  border: 1px solid var(--m3-error);
+  border-left: 4px solid var(--m3-error);
+}
+
+#student-timetable-grid .shift-duty-slot.sv-mine .shift-slot-header,
+.sv-agenda-shift.sv-mine .sv-agenda-shift-head {
+  color: var(--m3-on-error-container);
+}
+
+/* Chip thành viên trong ô tô đỏ: giữ nền sáng để tên và MSSV vẫn đạt tương
+   phản AA, chỉ viền theo màu đỏ. Tuyệt đối KHÔNG đổi màu theo vị trí người
+   trực (H24): mọi chip trong ô đều một kiểu. */
+#student-timetable-grid .shift-duty-slot.sv-mine .sv-member-card,
+.sv-agenda-shift.sv-mine .sv-agenda-member {
+  background: var(--m3-surface-c-lowest);
+  border: 1px solid var(--m3-error);
+}
+
+/* Dấu chữ "Ca của bạn" — kênh thông tin thứ hai bên cạnh màu. */
+.sv-mine-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1);
+  margin-bottom: var(--sp-2);
+  padding: 2px var(--sp-2);
+  font-size: var(--m3-label-m);
+  font-weight: 700;
+  line-height: 1.4;
+  background: var(--m3-error);
+  color: var(--m3-on-error);
+  border-radius: var(--m3-shape-full);
+}
+
+.sv-mine-tag .icon {
+  width: 14px;
+  height: 14px;
+}
+
+/* --- 5. Màn hẹp --------------------------------------------------------- */
+@media (max-width: 599.98px) {
+  /* Dưới 600px: nút Tra Cứu và Bỏ tô chia đôi hàng thứ hai, ô nhập ăn cả
+     hàng đầu — không còn ba thứ chen nhau trong 358px nội dung. */
+  .sv-tt-lookup-input {
+    flex: 1 1 100%;
+  }
+
+  .sv-tt-lookup-btn,
+  .sv-tt-lookup-clear {
+    flex: 1 1 calc(50% - var(--sp-2));
+    justify-content: center;
+  }
+
+  .sv-tt-week-label {
+    flex: 1 1 100%;
+  }
+}
+
+/* ==========================================================================
    08  PRINT — ĐẶT LẠI VAI TRÒ M3 VỀ BẢNG SÁNG (bước 2.3, mượn B1)
    --------------------------------------------------------------------------
    Bản in LUÔN dùng bảng sáng, kể cả khi người dùng đang ở chế độ tối.
@@ -15737,5 +15915,129 @@ input.admin-checkbox:focus-visible::before,
   .icon-sprite,
   #toast-container {
     display: none !important;
+  }
+}
+
+
+/* ==========================================================================
+   11  PRINT — GĐ5: BẢN IN CỔNG SINH VIÊN LÀ BẢNG LỊCH TRỰC (TÔ ĐỎ = VIỀN + CHỮ)
+   --------------------------------------------------------------------------
+   Nằm SAU khối 09 (bản in cổng sinh viên) nên thắng được cả nó.
+
+   SỬA LỖI (quan trọng): khối in cũ ở css/style.css:3483 đặt
+   `body * { visibility: hidden }` rồi chỉ mở lại #personal-duty-card-print-area
+   — phần tử do renderPersonalDutyCard() dựng. GĐ5 đã GỠ hàm đó (tra cứu MSSV
+   nay tô đỏ trực tiếp trên bảng), nên index.html không còn phần tử nào được
+   mở lại: bấm Ctrl+P ra TRANG TRẮNG, và cả khối này thành mã chết. admin.html
+   đã có bản sửa tương đương ở css/style.css:5481 cho #admin-dashboard-container.
+
+   Bản in của cổng sinh viên nay là chính thẻ #section-student-timetable: bảng
+   lịch tuần đang xem, nhãn tuần và dòng kết quả tra cứu (nói rõ tờ giấy này là
+   tuần nào, MSSV nào đang được tô). Mọi khối khác của trang bị `display: none`
+   — chỉ `visibility: hidden` thì chúng VẪN CHIẾM CHỖ và sinh ra mấy trang
+   trắng trước bảng (đúng lỗi mà khối 09 phần 3 đã ghi lại).
+
+   Vì sao phải in cả viền: nền đỏ `--m3-error-container` in ra là một mảng xám
+   nhạt, và khi người dùng tắt "Đồ hoạ nền" (mặc định của nhiều trình duyệt)
+   thì MẤT HẲN — tờ lịch in ra không còn dấu nào cho biết ca nào là ca của
+   mình. Trên giấy, trạng thái đó phải đọc được bằng VIỀN và bằng CHỮ.
+
+   Dấu "Ca của bạn" (.sv-mine-tag) cố ý KHÔNG bị ẩn như các chrome khác: đó
+   chính là kênh chữ thay cho màu, chỉ cần bỏ nền đặc và in viền đen.
+
+   Ba nút bước tuần, hàng tra cứu và nút "Bỏ tô" là điều khiển, không in.
+   ========================================================================== */
+@media print {
+  /* Khổ NGANG riêng cho bảng lịch sinh viên: lưới 6 cột rộng tối thiểu
+     ~1000px, khổ A4 dọc của khối 09 cắt mất cột Thứ Sáu. Trang quản trị dùng
+     tên trang `schedule` của khối 10; đặt tên riêng ở đây để hai bản in không
+     phụ thuộc nhau. */
+  @page svschedule {
+    size: A4 landscape;
+    margin: 10mm;
+  }
+
+  /* --- 0a. Trả lại phần tử IN ĐƯỢC cho cổng sinh viên ------------------- */
+  .student-page #section-student-timetable,
+  .student-page #section-student-timetable * {
+    visibility: visible !important;
+  }
+
+  .student-page #section-student-timetable {
+    page: svschedule;
+    margin: 0 !important;
+    border: 1px solid #000000 !important;
+    border-radius: 0 !important;
+    background: #ffffff !important;
+    color: #000000 !important;
+    box-shadow: none !important;
+  }
+
+  /* Lưới phải in TRỌN, không cuộn trong một khung 0 bề rộng. */
+  .student-page #section-student-timetable .timetable-wrapper {
+    display: block !important;
+    overflow: visible !important;
+    border: none !important;
+  }
+
+  .student-page #student-timetable-grid {
+    min-width: 0 !important;
+  }
+
+  /* Lịch chưa công bố thì thẻ lịch trực bị ẩn (JS). In ra tờ trắng thì người
+     cầm tờ giấy không biết vì sao; cho mục "chờ công bố" in thay vào đó.
+     Hai khối này loại trừ nhau nên không bao giờ in cùng lúc. */
+  .student-page #student-schedule-pending-notice,
+  .student-page #student-schedule-pending-notice * {
+    visibility: visible !important;
+  }
+
+  /* --- 0b. Phần còn lại của trang không in (display, không visibility) -- */
+  .student-page .app-header,
+  .student-page #student-reg-status-banner,
+  .student-page #section-student-swap-callout,
+  .student-page #reg-success-alert,
+  .student-page #section-student-registration,
+  .student-page #section-student-events,
+  .student-page #modal-student-swap,
+  .student-page .app-footer {
+    display: none !important;
+  }
+
+  /* Chỉ bảng rộng: agenda điện thoại chỉ hiện trong `@media screen and
+     (max-width: 768px)` nên KHÔNG bao giờ ra giấy — viết quy tắc in cho nó là
+     mã chết. Tờ in luôn là lưới 6 cột ở khổ ngang bên trên. */
+  #student-timetable-grid .shift-duty-slot.sv-mine {
+    background: #ffffff !important;
+    color: #000000 !important;
+    border: 2px solid #000000 !important;
+    border-left: 6px solid #000000 !important;
+  }
+
+  .sv-mine-tag {
+    display: inline-block !important;
+    padding: 0 !important;
+    background: transparent !important;
+    color: #000000 !important;
+    border: 1px solid #000000 !important;
+    border-radius: 0 !important;
+    font-weight: 700 !important;
+    text-transform: uppercase !important;
+  }
+
+  .sv-tt-weeknav,
+  .sv-tt-lookup,
+  .sv-tt-lookup-btn,
+  .sv-tt-lookup-clear {
+    display: none !important;
+  }
+
+  /* Nhãn tuần và dòng kết quả thì PHẢI in: chúng nói tờ giấy này là tuần nào
+     và MSSV nào đang được tô. */
+  .sv-tt-week-label,
+  .sv-tt-lookup-status {
+    background: transparent !important;
+    color: #000000 !important;
+    border-color: #000000 !important;
   }
 }
