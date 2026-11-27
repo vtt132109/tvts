@@ -1731,10 +1731,13 @@ select.form-input,
     color: #000000 !important;
   }
 
-  /* `.fairness-section` KHÔNG còn trong danh sách này: từ bước GĐ5 nó là một
-     bảng thống kê thật, có ích trên giấy (khối in GĐ5 ở cuối file lo khổ A4
-     ngang, nền trung tính và ẩn cột Nhóm). Bản cũ là danh sách thẻ kèm thanh
-     tiến độ — thanh màu không in ra nên nó chỉ chiếm giấy. */
+  /* `.fairness-section` Ở LẠI danh sách này. Nút in duy nhất của tab lịch là
+     "In Lịch (Cả Tháng)", và tờ giấy đó là tờ PHÁT CHO SINH VIÊN — cả quy tắc
+     ẩn nhãn vai trò ở dòng 5-7 cũng chỉ sinh ra vì thế. Bảng thống kê có họ
+     tên + MSSV + số ca từng tuần của mọi CTV nên không được tự đi kèm.
+     Muốn in riêng bảng: nút "In Bảng Thống Kê" bật lớp `body.printing-stats`,
+     và chỉ khối in GĐ5 ở cuối file (bó trong lớp ấy) mới hiện nó ra. */
+  .fairness-section,
   .app-header,
   .summary-bar,
   .nav-tabs,
@@ -15187,20 +15190,42 @@ input.admin-checkbox:focus-visible::before,
        `caption`, `tfoot` và ô `th[scope="row"]` của hàng tổng.
      • Trạng thái "có đăng ký mà chưa được xếp ca nào" KHÔNG nói bằng màu:
        hàng vừa được tô nền error-container, vừa mang chip CHỮ
-       "Chưa được xếp" (có icon) ngay cạnh số 0, và còn một vạch viền trái
-       đậm — ba kênh độc lập với màu.
+       "Chưa được xếp" (có icon) trong ô HỌ TÊN, và còn một vạch viền trái
+       đậm — ba kênh độc lập với màu. Chip ở ô họ tên chứ không ở ô số, để ô
+       số giữ đúng một con số (copy sang Excel được) và giữ thế căn phải.
      • Cột sắp xếp được là NÚT thật cao 44px trong `<th>`; trạng thái sắp xếp
        nằm ở `aria-sort` trên `<th>` (trình đọc màn hình đọc được) và lặp lại
        bằng chữ trong `.sr-only`, mũi chevron chỉ là lớp trang trí
        `aria-hidden`. Nút CỐ Ý không mang class `.btn`: khối in ẩn mọi `.btn`
-       (tests/e2e/ui.spec.js:71) nên tên cột sẽ mất khi in.
-     • Vùng cuộn ngang mang `role="region"` + `tabindex="0"` nên người dùng
-       bàn phím cuộn được tới cột "Chênh lệch" ở 390px và 820px.
+       (tests/e2e/ui.spec.js:71) nên tên cột sẽ mất khi in. Ở ≤767,98px hàng
+       tên cột KHÔNG bị bóp 1×1 như các bảng chỉ-đọc: nó thành một hàng CHIP
+       sắp xếp thấy được, vì sáu cái nút ấy vẫn nằm trong thứ tự Tab.
+     • Vùng cuộn ngang mang `role="region"`; `tabindex` do JS đặt theo bề rộng
+       THỰC (0 khi bảng tràn, -1 khi không) nên nó không thành một chặng Tab
+       chẳng cuộn được gì ở 1440px hay ở dạng thẻ.
+     • TRÊN GIẤY: bảng này KHÔNG đi kèm "In Lịch (Cả Tháng)" — tờ đó phát cho
+       sinh viên. Khối in ở cuối file bó trong `body.printing-stats`, lớp mà
+       riêng nút "In Bảng Thống Kê" bật lên.
    ========================================================================== */
 
 /* 1. Thẻ chứa: thay cho style="grid-column: 1 / -1" đã bị gỡ khỏi admin.html */
 .fairness-stats-card {
   grid-column: 1 / -1;
+}
+
+/* 1b. Dòng giải thích NGOÀI hộp cuộn -------------------------------------
+   <caption> là `table-caption`: bề rộng của nó = bề rộng BẢNG (min-width
+   920px), mà bảng nằm trong hộp cuộn ngang. Câu giải thích đặt trong caption
+   bị cắt cụt ở mọi bề rộng 768–1366px (đo được: chữ tới 1287px trong khi hộp
+   cuộn chỉ tới 719–1231px) nên muốn đọc hết phải cuộn ngang chính bảng dữ
+   liệu. Vì vậy phần giải thích là một <p> ĐỨNG TRƯỚC hộp cuộn, và bảng trỏ
+   tới nó bằng aria-describedby. */
+.stats-table-note {
+  margin: 0 0 var(--sp-3);
+  max-width: 78ch;
+  font-size: var(--m3-body-s);
+  line-height: 1.5;
+  color: var(--m3-on-surface-variant);
 }
 
 /* 2. Vùng cuộn ----------------------------------------------------------- */
@@ -15347,7 +15372,10 @@ input.admin-checkbox:focus-visible::before,
   color: var(--m3-on-error-container);
 }
 
-/* Chip CHỮ: kênh thứ hai của trạng thái, không phụ thuộc màu. */
+/* Chip CHỮ: kênh thứ hai của trạng thái, không phụ thuộc màu.
+   Chip sống trong ô HỌ TÊN, không trong ô số "Ca được xếp": nằm chung với con
+   số thì nội dung chữ của ô thành "0Chưa được xếp" (copy sang Excel ra NaN) và
+   con số bị đẩy khỏi mép phải của cột. */
 .stats-chip-unassigned {
   display: inline-flex;
   align-items: center;
@@ -15393,12 +15421,78 @@ input.admin-checkbox:focus-visible::before,
   color: var(--m3-primary);
 }
 
+/* Ô giữ chỗ của cột "Nhóm" ở hàng tổng: nó tồn tại chỉ để hàng tổng có ĐÚNG số
+   ô như thead/tbody, kể cả khi bản in ẩn cột Nhóm. Không có chữ nên nó không
+   được mang nhãn ::before ở dạng thẻ. */
+.fairness-stats-table .stats-foot-spacer::before {
+  content: none;
+}
+
 /* 8. Dạng thẻ ở màn hẹp -------------------------------------------------- */
 /* `.table-as-cards` (A10.5) đã lo thead/tbody/tr/td. Phần còn lại: */
 @media (max-width: 767.98px) {
   .stats-table-scroll {
     max-height: none;
     overflow: visible;
+  }
+
+  /* HÀNG TÊN CỘT PHẢI THẤY ĐƯỢC Ở DẠNG THẺ.
+     `.table-as-cards thead` (A10.5) bóp cả <thead> về 1×1 rồi `clip-path:
+     inset(50%)` — đúng cho bảng chỉ-đọc, nhưng bảng này có SÁU NÚT sắp xếp
+     trong thead. clip-path chỉ cắt phần VẼ: sáu nút vẫn ở trong thứ tự Tab,
+     nên người dùng bàn phím ở 390px đi qua sáu nút không thấy được, và tiêu
+     điểm kéo trang nhảy về cái hộp 1×1. Vì vậy ở dạng thẻ thead trở lại thành
+     một HÀNG NÚT sắp xếp thật, còn các tên cột KHÔNG sắp xếp được (#, Tuần n)
+     thì mới ẩn — chúng đã có nhãn ::before trong từng thẻ. */
+  .fairness-stats-table thead {
+    position: static;
+    width: auto;
+    height: auto;
+    overflow: visible;
+    clip-path: none;
+    white-space: normal;
+  }
+
+  .fairness-stats-table thead tr {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--sp-2);
+    margin-bottom: var(--sp-3);
+    padding: 0;
+    background: transparent;
+    border: 0;
+  }
+
+  .fairness-stats-table thead th {
+    display: none;
+  }
+
+  .fairness-stats-table thead th.stats-th--sortable {
+    display: block;
+    position: static;
+    width: auto;
+    border: 1px solid var(--m3-outline-variant);
+    border-radius: var(--m3-shape-full);
+    background: var(--m3-surface-c-low);
+    overflow: hidden;
+  }
+
+  .fairness-stats-table thead th.stats-th--sorted {
+    border-color: var(--m3-primary);
+    background: var(--m3-secondary-container);
+  }
+
+  /* Nút trong hàng chip: bó sát chữ, vẫn giữ chiều cao chạm 44px. */
+  .fairness-stats-table thead .stats-sort-btn {
+    width: auto;
+    padding: var(--sp-2) var(--sp-3);
+  }
+
+  /* Chevron phải HIỆN ở dạng chip: ở dạng bảng nó chỉ hiện ở cột đang sắp xếp
+     nhờ tên cột nằm sẵn trên đầu bảng, còn ở đây hàng chip LÀ bộ điều khiển
+     duy nhất nên mũi hướng phải đọc được ngay. */
+  .fairness-stats-table thead .stats-th--sorted .stats-sort-icon {
+    opacity: 1;
   }
 
   .fairness-stats-table {
@@ -15471,15 +15565,20 @@ input.admin-checkbox:focus-visible::before,
     text-align: left;
   }
 
-  /* Ô "Ca được xếp" mang thêm chip chữ: cho xuống dòng thay vì tràn khỏi thẻ
-     (nhãn ::before + số + chip dài hơn 342px của màn 390). */
-  .fairness-stats-table tbody td.stats-cell-assigned {
+  /* Ô "Họ tên" mang thêm chip chữ: cho xuống dòng thay vì tràn khỏi thẻ
+     (nhãn ::before + tên + chip dài hơn 342px của màn 390). */
+  .fairness-stats-table tbody td.stats-col-name {
     flex-wrap: wrap;
   }
 
-  .fairness-stats-table tbody td.stats-cell-assigned .stats-chip-unassigned {
+  .fairness-stats-table tbody td.stats-col-name .stats-chip-unassigned {
     margin-left: 0;
     margin-top: var(--sp-1);
+  }
+
+  /* Ô giữ chỗ của cột "Nhóm" ở hàng tổng không có gì để nói ở dạng thẻ. */
+  .fairness-stats-table tfoot td.stats-foot-spacer {
+    display: none;
   }
 
   /* Thẻ của người chưa được xếp: nền tô cả thẻ, không chỉ từng ô. */
@@ -15913,48 +16012,121 @@ input.admin-checkbox:focus-visible::before,
   }
 
   /* --- 5. GĐ5: bảng Thống Kê Số Ca trên giấy -------------------------- */
-  /* Bảng 11 cột chỉ vừa khổ A4 NGANG; mượn luôn trang `schedule` đã khai ở
-     đầu khối này thay vì đặt thêm một @page nữa. */
-  .admin-page .fairness-section {
+  /* TẤT CẢ quy tắc dưới đây bó trong `body.printing-stats` — lớp mà RIÊNG nút
+     "In Bảng Thống Kê" bật lên (js/admin.js). Lý do:
+       • Nút in duy nhất còn lại của tab lịch là "In Lịch (Cả Tháng)", và tờ
+         giấy đó là tờ PHÁT CHO SINH VIÊN. Bảng này có họ tên + MSSV + số ca
+         từng tuần của mọi CTV, nên để nó tự đi kèm là rò dữ liệu nội bộ —
+         kèm theo 2-7 trang A4 không ai xin.
+       • Nhờ vậy bản in "In Lịch" không đổi một trang nào so với trước GĐ5
+         (`.fairness-section` vẫn nằm trong danh sách ẩn ở đầu file).
+     Khi in riêng bảng thì chỉ in BẢNG: mọi khối khác của tab lịch bị ẩn, nên
+     tờ giấy không có nửa cái lưới ca trực đi cùng. */
+  body.printing-stats #tab-schedule-mgmt > *:not(.fairness-section) {
+    display: none !important;
+  }
+
+  /* Bảng 10 cột (cột Nhóm không in) chỉ vừa khổ A4 NGANG; mượn luôn trang
+     `schedule` đã khai ở đầu khối này thay vì đặt thêm một @page nữa. */
+  body.printing-stats .fairness-section {
+    display: block !important;
     page: schedule;
-    break-before: page;
-    page-break-before: always;
   }
 
   /* Vùng cuộn hết việc trên giấy: `max-height` sẽ CẮT MẤT các hàng cuối. */
-  .stats-table-scroll {
+  body.printing-stats .stats-table-scroll {
     max-height: none !important;
     overflow: visible !important;
     border: 0 !important;
   }
 
-  .fairness-stats-table {
+  /* VỪA KHỔ GIẤY là yêu cầu, không phải mong muốn: `.card` có
+     `overflow: hidden`, nên bảng rộng hơn vùng in bị CẮT chứ không tự ngắt
+     trang. Đo trên A4 ngang (297mm − 2×12mm = 273mm ≈ 1032px) bản đầu ra
+     1138px → mất hẳn cột cuối. `table-layout: fixed` + `width: 100%` khoá bề
+     rộng bảng vào bề rộng khung, 8pt và padding hẹp để chữ vẫn đủ chỗ. */
+  body.printing-stats .fairness-stats-table {
     min-width: 0 !important;
     width: 100% !important;
-    font-size: 9pt !important;
+    table-layout: fixed !important;
+    font-size: 8pt !important;
+  }
+
+  body.printing-stats .fairness-stats-table th,
+  body.printing-stats .fairness-stats-table td {
+    padding: 2pt 3pt !important;
+    /* CHỈ `overflow-wrap`, KHÔNG `word-break: break-word`: cái sau cho phép
+       cắt giữa một chuỗi số, nên cột "#" hẹp làm "58" rớt thành hai dòng
+       "5"/"8" và mỗi hàng cao gấp đôi. */
+    overflow-wrap: break-word !important;
+  }
+
+  /* Cột "#" dùng mẹo `width: 1%` cho dạng bảng trên màn hình; với
+     `table-layout: fixed` nó thành đúng 1% (~10px) — không đủ cho số 2 chữ
+     số. Cho nó một phần trăm thật. */
+  body.printing-stats .fairness-stats-table .stats-col-index {
+    width: 4% !important;
+  }
+
+  /* Tên và MSSV tự khai cỡ chữ riêng; trên giấy phải theo cỡ 8pt của bảng. */
+  body.printing-stats .fairness-stats-table .stats-name,
+  body.printing-stats .fairness-stats-table .stats-mssv {
+    font-size: inherit !important;
+  }
+
+  /* Chip "Chưa được xếp" là `nowrap` trên màn hình (ô rộng). Trong ô 100px
+     của bản in nó tràn sang cột MSSV, nên trên giấy cho nó xuống hẳn một dòng
+     riêng và được phép ngắt dòng. */
+  body.printing-stats .stats-chip-unassigned {
+    display: block !important;
+    width: fit-content !important;
+    margin: 1pt 0 0 !important;
+    white-space: normal !important;
+  }
+
+  /* Ô số đặt `nowrap` cho màn hình; trên giấy để nó xuống dòng được, nếu không
+     một con số dài vẫn đẩy cột rộng ra quá khung `fixed`. */
+  body.printing-stats .fairness-stats-table .stats-num {
+    white-space: normal !important;
+  }
+
+  body.printing-stats .stats-caption,
+  body.printing-stats .stats-table-note {
+    font-size: 8pt !important;
+    color: #000000 !important;
   }
 
   /* Trạng thái đọc bằng CHỮ: hàng in trắng, chip "Chưa được xếp" in ra như
      một mẩu chữ có viền. Nền hồng error-container ra giấy đen trắng thành một
      mức xám không ai đọc được, và mất hẳn khi tắt "Đồ hoạ nền". */
-  .fairness-stats-table tbody tr.stats-row--unassigned,
-  .fairness-stats-table tbody tr.stats-row--unassigned > td,
-  .fairness-stats-table tfoot td,
-  .fairness-stats-table tfoot th,
-  .fairness-stats-table thead th {
+  body.printing-stats .fairness-stats-table tbody tr.stats-row--unassigned,
+  body.printing-stats .fairness-stats-table tbody tr.stats-row--unassigned > td,
+  body.printing-stats .fairness-stats-table tfoot td,
+  body.printing-stats .fairness-stats-table tfoot th,
+  body.printing-stats .fairness-stats-table thead th {
     background: #ffffff !important;
     color: #000000 !important;
     box-shadow: none !important;
   }
 
-  .stats-chip-unassigned {
+  /* Tên và MSSV của hàng "chưa được xếp" tự khai màu riêng (.stats-name /
+     .stats-mssv) nên KHÔNG thừa hưởng màu đen của ô: không viết hẳn ra thì hai
+     cột ấy in màu đỏ sẫm, trái đúng cái "nền trung tính" khối này nói. */
+  body.printing-stats .fairness-stats-table .stats-name,
+  body.printing-stats .fairness-stats-table .stats-mssv,
+  body.printing-stats .fairness-stats-table .stats-foot-average,
+  body.printing-stats .fairness-stats-table .stats-th--sorted {
+    color: #000000 !important;
+  }
+
+  body.printing-stats .stats-chip-unassigned {
     background: transparent !important;
     color: #000000 !important;
     border: 1px solid #000000 !important;
   }
 
   /* Tiêu đề cột: nút sắp xếp in ra như chữ thường, mũi chevron không in. */
-  .stats-sort-btn {
+  body.printing-stats .stats-sort-btn {
     display: block !important;
     min-height: 0 !important;
     padding: 0 !important;
@@ -15962,18 +16134,21 @@ input.admin-checkbox:focus-visible::before,
     color: #000000 !important;
   }
 
-  .stats-sort-icon {
+  body.printing-stats .stats-sort-icon {
     display: none !important;
   }
 
   /* Cột "Nhóm" KHÔNG in: nhãn vai trò không được lộ trên giấy (H19/H24, quy
-     tắc đầu file đã ẩn .student-role-badge nên ô này cũng chỉ còn là ô rỗng). */
-  .fairness-stats-table .stats-col-role {
+     tắc đầu file đã ẩn .student-role-badge nên ô này cũng chỉ còn là ô rỗng).
+     Hàng tổng có một ô GIỮ CHỖ cùng class (js/admin.js) nên nó mất đi CÙNG
+     LÚC với ô ở thead/tbody; nếu không, mọi con số tổng tụt sang phải một cột
+     và ô trung bình rơi ra một cột thứ 11 không có tiêu đề. */
+  body.printing-stats .fairness-stats-table .stats-col-role {
     display: none !important;
   }
 
   /* Đừng cắt một hàng CTV làm hai trang. */
-  .fairness-stats-table tbody tr {
+  body.printing-stats .fairness-stats-table tbody tr {
     break-inside: avoid;
     page-break-inside: avoid;
   }

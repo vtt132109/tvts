@@ -1154,6 +1154,15 @@ runTest('Thống kê số ca: hiện ca đăng ký và tô đỏ người có đ
     'Trạng thái không được chỉ nói bằng màu: phải có chip CHỮ "Chưa được xếp"');
   assert.ok(s2 && /data-label="Ca rảnh đăng ký">1</.test(s2),
     'Phải hiện số ca đăng ký của s_2, thực tế: ' + s2);
+  // Chip nằm ở ô HỌ TÊN, không trong ô số: ô số phải đọc ra đúng một con số
+  // (copy sang Excel / Number(innerText) phải ra số, không ra NaN) và giữ được
+  // thế căn phải của cột.
+  const assignedCell = s2 && s2.match(/<td class="stats-num stats-cell-assigned"[^>]*>([\s\S]*?)<\/td>/);
+  assert.ok(assignedCell, 'Phải có ô "Ca được xếp (tháng)". HTML: ' + s2);
+  assert.strictEqual(assignedCell[1].trim(), '0',
+    'Ô số "Ca được xếp" chỉ được chứa con số, thực tế: ' + JSON.stringify(assignedCell[1]));
+  assert.ok(/<td class="stats-col-name"[^>]*>[\s\S]*?Chưa được xếp[\s\S]*?<\/td>/.test(s2),
+    'Chip "Chưa được xếp" phải nằm trong ô Họ tên. HTML: ' + s2);
 });
 
 runTest('Thống kê số ca: là một <table> thật có caption, thead scope, tfoot và vùng cuộn a11y', () => {
@@ -1163,9 +1172,22 @@ runTest('Thống kê số ca: là một <table> thật có caption, thead scope,
   H.renderFairness();
 
   const html = els['fairness-list-old'].innerHTML;
-  assert.ok(/<div class="data-table-container stats-table-scroll" role="region" aria-label="[^"]+" tabindex="0">/.test(html),
-    'Bảng phải nằm trong vùng cuộn role="region" có aria-label và tabindex="0". HTML: ' + html.slice(0, 200));
-  assert.ok(html.includes('<table class="data-table table-as-cards fairness-stats-table">'),
+  // tabindex khởi điểm là -1; JS nâng lên 0 SAU KHI đo được bảng thật sự tràn
+  // (updateStatsScrollAffordance). Ở 1440px bảng vừa khít và ở dạng thẻ thì
+  // vùng cuộn không cuộn gì, nên một tabindex="0" cố định chỉ là chặng Tab chết.
+  assert.ok(/<div class="data-table-container stats-table-scroll" role="region" aria-label="[^"]+" tabindex="-1">/.test(html),
+    'Bảng phải nằm trong vùng cuộn role="region" có aria-label và tabindex="-1" khi chưa đo. HTML: ' + html.slice(0, 300));
+  // Dòng giải thích phải nằm NGOÀI hộp cuộn (trong <caption> nó bị cắt cụt ở
+  // mọi bề rộng 768–1366px) và bảng phải trỏ tới nó.
+  const noteIndex = html.indexOf('<p class="stats-table-note" id="stats-table-note">');
+  const scrollIndex = html.indexOf('stats-table-scroll');
+  assert.ok(noteIndex >= 0, 'Phải có <p class="stats-table-note"> giải thích các cột');
+  assert.ok(noteIndex < scrollIndex, 'Dòng giải thích phải đứng TRƯỚC hộp cuộn, không nằm trong bảng');
+  assert.ok(html.includes('aria-describedby="stats-table-note"'),
+    'Bảng phải trỏ tới dòng giải thích bằng aria-describedby');
+  assert.ok(/Chênh lệch so với trung bình”/.test(html.slice(noteIndex, scrollIndex)),
+    'Dòng giải thích phải nói cột chênh lệch nghĩa là gì');
+  assert.ok(html.includes('<table class="data-table table-as-cards fairness-stats-table" aria-describedby="stats-table-note">'),
     'Phải là <table> thật, có .table-as-cards để xếp thẻ ở màn hẹp');
   assert.ok(/<caption class="stats-caption">/.test(html), 'Phải có <caption>');
   assert.ok(html.includes('<thead>') && html.includes('<tbody>') && html.includes('<tfoot>'),
@@ -1188,8 +1210,23 @@ runTest('Thống kê số ca: là một <table> thật có caption, thead scope,
     'Mỗi cột sắp xếp được phải là một <button data-stats-sort>');
   // Hàng tổng: ô nhãn là th[scope="row"] và có trung bình.
   const footHtml = html.split('<tfoot>')[1].split('</tfoot>')[0];
-  assert.ok(footHtml.includes('<th scope="row" colspan="4"'), 'Hàng tổng phải có th[scope="row"]');
-  assert.ok(/Tổng cộng · 2 CTV/.test(footHtml), 'Hàng tổng phải nói số CTV, thực tế: ' + footHtml);
+  assert.ok(footHtml.includes('<th scope="row" colspan="3"'), 'Hàng tổng phải có th[scope="row"]');
+  // Hàng tổng PHẢI có đúng số ô như thead/tbody kể cả khi bản in ẩn cột "Nhóm":
+  // nhãn trùm 3 cột rồi tới một ô GIỮ CHỖ mang chính class của cột Nhóm, nên
+  // ô đó mất đi cùng lúc với ô ở thead/tbody thay vì làm lệch cả hàng tổng.
+  assert.ok(footHtml.includes('<td class="stats-col-role stats-foot-spacer"></td>'),
+    'Hàng tổng phải có ô giữ chỗ của cột Nhóm, thực tế: ' + footHtml);
+  const footCells = (footHtml.match(/<t[hd][^>]*>/g) || []);
+  const footSpan = footCells.reduce((sum, cell) => {
+    const m = cell.match(/colspan="(\d+)"/);
+    return sum + (m ? Number(m[1]) : 1);
+  }, 0);
+  assert.strictEqual(footSpan, 11,
+    'Hàng tổng phải trải đúng 11 cột như thead, thực tế: ' + footSpan);
+  // Nhãn nói rõ PHẠM VI: tổng cộng từ danh sách CTV, không phải tổng mọi chỗ
+  // trực của tháng (ai có trong lịch mà không có trong danh sách thì không vào).
+  assert.ok(/Tổng của 2 CTV trong danh sách/.test(footHtml),
+    'Hàng tổng phải nói rõ tổng của bao nhiêu CTV trong danh sách, thực tế: ' + footHtml);
   assert.ok(/TB 0 ca\/người/.test(footHtml), 'Hàng tổng phải có trung bình ca được xếp');
   // Mỗi ô dữ liệu phải có data-label để dạng thẻ ở ≤767,98px còn tên cột.
   statsRowChunks(html).forEach(chunk => {
@@ -1865,6 +1902,39 @@ runTest('Bảng thống kê: tổng, trung bình và chênh lệch có dấu (t�
   assert.strictEqual(odd.totals.averageAssigned, 1.3);
   assert.strictEqual(H.formatDecimalCount(odd.totals.averageAssigned), '1,3');
   assert.strictEqual(H.formatSignedCount(odd.rows.find(r => r.id === 'c').deviation), '−1,3');
+});
+
+runTest('Bảng thống kê: cột chênh lệch khớp ĐÚNG mức trung bình được in ra', () => {
+  // 5 ca cho 4 người: trung bình thật 1,25 -> in ra 1,3. Nếu cột chênh lệch
+  // tính từ 1,25 thì người 3 ca hiện "+1,8" trong khi dòng mô tả ghi trung
+  // bình 1,3 (3 − 1,3 = 1,7): ai kiểm lại bằng trừ tay cũng ra số khác.
+  const people = STATS_PEOPLE.slice(0, 4);
+  const weeks = [
+    { weekNumber: 1, scheduleTable: { T2_S: statsSlot('a', 'b'), T3_S: statsSlot('a'), T4_S: statsSlot('a') } },
+    { weekNumber: 2, scheduleTable: { T2_S: statsSlot('c') } }
+  ];
+  const model = H.buildFairnessStatsModel(people, weeks);
+  assert.strictEqual(model.totals.assigned, 5);
+  assert.strictEqual(model.totals.averageAssigned, 1.3, '5 ca / 4 người in ra 1,3');
+
+  model.rows.forEach(row => {
+    const expected = Math.round((row.assigned - model.totals.averageAssigned) * 10) / 10;
+    assert.strictEqual(row.deviation, expected,
+      `Chênh lệch của ${row.id} phải bằng ĐÚNG "ca được xếp − trung bình in ra"`);
+  });
+  const byId = {};
+  model.rows.forEach(r => { byId[r.id] = r; });
+  assert.strictEqual(H.formatSignedCount(byId.a.deviation), '+1,7');
+  assert.strictEqual(H.formatSignedCount(byId.d.deviation), '−1,3');
+
+  // Làm tròn NỬA phải ra xa số 0, nếu không hai người lệch bằng nhau về hai
+  // phía trung bình lại hiện hai con số khác nhau.
+  assert.strictEqual(H.formatSignedCount(0.25), '+0,3');
+  assert.strictEqual(H.formatSignedCount(-0.25), '−0,3');
+  assert.strictEqual(H.formatSignedCount(0.15), '+0,2');
+  assert.strictEqual(H.formatSignedCount(-0.15), '−0,2');
+  assert.strictEqual(H.formatSignedCount(-1.25), '−1,3');
+  assert.strictEqual(H.formatSignedCount(-0.04), '0', '−0,04 làm tròn về 0, không in "−0"');
 });
 
 runTest('Bảng thống kê: cờ "chưa được xếp" chỉ bật khi CÓ đăng ký mà xếp 0 ca', () => {

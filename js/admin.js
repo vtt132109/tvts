@@ -110,6 +110,8 @@
   // Bảng Thống Kê Số Ca được vẽ lại bằng innerHTML nên nút sắp xếp phải dùng
   // uỷ quyền sự kiện trên thẻ bọc; cờ này chặn gắn trùng mỗi lần vẽ lại.
   let fairnessSortBound = false;
+  // Cùng lý do, cho bộ đo "vùng cuộn có cuộn được không" khi đổi bề rộng cửa sổ.
+  let statsAffordanceResizeBound = false;
   let regLiveStatusTimer = null;
 
   /**
@@ -420,6 +422,7 @@
       btnLoadUtePreset: document.getElementById('btn-load-ute-preset'),
       btnExportCsv: document.getElementById('btn-export-csv'),
       btnPrintSchedule: document.getElementById('btn-print-schedule'),
+      btnPrintFairnessStats: document.getElementById('btn-print-fairness-stats'),
       btnWeek1: document.getElementById('btn-admin-week-1'),
       btnWeek2: document.getElementById('btn-admin-week-2'),
       timetableGrid: document.getElementById('admin-timetable-grid'),
@@ -3931,6 +3934,31 @@ async function switchAdminMonth(targetMonth, targetYear, autoBackup = true) {
       window.print();
     });
 
+    // In RIÊNG bảng Thống Kê Số Ca.
+    //
+    // Nút "In Lịch (Cả Tháng)" ở trên in ra TỜ LỊCH PHÁT CHO SINH VIÊN (vì vậy
+    // mới có quy tắc ẩn nhãn vai trò khi in, dòng 5-7 của css/style.css). Bảng
+    // thống kê có họ tên + MSSV + số ca từng tuần của mọi CTV nên nó KHÔNG được
+    // tự động đi kèm tờ lịch đó. Lớp `printing-stats` trên <body> là công tắc
+    // duy nhất mở khối in của bảng (và tắt mọi phần còn lại của tab lịch), nên
+    // bản in mặc định không đổi một trang nào.
+    elements.btnPrintFairnessStats?.addEventListener('click', () => {
+      const body = document.body;
+      if (!body) return;
+      body.classList.add('printing-stats');
+      const cleanup = () => body.classList.remove('printing-stats');
+      // afterprint không chạy ở mọi trình duyệt/kịch bản (huỷ hộp thoại in trên
+      // một số bản WebKit), nên luôn có một lần dọn theo thời gian làm lưới an toàn.
+      if (typeof window.addEventListener === 'function') {
+        window.addEventListener('afterprint', cleanup, { once: true });
+      }
+      try {
+        window.print();
+      } finally {
+        setTimeout(cleanup, 1000);
+      }
+    });
+
     // Mở modal xuất Excel / Google Sheets
     elements.btnOpenExcelModal?.addEventListener('click', () => {
       openExcelModal();
@@ -4691,12 +4719,19 @@ function computeMonthlyAssignedCounts() {
   return counts;
 }
 
-/** Làm tròn tới 1 chữ số thập phân (yêu cầu "tối đa 1 số lẻ" của cột chênh lệch). */
+/**
+ * Làm tròn tới 1 chữ số thập phân (yêu cầu "tối đa 1 số lẻ" của cột chênh lệch).
+ *
+ * Làm tròn NỬA RA XA SỐ 0, không dùng thẳng Math.round. Math.round đẩy mọi
+ * nửa về phía +∞, nên -0,25 ra -0,2 còn +0,25 ra +0,3: cột chênh lệch in ra
+ * hai số lệch nhau cho hai người lệch trung bình bằng nhau về hai phía.
+ */
 function roundToOneDecimal(value) {
   const n = Number(value);
   if (!isFinite(n)) return 0;
+  const magnitude = Math.round(Math.abs(n) * 10) / 10;
   // + 0 để 0 âm (-0) không in ra "−0".
-  return Math.round(n * 10) / 10 + 0;
+  return (n < 0 ? -magnitude : magnitude) + 0;
 }
 
 /**
@@ -4762,9 +4797,14 @@ function buildFairnessStatsModel(students, weeks, options) {
 
   const totalAssigned = rows.reduce((sum, r) => sum + r.assigned, 0);
   const totalRegistered = rows.reduce((sum, r) => sum + r.registered, 0);
-  const averageAssigned = rows.length ? totalAssigned / rows.length : 0;
+  // MỘT giá trị trung bình duy nhất cho CẢ dòng mô tả, hàng tổng và cột chênh
+  // lệch. Nếu cột chênh lệch tính từ trung bình CHƯA làm tròn trong khi chữ in
+  // ra là bản ĐÃ làm tròn, người đọc lấy "ca được xếp − trung bình" sẽ ra số
+  // khác với số trong cột (5 ca / 4 người: trung bình in 1,3 mà cột ghi +1,8),
+  // và tổng các chênh lệch không còn bằng 0.
+  const shownAverage = roundToOneDecimal(rows.length ? totalAssigned / rows.length : 0);
   rows.forEach(row => {
-    row.deviation = roundToOneDecimal(row.assigned - averageAssigned);
+    row.deviation = roundToOneDecimal(row.assigned - shownAverage);
   });
 
   return {
@@ -4775,7 +4815,7 @@ function buildFairnessStatsModel(students, weeks, options) {
       registered: totalRegistered,
       assigned: totalAssigned,
       weekCounts: weekNumbers.map((num, i) => rows.reduce((sum, r) => sum + r.weekCounts[i], 0)),
-      averageAssigned: roundToOneDecimal(averageAssigned),
+      averageAssigned: shownAverage,
       unassigned: rows.filter(r => r.unassigned).length
     }
   };
@@ -5279,6 +5319,11 @@ function renderStudentTable() {
       ? `<tbody><tr><td colspan="${columns.length}" class="fairness-empty">Chưa có CTV nào trong danh sách. Hãy nhập danh sách ở tab “Quản Lý Hồ Sơ Sinh Viên”.</td></tr></tbody>`
       : `<tbody>${rows.map((row, index) => {
         // Trạng thái KHÔNG chỉ bằng màu: hàng có thêm chip chữ "Chưa được xếp".
+        //
+        // Chip nằm ở ô HỌ TÊN, không nằm trong ô số "Ca được xếp (tháng)": dán
+        // nó cạnh con số thì nội dung chữ của ô thành "0Chưa được xếp" (ai copy
+        // bảng sang Excel, hay Number(innerText) trong test, đều ra NaN) và con
+        // số 0 bị đẩy khỏi mép phải của cột, mất luôn thế căn phải.
         const chip = row.unassigned
           ? `<span class="stats-chip-unassigned"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-warn"/></svg>Chưa được xếp</span>`
           : '';
@@ -5290,11 +5335,11 @@ function renderStudentTable() {
           .join('');
         return `<tr class="stats-row${row.unassigned ? ' stats-row--unassigned' : ''}" data-student-id="${escapeHtml(row.id)}">
           <td class="stats-num stats-col-index" data-label="STT">${index + 1}</td>
-          <td class="stats-col-name" data-label="Họ tên"><span class="stats-name">${escapeHtml(row.fullName)}</span></td>
+          <td class="stats-col-name" data-label="Họ tên"><span class="stats-name">${escapeHtml(row.fullName)}</span>${chip}</td>
           <td class="stats-col-mssv" data-label="MSSV"><code class="stats-mssv">${escapeHtml(row.studentId)}</code></td>
           <td class="stats-col-role" data-label="Nhóm"><span class="badge ${row.role === 'old' ? 'badge-old' : 'badge-new'} student-role-badge" data-student-role="${row.role}">${row.role === 'old' ? 'Cũ' : 'Mới'}</span></td>
           <td class="stats-num" data-label="Ca rảnh đăng ký">${row.registered}</td>
-          <td class="stats-num stats-cell-assigned" data-label="Ca được xếp (tháng)">${row.assigned}${chip}</td>
+          <td class="stats-num stats-cell-assigned" data-label="Ca được xếp (tháng)">${row.assigned}</td>
           ${weekCells}
           <td class="stats-num stats-cell-dev" data-label="Chênh lệch so với trung bình">${formatSignedCount(row.deviation)}<span class="sr-only"> ${devSr}</span></td>
         </tr>`;
@@ -5303,25 +5348,73 @@ function renderStudentTable() {
     const footWeekCells = model.totals.weekCounts
       .map((count, i) => `<td class="stats-num" data-label="Tổng tuần ${model.weekNumbers[i]}">${count}</td>`)
       .join('');
+    // Ô nhãn chỉ trùm 3 cột (# | Họ tên | MSSV) rồi tới MỘT ô giữ chỗ cho cột
+    // "Nhóm". Nếu nhãn trùm luôn 4 cột thì khi bản in ẩn cột Nhóm bằng
+    // `display: none`, thead và tbody mất một ô mà tfoot vẫn trùm 4: mọi con số
+    // tổng tụt sang phải một cột và ô trung bình rơi ra cột thứ 11 không có
+    // tiêu đề. Ô giữ chỗ mang cùng class nên nó biến mất CÙNG LÚC với cột kia.
     const foot = `<tfoot><tr class="stats-foot-row">
-      <th scope="row" colspan="4" class="stats-foot-label">Tổng cộng · ${model.totals.people} CTV</th>
+      <th scope="row" colspan="3" class="stats-foot-label">Tổng của ${model.totals.people} CTV trong danh sách</th>
+      <td class="stats-col-role stats-foot-spacer"></td>
       <td class="stats-num" data-label="Tổng ca rảnh đăng ký">${model.totals.registered}</td>
       <td class="stats-num" data-label="Tổng ca được xếp">${model.totals.assigned}</td>
       ${footWeekCells}
       <td class="stats-num stats-foot-average" data-label="Trung bình ca được xếp">TB ${formatDecimalCount(model.totals.averageAssigned)} ca/người</td>
     </tr></tfoot>`;
 
-    const caption = `<caption class="stats-caption">Số ca rảnh đã đăng ký và số ca được xếp của từng CTV trong tháng ${escapeHtml(monthLabel)}, bóc theo từng tuần.
-      Cột “Chênh lệch so với trung bình” so số ca được xếp của một người với mức trung bình ${formatDecimalCount(model.totals.averageAssigned)} ca của cả nhóm.
-      Hàng mang nhãn “Chưa được xếp” là người có đăng ký ca rảnh nhưng chưa được xếp ca nào (${model.totals.unassigned} người).</caption>`;
+    // <caption> giữ NGẮN: nó là `table-caption` nên bề rộng của nó = bề rộng
+    // BẢNG (min-width 920px), mà bảng lại nằm trong hộp cuộn ngang. Mấy câu
+    // giải thích đặt trong caption bị cắt cụt ở mọi bề rộng 768–1366px: muốn
+    // đọc hết phải cuộn ngang chính bảng dữ liệu. Vì vậy phần giải thích nằm ở
+    // một <p> NGOÀI hộp cuộn, và bảng trỏ tới nó bằng aria-describedby.
+    const caption = `<caption class="stats-caption">Số ca rảnh đã đăng ký và số ca được xếp của từng CTV trong tháng ${escapeHtml(monthLabel)}, bóc theo từng tuần.</caption>`;
+    const note = `<p class="stats-table-note" id="stats-table-note">
+      Cột “Chênh lệch so với trung bình” so số ca được xếp của một người với mức trung bình ${formatDecimalCount(model.totals.averageAssigned)} ca của ${model.totals.people} CTV trong danh sách.
+      Hàng mang nhãn “Chưa được xếp” là người có đăng ký ca rảnh nhưng chưa được xếp ca nào (${model.totals.unassigned} người).
+    </p>`;
 
-    elements.fairnessListOld.innerHTML = `<div class="data-table-container stats-table-scroll" role="region" aria-label="Bảng thống kê số ca của tất cả CTV, cuộn ngang được" tabindex="0">
-      <table class="data-table table-as-cards fairness-stats-table">
+    elements.fairnessListOld.innerHTML = `${note}<div class="data-table-container stats-table-scroll" role="region" aria-label="Bảng thống kê số ca của tất cả CTV" tabindex="-1">
+      <table class="data-table table-as-cards fairness-stats-table" aria-describedby="stats-table-note">
         ${caption}${head}${body}${foot}
       </table>
     </div>`;
 
     bindFairnessSortHandler();
+    bindStatsScrollAffordanceResize();
+    updateStatsScrollAffordance();
+  }
+
+  /**
+   * Vùng cuộn chỉ là CHẶNG TAB khi nó thật sự cuộn được.
+   *
+   * Bảng vừa khít khung (1440px) hoặc đã xếp thành thẻ (≤767,98px, `overflow:
+   * visible`) thì một `tabindex="0"` ở đây chỉ là một chặng Tab không cuộn gì
+   * mà vẫn vẽ viền tiêu điểm quanh cả thẻ cao mấy nghìn pixel — và aria-label
+   * "cuộn ngang được" nói sai. Đo bề rộng THỰC rồi mới quyết định.
+   */
+  function updateStatsScrollAffordance() {
+    const host = elements.fairnessListOld;
+    const scroll = host && host.querySelector ? host.querySelector('.stats-table-scroll') : null;
+    if (!scroll) return;
+    const scrollable = scroll.scrollWidth > scroll.clientWidth + 1;
+    scroll.setAttribute('tabindex', scrollable ? '0' : '-1');
+    scroll.setAttribute('aria-label', scrollable
+      ? 'Bảng thống kê số ca của tất cả CTV, cuộn ngang được'
+      : 'Bảng thống kê số ca của tất cả CTV');
+  }
+
+  /**
+   * Đổi bề rộng cửa sổ là đổi câu trả lời của updateStatsScrollAffordance():
+   * bảng vừa khít ở 1440px sẽ tràn ở 1024px. Gắn MỘT lần.
+   */
+  function bindStatsScrollAffordanceResize() {
+    if (statsAffordanceResizeBound || typeof window.addEventListener !== 'function') return;
+    statsAffordanceResizeBound = true;
+    let timer = null;
+    window.addEventListener('resize', () => {
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(updateStatsScrollAffordance, 150);
+    });
   }
 
   /**
