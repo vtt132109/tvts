@@ -551,9 +551,9 @@ trùng. Cán bộ **"Gỡ"** một người khỏi danh sách đăng ký thì �
 
 | # | Việc | Bỏ qua thứ tự thì sao |
 |---|---|---|
-| 1 | **Deploy code** (GitHub Pages). Token `?v=` của bản này là `20261127_5tuan` (xem §14) nên máy sinh viên nhận bản mới | Máy cũ không biết `eventBoard` (vô hại, chỉ là không thấy mục sự kiện); máy cũ cũng giữ CSS cũ nên bản in vẫn lộ màu vai trò |
-| 2 | Mở `admin.html`, đăng nhập Google, tab **Sự Kiện & Tour**: tạo sự kiện, bật "Cho sinh viên đăng ký" nhưng **TẮT "Mở đăng ký"**, lưu | — |
-| 3 | **Trung tâm Đồng bộ → Đẩy Lên Cloud** một lần (ghi `eventPools` riêng tư rồi `eventBoard` công khai, đồng thời xoá `tvts_public/events` cũ) | — |
+| 1 | **Deploy code** (GitHub Pages). Kiểm tra máy sinh viên nhận bản mới bằng token `?v=` **đang có trong `index.html` / `admin.html`** (tại commit cc824a3 là `20261128_sukien`; bản `20261127_5tuan` ở §14 đã cũ) | Máy cũ không biết `eventBoard` (vô hại, chỉ là không thấy mục sự kiện); máy cũ cũng giữ CSS cũ nên bản in vẫn lộ màu vai trò |
+| 2 | Mở `admin.html`, đăng nhập Google, tab **Sự Kiện & Tour**: tạo sự kiện, bật "Cho sinh viên đăng ký" nhưng **TẮT "Mở đăng ký"**, lưu — thêm / sửa / xoá sự kiện **tự đẩy Cloud** (xem §13.9) | — |
+| 3 | **Trung tâm Đồng bộ → Đẩy Lên Cloud** một lần (ghi `eventPools` riêng tư rồi `eventBoard` công khai, đồng thời xoá `tvts_public/events` cũ **và ghi đè các bản lịch công khai cũ còn mang `monthSnapshot.events`**, xem §13.9) | Bản lịch cũ trên `tvts_public` vẫn lộ danh sách MSSV đăng ký / `poolOf` cho tới lần đẩy đầu tiên sau deploy |
 | 4 | Firebase Console → Realtime Database → **Rules**: dán nguyên `database.rules.json`, **Publish** | Publish trước bước 2–3 là vô hại (chưa có bảng nên không ai đăng ký được) |
 | 5 | Mở lại sự kiện trong admin, **bật "Mở đăng ký"**, lưu (tự đẩy lại) | — |
 | **Hoàn tác** | Tắt "Mở đăng ký" rồi lưu (có hiệu lực ngay sau khi đẩy); hoặc publish lại Rules cũ — nhánh mới quay về cấm ghi, dữ liệu đã có vẫn còn nguyên | — |
@@ -562,7 +562,7 @@ Kiểm chứng sau bước 3 (không cần đăng nhập):
 
 ```powershell
 curl.exe -s "https://vtt123-76e07-default-rtdb.firebaseio.com/tvts_public.json" |
-  Select-String -Pattern 'poolOf|oldSeats|newSeats|assignedStudentIds|registeredMssvs|"role"'
+  Select-String -Pattern 'poolOf|oldSeats|newSeats|assignedStudentIds|registeredMssvs|"role"|"events":\['
 ```
 
 Mong đợi: **rỗng**. Còn khớp nghĩa là chưa đẩy lần nào sau khi deploy.
@@ -593,7 +593,43 @@ lần sau khỏi phải nghĩ lại:
   đúng thứ tự, và nên tự thử một lượt đăng ký rồi huỷ thật với một MSSV giả trước khi thông báo cho
   cộng tác viên.
 
-## 14. Tháng 4 **hoặc** 5 tuần — bản `20261127_5tuan` (2026-11-28)
+### 13.9 Đồng bộ sự kiện giữa các máy (2026-11-28)
+
+- **Không còn bản ghi sự kiện nào trên `tvts_public` ngoài `eventBoard`.** `saveSchedule()` chụp
+  `monthSnapshot.events` (nguyên bản ghi: `registeredMssvs`, `assignedStudentIds`, `note`,
+  `registration.poolOf/oldSeats/newSeats`) vào lịch tháng, và lịch tháng được công bố. Nay
+  `publicBranchData` cho `monthSnapshot` đi qua **whitelist** `{version, capturedAt, month, year,
+  students}` (hồ sơ CTV lại qua whitelist `publicStudentRecord`) và bỏ ở **mọi cấp** của lịch các khoá
+  `events`, `eventPools`, `assignedStudentIds`, `registeredMssvs`, `poolOf`, `oldSeats`, `newSeats`…
+  Máy sinh viên lọc lại y hệt khi ghi vào localStorage, nên bản rò cũ kéo về cũng không nằm lại máy.
+  Bản rò **đang có trên Cloud** chỉ mất ở lần đẩy đầu tiên sau deploy (PATCH ghi đè nguyên
+  `monthSchedule` / `twoWeekSchedule` / `allMonthSchedules`, máy không có lịch thì gửi `null`) — vì vậy
+  bước 3 ở §13.6 là bắt buộc. Test canh: `tests/event_sync_hardening.test.js` nhóm A.
+- **Thêm / sửa / xoá sự kiện tự đẩy Cloud** (`publishEventChange` trong `js/admin.js`): đánh dấu máy
+  "có thay đổi chưa đẩy" (`localUpdatedAt`) rồi đẩy. Đẩy lỗi thì cờ còn nguyên, lượt kéo tự động lúc
+  mở trang **bỏ qua** (để sự kiện vừa xoá không sống lại) và **báo**: toast cảnh báo, biểu tượng Cloud
+  chuyển 🟠, dòng mô tả trong Trung tâm Đồng bộ ghi "có thay đổi CHƯA đẩy". Máy đã từng đồng bộ và
+  đang được phép đẩy thì **tự đẩy lại đúng một lần**; còn xung đột thì xử lý trong **Trung tâm Đồng bộ**
+  (Kéo về, hoặc Ghi đè nếu chắc chắn).
+- **Xoá sự kiện cuối cùng**: Firebase xoá khoá khi nhận `events: []`, nên mỗi lần đẩy gửi kèm
+  `eventsMeta: {count}`. Máy kéo về thấy `count = 0` mà không có `events` thì xoá danh sách trên máy —
+  máy thứ hai không còn hồi sinh sự kiện ở lần đẩy kế tiếp. Không có dấu này (Cloud cũ) thì "thiếu
+  khoá" vẫn nghĩa là "chưa có", giữ nguyên như trước. Chỉ xoá khi danh sách sự kiện trên máy đã
+  từng khớp Cloud (`eventsSyncedAt` trong cấu hình đồng bộ, đặt khi đẩy thành công hoặc kéo về ghi
+  sự kiện); máy còn sự kiện chưa từng lên Cloud (tạo bởi bản trước e9560cc) thì giữ và đánh dấu
+  dirty để lần đẩy sau tải lên.
+- **Xung đột áp dụng cho mọi lượt đẩy** của máy đã từng đồng bộ, kể cả `saveStudents` / `saveSchedule`:
+  Cloud có bản mới hơn từ thiết bị khác thì lượt đẩy bị từ chối (trước đây tab mở từ trước ghi đè âm
+  thầm). Đổi lại, sửa đồng thời trên hai máy giờ hiện cảnh báo xung đột thay vì lặng lẽ mất dữ liệu.
+- **Nhánh công khai đẩy lỗi** (dữ liệu riêng tư đã lên): toast "CHƯA cập nhật được trang sinh viên",
+  dấu `publicPendingAt` được giữ; lần đẩy sau hoặc lần mở `admin.html` sau (sau lượt kéo tự động
+  thành công) đẩy lại `tvts_public`.
+- **Tab sinh viên mở lâu / khôi phục từ bfcache** kéo lại **riêng** `tvts_public/eventBoard` (kèm
+  `meta` để phân biệt "bảng rỗng" với "đọc lỗi") khi quay lại tab, khi `pageshow` từ bfcache và mỗi 3
+  phút; sự kiện đã xoá biến mất, kéo lỗi thì giữ bảng đang hiện. Không kéo cả nhánh để không nạp lại
+  ca rảnh đang tick dở.
+
+## 14. Tháng 4 **hoặc** 5 tuần — ra mắt ở bản `20261127_5tuan` (2026-11-28; token hiện hành xem `index.html`)
 
 ### 14.1 Quy tắc lịch mới (chỉ từ 12/2026 trở đi)
 Một tuần Thứ Hai–Thứ Sáu thuộc về tháng chứa ngày **Thứ Năm** của nó. Quy tắc này
@@ -638,7 +674,7 @@ xuất đổi ca ở tuần 5 bị máy chủ từ chối.
 ### 14.5 THỨ TỰ TRIỂN KHAI của bản này
 | # | Việc | Bỏ qua thì sao |
 |---|---|---|
-| 1 | **Deploy code** (GitHub Pages). Token `?v=` = `20261127_5tuan` | Máy đang cache chạy `js/student.js` MỚI với `js/month_calendar.js` CŨ: 5 thẻ tuần trên một lịch 4 tuần |
+| 1 | **Deploy code** (GitHub Pages). Token `?v=` = token **đang có trong `index.html` / `admin.html`** (bản này ra với `20261127_5tuan`; tại cc824a3 đã là `20261128_sukien`) | Máy đang cache chạy `js/student.js` MỚI với `js/month_calendar.js` CŨ: 5 thẻ tuần trên một lịch 4 tuần |
 | 2 | Mở `admin.html` → chuyển kỳ 12/2026 chạy tự động, đọc kỹ thông báo | Không có: bước này tự chạy, chỉ cần mở trang |
 | 3 | **Nhập lại file Google Form** cho 12/2026 (nhận cả mẫu 4 và 5 cột tuần) | Tuần 5 không có ai đăng ký |
 | 4 | **Tự Động Phân Bổ Lịch** cho 12/2026 | Tháng hiện 0/48 ca, chưa có lịch |

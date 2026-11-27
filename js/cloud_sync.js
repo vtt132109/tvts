@@ -1299,13 +1299,19 @@
       ? localStudents
       : undefined;
 
+    const localEvents = readKey(STORAGE_KEYS.EVENTS, []);
+
     const payload = {
       scheduleResult: readKey(STORAGE_KEYS.SCHEDULE, null),
       twoWeekSchedule: readKey(STORAGE_KEYS.TWO_WEEK_SCHEDULE, null),
       monthSchedule: readKey(STORAGE_KEYS.MONTH_SCHEDULE, null),
       regConfig: readKey(STORAGE_KEYS.REG_CONFIG, null),
       swapRequests: readKey(STORAGE_KEYS.SWAP_REQUESTS, []),
-      events: readKey(STORAGE_KEYS.EVENTS, []),
+      events: localEvents,
+      // Firebase XOÁ khoá khi nhận `[]`, nên "đã xoá sự kiện cuối cùng" và
+      // "chưa từng có sự kiện" trông giống hệt nhau ở máy kéo về. Dấu đếm này
+      // (số 0 vẫn được lưu) cho applyPayload biết danh sách rỗng là THẬT.
+      eventsMeta: Array.isArray(localEvents) ? { count: localEvents.length } : undefined,
       webBackups: readKey(STORAGE_KEYS.WEB_BACKUPS, []),
       allMonthSchedules: readKey(STORAGE_KEYS.ALL_MONTHS, {}),
       allMonths: readKey(STORAGE_KEYS.ALL_MONTHS, {}),
@@ -1519,8 +1525,36 @@
       }
 
       // 5. Đồng bộ sự kiện & sao lưu
+      // eventsReconciled: danh sách sự kiện trên máy giờ đã khớp Cloud (ghi
+      // vào cfg.eventsSyncedAt ở dưới). keptUnsyncedEvents: giữ danh sách cũ
+      // chưa từng lên Cloud và đánh dấu dirty để lần đẩy sau tải nó lên.
+      let eventsReconciled = false;
+      let keptUnsyncedEvents = false;
       if (Array.isArray(payload.events)) {
-        writeKey(STORAGE_KEYS.EVENTS, payload.events);
+        if (writeKey(STORAGE_KEYS.EVENTS, payload.events)) eventsReconciled = true;
+      } else if (payload.events === undefined
+        && payload.eventsMeta && typeof payload.eventsMeta === 'object'
+        && Number(payload.eventsMeta.count) === 0) {
+        // Máy khác đã xoá sự kiện CUỐI CÙNG: Firebase bỏ khoá `events`, chỉ còn
+        // dấu đếm = 0. Không có dấu này thì "thiếu khoá" vẫn nghĩa là "Cloud
+        // chưa có", giữ nguyên danh sách trên máy như trước.
+        //
+        // Nhưng dấu đếm = 0 chỉ là "Cloud không có sự kiện", không nói được
+        // sự kiện trên máy NÀY đã từng lên Cloud chưa. Bản trước e9560cc lưu
+        // sự kiện mà không đẩy, không đánh dấu dirty: xoá theo dấu đếm là mất
+        // hẳn sự kiện chỉ có trên máy này. Nên chỉ xoá khi danh sách trên máy
+        // đã từng khớp Cloud (eventsSyncedAt); còn lại giữ và đánh dấu dirty.
+        let storedEvents = null;
+        try { storedEvents = localStorage.getItem(STORAGE_KEYS.EVENTS); } catch (e) { storedEvents = null; }
+        const hasLocalEvents = storedEvents !== null && storedEvents !== '[]';
+        const syncedBefore = Number(getConfig().eventsSyncedAt) > 0;
+        if (!hasLocalEvents) {
+          eventsReconciled = true;
+        } else if (syncedBefore) {
+          if (writeKey(STORAGE_KEYS.EVENTS, [])) eventsReconciled = true;
+        } else {
+          keptUnsyncedEvents = true;
+        }
       }
       if (Array.isArray(payload.webBackups)) {
         writeKey(STORAGE_KEYS.WEB_BACKUPS, payload.webBackups);
@@ -1546,6 +1580,8 @@
       cfg.lastSyncTime = Date.now();
       // Ghi nhận mốc thời gian của bản trên Cloud để phát hiện xung đột ở lần sau
       if (payload.updatedAt) cfg.lastCloudUpdatedAt = payload.updatedAt;
+      if (eventsReconciled) cfg.eventsSyncedAt = cfg.lastSyncTime;
+      if (keptUnsyncedEvents) cfg.localUpdatedAt = Date.now();
       safeSetItem(STORAGE_KEYS.CLOUD_CONFIG, JSON.stringify(cfg));
 
       // Phát sự kiện để các view lắng nghe và re-render tự động.
@@ -1562,7 +1598,7 @@
       }
 
       notifyStatusChange();
-      return { success: true, timestamp: cfg.lastSyncTime, keys: touchedKeys };
+      return { success: true, timestamp: cfg.lastSyncTime, keys: touchedKeys, keptUnsyncedEvents };
     } catch (e) {
       return { success: false, error: e.message };
     }
@@ -1744,6 +1780,42 @@
 
   const PUBLIC_SLOT_STATUSES = new Set(['full', 'partial', 'empty']);
 
+  /**
+   * sync-rules-privacy-02 — dữ liệu SỰ KIỆN không được đi theo lịch ra nhánh
+   * công khai. `saveSchedule()` chụp `monthSnapshot.events` = NGUYÊN bản ghi
+   * sự kiện (MSSV đăng ký, người được phân công, ghi chú nội bộ, hạn mức từng
+   * nhóm, ánh xạ ghế mờ `poolOf`) vào lịch tháng, và lịch tháng được công bố.
+   *
+   * Hai lớp chặn:
+   *  1. `monthSnapshot` đi qua WHITELIST `publicMonthSnapshot` (chỉ còn phần
+   *     hồ sơ CTV, mà hồ sơ đó lại qua whitelist `publicStudentRecord`).
+   *  2. Phòng thủ chiều sâu: các khoá dưới đây bị bỏ ở MỌI cấp của lịch. Cổng
+   *     sinh viên chỉ đọc sự kiện từ `eventBoard` (whitelist riêng), không bao
+   *     giờ đọc một mảng `events` lồng trong lịch.
+   */
+  const PUBLIC_NESTED_EVENT_KEYS = new Set([
+    'events', 'eventpools',
+    'assignedstudentids', 'assignedstudents',
+    'registeredmssvs', 'registeredmssv', 'registrants',
+    'participants', 'participantids', 'attendees', 'attendeeids',
+    'poolof', 'oldseats', 'newseats'
+  ]);
+
+  const PUBLIC_MONTH_SNAPSHOT_KEYS = ['version', 'capturedAt', 'month', 'year'];
+
+  function publicMonthSnapshot(snapshot) {
+    if (!snapshot || typeof snapshot !== 'object' || Array.isArray(snapshot)) return null;
+    const clean = {};
+    PUBLIC_MONTH_SNAPSHOT_KEYS.forEach(key => {
+      const v = snapshot[key];
+      if (typeof v === 'number' || typeof v === 'string') clean[key] = v;
+    });
+    clean.students = Array.isArray(snapshot.students)
+      ? snapshot.students.map(publicStudentRecord).filter(Boolean)
+      : [];
+    return clean;
+  }
+
   function publicBranchData(value, depth) {
     const level = depth || 0;
     if (level > 20) return null;
@@ -1757,7 +1829,12 @@
     Object.keys(value).forEach(key => {
       if (isSensitivePublicKey(key)) return;
       if (isPublicRoleKey(key)) return;
+      if (PUBLIC_NESTED_EVENT_KEYS.has(String(key).toLowerCase())) return;
       if (slot && key === 'members') return;
+      if (key === 'monthSnapshot') {
+        clean[key] = publicMonthSnapshot(value[key]);
+        return;
+      }
       clean[key] = publicBranchData(value[key], level + 1);
     });
 
@@ -2282,6 +2359,7 @@
         };
       }
       cfg.lastPublicSyncTime = Date.now();
+      cfg.publicPendingAt = 0;
       saveConfig(cfg);
       return {
         success: true,
@@ -2347,6 +2425,77 @@
       };
     } catch (err) {
       return { success: false, error: err.message || 'Lỗi kết nối Firebase Cloud' };
+    }
+  }
+
+  /**
+   * Kéo RIÊNG bảng sự kiện công khai cho tab sinh viên đang mở lâu / vừa khôi
+   * phục từ bfcache (sync-rules-privacy-07, student-ui-08).
+   *
+   * Không dùng pullPublicFromCloud: bản đó ghi lại danh bạ + lịch và phát
+   * `ts:data-changed` cho các khoá ấy, khiến trang nạp lại ca rảnh đã lưu của
+   * MSSV đang gõ — xoá mất các ô sinh viên vừa tick mà chưa gửi. Ở đây chỉ chạm
+   * đúng khoá bảng sự kiện.
+   *
+   * `eventBoard` vắng mặt (null) chỉ được hiểu là "không còn sự kiện" khi
+   * `meta` của nhánh công khai CÓ thật (chứng tỏ GET tới đúng nhánh mà cán bộ
+   * đã đẩy). Lỗi HTTP / Rules / mạng / meta rỗng: giữ nguyên bảng trên máy.
+   */
+  async function pullPublicEventBoard(customCfg) {
+    const cfg = customCfg || getConfig();
+    if (!cfg.databaseUrl) {
+      return { success: false, changed: false, error: 'Chưa cấu hình URL Cơ sở dữ liệu Firebase!' };
+    }
+    let token = '';
+    try {
+      token = await getAuthToken(cfg);
+    } catch (authErr) {
+      token = '';
+    }
+    const base = String(cfg.publicPath || 'tvts_public').trim().replace(/^\/+|\/+$/g, '');
+    const boardUrl = formatFirebaseUrl(cfg.databaseUrl, base + '/eventBoard', token);
+    const metaUrl = formatFirebaseUrl(cfg.databaseUrl, base + '/meta', token);
+    if (!boardUrl || !metaUrl) {
+      return { success: false, changed: false, error: 'URL Firebase không hợp lệ!' };
+    }
+
+    async function readNode(url) {
+      const response = await fbFetch(url, { method: 'GET', headers: { 'Accept': 'application/json' } });
+      if (!response.ok) throw new Error(`Firebase HTTP ${response.status}`);
+      const data = await response.json();
+      if (data && typeof data === 'object' && data.error) {
+        throw new Error('Firebase từ chối đọc bảng sự kiện công khai');
+      }
+      return data;
+    }
+
+    try {
+      const nodes = await Promise.all([readNode(boardUrl), readNode(metaUrl)]);
+      const board = nodes[0];
+      const meta = nodes[1];
+      if (!meta || typeof meta !== 'object' || Array.isArray(meta)) {
+        return { success: true, changed: false, skipped: true, message: 'Nhánh công khai chưa có dữ liệu.' };
+      }
+      const next = (board && typeof board === 'object' && !Array.isArray(board))
+        ? sanitizeEventBoard(board)
+        : {};
+      const nextRaw = JSON.stringify(next);
+      let prevRaw = null;
+      try { prevRaw = localStorage.getItem(STORAGE_KEYS.EVENT_BOARD); } catch (e) { prevRaw = null; }
+      if (prevRaw === nextRaw || (prevRaw === null && nextRaw === '{}')) {
+        return { success: true, changed: false };
+      }
+      if (!safeSetItem(STORAGE_KEYS.EVENT_BOARD, nextRaw)) {
+        return { success: false, changed: false, error: 'Không ghi được bảng sự kiện vào máy.' };
+      }
+      try {
+        window.dispatchEvent(new CustomEvent('ts:data-changed', {
+          detail: { keys: [STORAGE_KEYS.EVENT_BOARD] }
+        }));
+      } catch (evErr) {}
+      return { success: true, changed: true };
+    } catch (err) {
+      return { success: false, changed: false, error: err.message || 'Lỗi kết nối Firebase Cloud' };
     }
   }
 
@@ -3738,6 +3887,14 @@
       return { success: false, error: 'URL Firebase không hợp lệ!' };
     }
 
+    // Mọi lượt đẩy đều mang thay đổi cục bộ — kể cả lượt đẩy TRỰC TIẾP của
+    // saveStudents/saveSchedule (không qua triggerAutoPush). Đánh dấu dirty
+    // TRƯỚC mọi bước có thể dừng giữa chừng (lỗi đăng nhập, preflight, guard,
+    // xung đột) để lượt kéo tự động lần sau không ghi đè âm thầm. Chỉ PATCH
+    // thành công mới xoá cờ (localUpdatedAt = 0 ở dưới).
+    const wasDirtyBeforePush = (Number(cfg.localUpdatedAt) || 0) > 0;
+    markLocalDirty(cfg);
+
     // Đăng nhập tài khoản đồng bộ (nếu đã cấu hình) để lấy ID token.
     let token = '';
     try {
@@ -3838,15 +3995,20 @@
             + 'Hãy kéo dữ liệu Cloud trước, hoặc xác nhận ghi đè (force) nếu chắc chắn.'
         };
       }
-      // XUNG ĐỘT: Cloud có bản mới hơn mốc máy này biết, máy này cũng có thay
-      // đổi chưa đẩy, và bản trên Cloud do thiết bị khác tạo.
+      // XUNG ĐỘT: Cloud có bản mới hơn mốc máy này biết, và bản trên Cloud do
+      // thiết bị khác tạo. Trước đây còn đòi `localUpdatedAt > 0`, mà lượt đẩy
+      // TRỰC TIẾP (saveStudents/saveSchedule) đi với cờ = 0, nên một tab cán bộ
+      // mở từ trước ghi đè âm thầm mọi khoá khác nhau — kể cả hồi sinh sự kiện
+      // máy kia vừa xoá (sync-rules-privacy-03). Giờ: máy ĐÃ từng đồng bộ
+      // (lastCloudUpdatedAt > 0) thì mọi lượt đẩy đều qua kiểm tra này; máy
+      // chưa từng đồng bộ giữ quy tắc cũ (chỉ khi đã có thay đổi treo).
       const remoteUpdatedAt = Number(remote.updatedAt) || 0;
       const localUpdatedAt = Number(cfg.localUpdatedAt) || 0;
       const remoteDeviceId = typeof remote.deviceId === 'string'
         ? remote.deviceId
         : (typeof remote.updatedByDeviceId === 'string' ? remote.updatedByDeviceId : '');
       if (remoteUpdatedAt > lastCloudUpdatedAt
-        && localUpdatedAt > 0
+        && (lastCloudUpdatedAt > 0 || wasDirtyBeforePush)
         && (!remoteDeviceId || remoteDeviceId !== payload.deviceId)) {
         return {
           success: false,
@@ -3951,15 +4113,24 @@
       cfg.lastCloudUpdatedAt = payload.updatedAt || cfg.lastSyncTime;
       // Không còn thay đổi cục bộ chưa được đẩy
       cfg.localUpdatedAt = 0;
+      // Danh sách sự kiện trên máy đã lên Cloud: từ giờ dấu đếm = 0 trên Cloud
+      // là "máy khác đã xoá hết", được phép xoá theo (xem applyPayload).
+      if (Array.isArray(payload.events)) cfg.eventsSyncedAt = cfg.lastSyncTime;
       // Nhớ số CTV vừa đẩy để chặn lần sau nếu danh sách teo bất thường.
       if (localStudents) {
         cfg.lastPushedStudentCount = localStudents.length;
       }
+      // Nhánh công khai còn TREO cho tới khi PATCH thứ hai thành công. Ghi cùng
+      // lần lưu với localUpdatedAt = 0: đóng tab giữa hai request hay PATCH
+      // công khai lỗi thì lần mở trang sau (autoInit) / lần đẩy sau thử lại,
+      // thay vì để trang sinh viên giữ sự kiện đã xoá (sync-rules-privacy-04).
+      const publishPublic = shouldPublishPublic(cfg);
+      if (publishPublic) cfg.publicPendingAt = Date.now();
       saveConfig(cfg);
 
       // Cập nhật luôn nhánh công khai cho trang sinh viên (nếu là trang admin).
       let publicResult = null;
-      if (shouldPublishPublic(cfg)) {
+      if (publishPublic) {
         publicResult = await pushPublicToCloud(cfg);
       }
 
@@ -4088,9 +4259,11 @@
 
       // Đã chấp nhận bản Cloud (hoặc local không có thay đổi) -> xoá cờ dirty
       // để lần mở trang sau không hỏi lại.
+      // Ngoại lệ: applyPayload giữ sự kiện chưa từng lên Cloud thì để nguyên
+      // cờ dirty nó vừa đặt, lần đẩy sau mới tải các sự kiện đó lên.
       try {
         const freshCfg = getConfig();
-        freshCfg.localUpdatedAt = 0;
+        if (!applyRes.keptUnsyncedEvents) freshCfg.localUpdatedAt = 0;
         saveConfig(freshCfg);
       } catch (e) {}
 
@@ -4210,12 +4383,49 @@
           }
           // Kéo tự động: không hỏi; nếu máy có thay đổi chưa đẩy thì giữ bản
           // trên máy (xem pullFromCloud options.auto).
-          await pullFromCloud(cfg, { auto: true });
+          const result = await pullFromCloud(cfg, { auto: true });
+
+          // Nhánh công khai còn treo từ lần trước (PATCH thứ hai lỗi / đóng tab
+          // giữa hai request): dữ liệu riêng tư đã lên Cloud, chỉ cần dựng lại
+          // bảng cho trang sinh viên. Chỉ làm khi vừa kéo xong (máy đang khớp
+          // Cloud) — máy còn dirty thì admin.js sẽ đẩy lại toàn bộ.
+          let publicRetry = null;
+          const fresh = getConfig();
+          if (result && result.success && !result.skipped
+            && Number(fresh.publicPendingAt) > 0 && shouldPublishPublic(fresh)) {
+            publicRetry = await pushPublicToCloud(fresh);
+          }
+
+          // Trước đây kết quả bị bỏ đi: lượt kéo bị bỏ qua vì máy còn thay đổi
+          // chưa đẩy thì không ai biết (sync-rules-privacy-05). Phát sự kiện để
+          // admin.js cảnh báo và thử đẩy lại.
+          try {
+            window.dispatchEvent(new CustomEvent('ts:cloud-auto-pull', {
+              detail: { result: result || null, publicRetry, pending: getPendingSyncState() }
+            }));
+          } catch (evErr) {}
         }
       } catch (e) {
         console.warn('[CloudSync] Tự động kéo dữ liệu ban đầu không thành công:', e.message);
       }
     }
+  }
+
+  /**
+   * Máy này còn gì chưa lên Cloud: thay đổi riêng tư (localUpdatedAt) và/hoặc
+   * bảng công khai cho trang sinh viên (publicPendingAt).
+   */
+  function getPendingSyncState() {
+    const cfg = getConfig();
+    const localUpdatedAt = Number(cfg.localUpdatedAt) || 0;
+    const publicPendingAt = Number(cfg.publicPendingAt) || 0;
+    return {
+      localDirty: localUpdatedAt > 0,
+      localUpdatedAt,
+      publicPending: publicPendingAt > 0,
+      publicPendingAt,
+      lastCloudUpdatedAt: Number(cfg.lastCloudUpdatedAt) || 0
+    };
   }
 
   /**
@@ -4295,6 +4505,7 @@
     getAuthToken,
     triggerAutoPush,
     markLocalDirty: markLocalDirtyNow,
+    getPendingSyncState,
     autoInit,
     safeSetItem,
     estimateStorageUsage,
@@ -4312,6 +4523,7 @@
     applyPublicPayload,
     pushPublicToCloud,
     pullPublicFromCloud,
+    pullPublicEventBoard,
     pullPublicClientConfig,
     mergePublicSwapStatuses,
 

@@ -4137,6 +4137,11 @@ window.dispatchEvent(new CustomEvent('ts:data-changed', { detail: { keys: [STORA
    */
   const EVENT_BOARD_KEY = 'ts_event_board_v1';
   const EVENT_REFRESH_MS = 60000;
+  // Kéo lại BẢNG sự kiện (không chỉ số chỗ) để tab mở lâu / khôi phục từ
+  // bfcache bỏ được sự kiện cán bộ đã xoá hoặc đóng. Quay lại tab / pageshow
+  // kéo tối đa một lần mỗi EVENT_BOARD_REPULL_MIN_MS; bộ hẹn giờ thưa hơn.
+  const EVENT_BOARD_REPULL_MIN_MS = 60000;
+  const EVENT_BOARD_TIMER_PULL_MS = 3 * 60000;
   const EV_WEEKDAYS = ['Chủ Nhật', 'thứ Hai', 'thứ Ba', 'thứ Tư', 'thứ Năm', 'thứ Sáu', 'thứ Bảy'];
 
   let evBoardMap = {};
@@ -4149,6 +4154,8 @@ window.dispatchEvent(new CustomEvent('ts:data-changed', { detail: { keys: [STORA
   let evPendingAction = '';
   let evBusy = false;
   let evRefreshTimer = null;
+  let evLastBoardPullAt = 0;
+  let evBoardPullInFlight = null;
 
   function evBoardApi() {
     return window.EventBoard || null;
@@ -4320,6 +4327,37 @@ window.dispatchEvent(new CustomEvent('ts:data-changed', { detail: { keys: [STORA
   }
 
   /**
+   * Kéo lại riêng bảng sự kiện công khai. Có bản mới thì cloud_sync phát
+   * `ts:data-changed` (chỉ mang khoá bảng) và listener bên dưới vẽ lại — sự
+   * kiện đã xoá biến mất. Kéo lỗi thì bảng đang hiện giữ nguyên.
+   * @param {number} minIntervalMs 0 = kéo ngay (bỏ qua giới hạn tần suất).
+   * @returns {Promise<boolean>} true nếu bảng vừa đổi.
+   */
+  function evPullBoard(minIntervalMs) {
+    const csm = window.CloudSyncManager;
+    if (!csm || typeof csm.pullPublicEventBoard !== 'function') return Promise.resolve(false);
+    if (evBoardPullInFlight) return evBoardPullInFlight;
+    const now = Date.now();
+    if (minIntervalMs > 0 && now - evLastBoardPullAt < minIntervalMs) return Promise.resolve(false);
+    evLastBoardPullAt = now;
+    evBoardPullInFlight = Promise.resolve()
+      .then(() => csm.pullPublicEventBoard())
+      .then(res => Boolean(res && res.success && res.changed))
+      .catch(() => false)
+      .then((changed) => {
+        evBoardPullInFlight = null;
+        return changed;
+      });
+    return evBoardPullInFlight;
+  }
+
+  /** Kéo bảng rồi đọc số chỗ (bảng đổi thì listener ts:data-changed đã đọc). */
+  async function evRefreshBoardAndSeats(minIntervalMs) {
+    const changed = await evPullBoard(minIntervalMs);
+    if (!changed && Object.keys(evBoardMap).length > 0) await evRefreshSeats();
+  }
+
+  /**
    * Xác nhận MSSV để hiện số chỗ còn lại DÀNH CHO BẠN.
    *
    * Phải giữ chỗ MSSV trước (`claimMssv`) vì Rules chỉ cho chủ MSSV đọc dòng
@@ -4436,7 +4474,13 @@ window.dispatchEvent(new CustomEvent('ts:data-changed', { detail: { keys: [STORA
       evSetLive(message);
       showToast(message, 'success');
     } else {
-      const message = (res && res.error) || 'Chưa mở đăng ký trực tuyến.';
+      // Bảng trên máy có thể đã cũ (cán bộ vừa xoá / đóng sự kiện): kéo lại
+      // ngay để thẻ biến mất thay vì để sinh viên bấm tiếp vào nút đã chết.
+      await evPullBoard(0);
+      const gone = !evBoardMap[eventId];
+      const message = gone
+        ? 'Sự kiện này đã bị huỷ hoặc gỡ khỏi bảng đăng ký.'
+        : ((res && res.error) || 'Chưa mở đăng ký trực tuyến.');
       evSetLive(message);
       showToast(message, 'error');
     }
@@ -4454,14 +4498,17 @@ window.dispatchEvent(new CustomEvent('ts:data-changed', { detail: { keys: [STORA
     evRefreshTimer = setInterval(() => {
       if (document.hidden) return;
       if (evBusy) return;
-      if (Object.keys(evBoardMap).length === 0) return;
-      evRefreshSeats();
+      // Kéo bảng thưa hơn (kể cả khi bảng đang rỗng, để sự kiện mới mở cũng
+      // hiện ra); số chỗ vẫn đọc mỗi phút như cũ.
+      evRefreshBoardAndSeats(EVENT_BOARD_TIMER_PULL_MS);
     }, EVENT_REFRESH_MS);
   }
 
   function initEventBoard() {
     if (!evBoardApi()) return;
     evBoardMap = readEventBoardStore();
+    // autoInit của cloud_sync vừa kéo cả nhánh công khai lúc tải trang.
+    evLastBoardPullAt = Date.now();
     renderEventBoard();
 
     const btnRefresh = document.getElementById('btn-ev-refresh');
@@ -4486,8 +4533,16 @@ window.dispatchEvent(new CustomEvent('ts:data-changed', { detail: { keys: [STORA
       });
     }
 
+    // Quay lại tab: trước đây chỉ đọc số chỗ, KHÔNG đọc lại bảng — sự kiện
+    // cán bộ đã xoá vẫn còn thẻ và nút "Đăng ký" tới khi tải lại trang.
     document.addEventListener('visibilitychange', () => {
-      if (!document.hidden && Object.keys(evBoardMap).length > 0) evRefreshSeats();
+      if (document.hidden || evBusy) return;
+      evRefreshBoardAndSeats(EVENT_BOARD_REPULL_MIN_MS);
+    });
+
+    // Trang khôi phục từ bfcache (Back/Forward) không chạy lại autoInit.
+    window.addEventListener('pageshow', (e) => {
+      if (e && e.persisted && !evBusy) evRefreshBoardAndSeats(EVENT_BOARD_REPULL_MIN_MS);
     });
 
     // Bảng sự kiện do Cloud ghi vào máy: dựng lại ngay khi có bản mới.
@@ -4495,7 +4550,11 @@ window.dispatchEvent(new CustomEvent('ts:data-changed', { detail: { keys: [STORA
       const keys = (e.detail && Array.isArray(e.detail.keys)) ? e.detail.keys : [];
       if (keys.length === 0 || keys.includes(EVENT_BOARD_KEY)) {
         evBoardMap = readEventBoardStore();
+        if (evPendingAction && !evBoardMap[evPendingAction]) evPendingAction = '';
         renderEventBoard();
+        // Bảng vừa về (lần đầu vào trang, hoặc có sự kiện mới) mà chưa có số
+        // chỗ: đọc ngay thay vì hiện "Còn N/N chỗ" tới lượt hẹn giờ kế tiếp.
+        if (Object.keys(evBoardMap).length > 0) evRefreshSeats();
       }
     });
 
